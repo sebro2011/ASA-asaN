@@ -21,6 +21,7 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { ResponsiveContainer } from 'recharts';
 import { Table2 } from 'lucide-react';
 
@@ -75,6 +76,8 @@ export function ChartFrame({
   footnote?: React.ReactNode;
   empty?: React.ReactNode;
 }) {
+  const { t } = useTranslation();
+
   if (empty) {
     return (
       <div
@@ -85,6 +88,9 @@ export function ChartFrame({
       </div>
     );
   }
+
+  const seriesNames = series.map((item) => item.label).join(', ');
+  const chartSummary = `${title || eyebrow || 'Chart'} — ${yLabel} (${xLabel})${seriesNames ? `: ${seriesNames}` : ''}`;
 
   return (
     <figure className="m-0 min-w-0">
@@ -103,7 +109,7 @@ export function ChartFrame({
         <span className="font-mono text-[10px] text-ink-4">{yLabel}</span>
       </div>
 
-      <div className="min-w-0" style={{ height }}>
+      <div className="min-w-0" style={{ height }} role="img" aria-label={chartSummary}>
         <ResponsiveContainer
           width="100%"
           height={height}
@@ -119,8 +125,8 @@ export function ChartFrame({
         {table ? (
           <details className="group relative">
             <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[10.5px] text-ink-3 underline decoration-dotted underline-offset-2 hover:text-ink">
-              <Table2 className="h-3 w-3" strokeWidth={1.8} />
-              data table
+              <Table2 className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+              {t('hfDataTable', 'data table')}
             </summary>
             <div className="absolute bottom-full right-0 z-20 mb-2 max-h-72 w-[min(22rem,80vw)] overflow-auto rounded-[10px] border border-line bg-abyss p-2 shadow-2xl">
               {table}

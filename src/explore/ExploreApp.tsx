@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import type { SupportedLanguage } from '../i18n/translations';
@@ -112,6 +112,8 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
   // remount of a failed lazy destination (e.g. a chunk that failed to load).
   const [destinationRetry, setDestinationRetry] = useState<number>(0);
   const { totalCount } = useFavorites();
+  const mainRef = useRef<HTMLElement>(null);
+  const previousTabRef = useRef<TabKey>(activeTab);
 
   /* Keep the document language and title in sync for the active destination. */
   useEffect(() => {
@@ -124,6 +126,13 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
         : `${label} · COSMORA`;
   }, [lang, activeTab]);
 
+  /* Move keyboard focus into the main region when switching Explore destinations. */
+  useEffect(() => {
+    if (previousTabRef.current === activeTab) return;
+    previousTabRef.current = activeTab;
+    mainRef.current?.focus({ preventScroll: true });
+  }, [activeTab]);
+
   /* First-visit welcome screen: storage rules live in lib/welcome. */
   useEffect(() => {
     setWelcomeVisible(shouldShowWelcome());
@@ -134,9 +143,8 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
     setWelcomeVisible(false);
     // Return keyboard focus to the app shell instead of closing the dialog
     // into nothing.
-    const main = document.getElementById('main-content');
+    const main = mainRef.current ?? document.getElementById('main-content');
     if (main) {
-      main.setAttribute('tabindex', '-1');
       main.focus({ preventScroll: true });
     }
   }, []);
@@ -146,17 +154,18 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
   const handleTabSwitch = useCallback(
     (next: TabId) => {
       onSelectTab(next);
+      const scrollBehavior: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
       if (next === 'home') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: scrollBehavior });
         return;
       }
       const target = document.getElementById('page-top');
       if (target) {
         const top = target.getBoundingClientRect().top + window.scrollY - 80;
-        window.scrollTo({ top, behavior: 'smooth' });
+        window.scrollTo({ top, behavior: scrollBehavior });
       }
     },
-    [onSelectTab],
+    [onSelectTab, reducedMotion],
   );
 
   /* Voice navigation dispatcher (kept from the original build). */
@@ -382,7 +391,7 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
         }
       />
 
-      <main id="main-content" className="flex-1 pb-28 lg:pb-0">
+      <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 pb-28 outline-none lg:pb-0">
         <AnimatePresence mode="wait">
           {activeTab === 'home' ? (
             <motion.div

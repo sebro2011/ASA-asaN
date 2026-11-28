@@ -19,6 +19,7 @@ import {
   Brain,
   CheckCircle2,
   Compass,
+  FlaskConical,
   Leaf,
   MessageSquare,
   Rocket,
@@ -346,10 +347,17 @@ export default function HomeSurface() {
               {t('wsScienceBody')}
             </p>
           </div>
-          <span className="nova-chip">
-            <Brain size={11} strokeWidth={2} aria-hidden="true" />
-            {t('wsThinkingLabel')}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/forge" className="nova-btn nova-btn--secondary text-[12px]">
+              <FlaskConical size={13} strokeWidth={1.9} aria-hidden="true" />
+              <span>{t('hfTitle')}</span>
+              <ArrowUpRight size={13} strokeWidth={1.9} aria-hidden="true" />
+            </Link>
+            <span className="nova-chip">
+              <Brain size={11} strokeWidth={2} aria-hidden="true" />
+              {t('wsThinkingLabel')}
+            </span>
+          </div>
         </div>
 
         <div className="nova-science-grid mt-3">

@@ -373,15 +373,15 @@ export default function LocationComparison({
                 ))}
               </select>
               <Button variant="secondary" size="sm" onClick={addGazetteerTarget} disabled={allTargets.length >= 4} icon={Plus}>
-                Add
+                {t('earthAddLocationBtn', 'Add')}
               </Button>
             </div>
 
             <div className="grid grid-cols-3 gap-1.5 pt-1">
               <input
                 type="text"
-                placeholder="Label"
-                aria-label="Custom location label"
+                placeholder={t('earthCustomLabel', 'Label')}
+                aria-label={t('earthCustomLabelAria', 'Custom location label')}
                 value={customName}
                 onChange={(e) => setCustomName(e.target.value)}
                 className="h-8 rounded-[7px] border border-line bg-void/70 px-2 text-[11px] text-ink placeholder:text-ink-4"
@@ -389,8 +389,8 @@ export default function LocationComparison({
               <input
                 type="number"
                 step="0.01"
-                placeholder="Lat"
-                aria-label="Custom latitude"
+                placeholder={t('earthCustomLat', 'Lat')}
+                aria-label={t('earthCustomLatAria', 'Custom latitude')}
                 value={customLat}
                 onChange={(e) => setCustomLat(e.target.value)}
                 className="h-8 rounded-[7px] border border-line bg-void/70 px-2 font-mono text-[11px] text-ink placeholder:text-ink-4"
@@ -399,8 +399,8 @@ export default function LocationComparison({
                 <input
                   type="number"
                   step="0.01"
-                  placeholder="Lon"
-                  aria-label="Custom longitude"
+                  placeholder={t('earthCustomLon', 'Lon')}
+                  aria-label={t('earthCustomLonAria', 'Custom longitude')}
                   value={customLon}
                   onChange={(e) => setCustomLon(e.target.value)}
                   className="h-8 min-w-0 flex-1 rounded-[7px] border border-line bg-void/70 px-2 font-mono text-[11px] text-ink placeholder:text-ink-4"
@@ -409,14 +409,14 @@ export default function LocationComparison({
                   type="button"
                   onClick={addCustomTarget}
                   disabled={allTargets.length >= 4}
-                  aria-label="Add custom coordinates"
+                  aria-label={t('earthAddCustomCoords', 'Add custom coordinates')}
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] border border-line bg-surface text-ink-2 hover:border-atmo/50 hover:text-ink disabled:opacity-40"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
             </div>
-            {inputErr ? <p className="text-[10.5px] text-caution">{inputErr}</p> : null}
+            {inputErr ? <p className="text-[10.5px] text-caution" role="alert">{inputErr}</p> : null}
           </div>
         </div>
 

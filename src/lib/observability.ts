@@ -177,9 +177,11 @@ export function recordClientEvent(
   message: string,
   meta?: Record<string, unknown>,
   level: ClientLogLevel = 'info',
+  id?: string,
 ): ClientDiagnosticEvent {
+  const cleanId = typeof id === 'string' && id.trim().length > 0 ? redactClientText(id, 48) : generateErrorId();
   const record: ClientDiagnosticEvent = {
-    id: generateErrorId(),
+    id: cleanId,
     ts: new Date().toISOString(),
     level,
     scope: redactClientText(scope, 48),
@@ -199,6 +201,7 @@ export function recordClientError(
   scope: string,
   error: unknown,
   meta?: Record<string, unknown>,
+  id?: string,
 ): ClientDiagnosticEvent {
   const code = classifyClientError(error);
   const rawMessage =
@@ -207,7 +210,7 @@ export function recordClientError(
       : typeof error === 'string'
         ? error
         : 'Unexpected application error';
-  return recordClientEvent(scope, code, rawMessage, meta, 'error');
+  return recordClientEvent(scope, code, rawMessage, meta, 'error', id);
 }
 
 export function getRecentClientEvents(limit = MAX_DIAGNOSTIC_EVENTS): ReadonlyArray<ClientDiagnosticEvent> {

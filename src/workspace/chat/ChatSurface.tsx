@@ -46,7 +46,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthProvider';
 import { knowledgeRepo } from '../../data/repositories';
-import { Link, navigate, useRoute } from '../../app/router';
+import { Link, navigate, routeHref, useRoute } from '../../app/router';
 import { useProviderConfig } from '../useProviderConfig';
 import {
   chatErrorKey,
@@ -175,7 +175,9 @@ export default function ChatSurface() {
 
   // Two modes share one NOVA assistant: the conversational astronomy chat and
   // the evidence-based investigation workspace. Neither replaces the other.
-  const [mode, setMode] = useState<'chat' | 'forge'>('chat');
+  // Deep links to `/forge` open Hypothesis Forge directly and stay in sync with
+  // browser history.
+  const [mode, setMode] = useState<'chat' | 'forge'>(() => (route.mode === 'forge' ? 'forge' : 'chat'));
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [includeSavedSources, setIncludeSavedSources] = useState(false);
@@ -216,6 +218,20 @@ export default function ChatSurface() {
     () => unavailableThinkingLevels(thinkingCatalogue?.levels),
     [thinkingCatalogue],
   );
+
+  useEffect(() => {
+    setMode(route.mode === 'forge' ? 'forge' : 'chat');
+  }, [route.mode]);
+
+  const openForge = useCallback(() => {
+    setMode('forge');
+    navigate('/forge');
+  }, []);
+
+  const exitForge = useCallback(() => {
+    setMode('chat');
+    navigate(conversationId ? routeHref('chat', { id: conversationId }) : '/chat');
+  }, [conversationId]);
 
   useEffect(() => {
     if (!available.includes(provider)) setProvider('auto');
@@ -517,7 +533,7 @@ export default function ChatSurface() {
   if (authStatus === 'loading') {
     return (
       <div className="nova-chat-shell">
-        <div className="nova-card m-auto p-5 text-[12.5px] text-ws-text-3" role="status">
+        <div className="nova-card m-auto p-5 text-[12.5px] text-ws-text-3" role="status" aria-live="polite">
           {t('wsChatLoading')}
         </div>
       </div>
@@ -528,7 +544,7 @@ export default function ChatSurface() {
     return (
       <div className="nova-chat-shell nova-chat-shell--forge">
         <section className="nova-chat-main" aria-label={t('hfTitle')}>
-          <ForgeSurface onExitToChat={() => setMode('chat')} />
+          <ForgeSurface onExitToChat={exitForge} />
         </section>
       </div>
     );
@@ -770,7 +786,7 @@ export default function ChatSurface() {
             <button
               type="button"
               className="nova-chat-mode"
-              onClick={() => setMode('forge')}
+              onClick={openForge}
               title={t('hfModeHint')}
               aria-label={t('hfModeHint')}
             >
@@ -919,7 +935,7 @@ export default function ChatSurface() {
                     <div className="nova-msg__body">
                       <div className="nova-msg__bubble">
                         {row.is_error ? (
-                          <p className="flex items-start gap-2 text-[12.5px] leading-relaxed text-ws-text">
+                          <p className="flex items-start gap-2 text-[12.5px] leading-relaxed text-ws-text" role="alert">
                             <TriangleAlert size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
                             <span className="whitespace-pre-line">{row.content}</span>
                           </p>
@@ -972,7 +988,7 @@ export default function ChatSurface() {
               })}
 
               {sending ? (
-                <li className="nova-msg nova-msg--assistant nova-msg--pending" role="status">
+                <li className="nova-msg nova-msg--assistant nova-msg--pending" role="status" aria-live="polite">
                   <span className="nova-msg__avatar" aria-hidden="true">
                     <span className="nova-msg__avatar-nova">
                       <NovaOrb state="thinking" size={26} />
@@ -990,6 +1006,13 @@ export default function ChatSurface() {
               ) : null}
             </ul>
           )}
+          <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {!sending && lastAssistant && !lastAssistant.is_error
+              ? lastAssistant.provider === 'local'
+                ? t('novaReplyLocalFallback', 'NOVA replied using the local space knowledge engine.')
+                : t('novaReplyArrived', 'NOVA replied.')
+              : ''}
+          </div>
         </div>
 
         <form

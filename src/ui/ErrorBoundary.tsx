@@ -58,10 +58,15 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
   componentDidCatch(error: Error) {
     const scope = this.props.name || 'ErrorBoundary';
-    const record = recordClientError(scope, error, {
-      retryCount: this.state.retryCount,
-      boundary: scope,
-    });
+    const record = recordClientError(
+      scope,
+      error,
+      {
+        retryCount: this.state.retryCount,
+        boundary: scope,
+      },
+      this.state.errorId || undefined,
+    );
     const errorId = this.state.errorId || record.id;
     if (!this.state.errorId) {
       this.setState({ errorId });

@@ -11,6 +11,7 @@
  */
 
 import React, { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export interface SparklinePoint {
   year: number;
@@ -29,6 +30,7 @@ export function Sparkline({
   label: string;
   height?: number;
 }) {
+  const { t } = useTranslation();
   const geometry = useMemo(() => {
     const valid = points.filter((point): point is SparklinePoint & { mean: number } => typeof point.mean === 'number');
     if (valid.length < 2) return null;
@@ -110,7 +112,7 @@ export function Sparkline({
   if (!geometry) {
     return (
       <div className="flex h-[132px] items-center justify-center rounded-[10px] border border-dashed border-line text-xs text-ink-4">
-        Not enough complete years to plot a series
+        {t('sparklineInsufficientYears', 'Not enough complete years to plot a series')}
       </div>
     );
   }
@@ -212,7 +214,7 @@ export function Sparkline({
         </span>
         <details className="relative">
           <summary className="cursor-pointer list-none text-ink-3 underline decoration-dotted underline-offset-2 hover:text-ink">
-            data table
+            {t('hfDataTable', 'data table')}
           </summary>
           <div className="absolute bottom-full right-0 z-10 mb-2 max-h-56 w-44 overflow-auto rounded-lg border border-line bg-abyss p-2 shadow-xl">
             <table className="w-full text-left text-[10px]">

@@ -638,7 +638,7 @@ export default function TrendDetective({ area, onAreaChange, onPowerResolved, re
             />
           </div>
 
-          <div className="earth-subtab-bar" role="group" aria-label="Climate analysis views">
+          <div className="earth-subtab-bar" role="group" aria-label={t('earthClimateViewsLabel', 'Climate analysis views')}>
             {[
               { id: 'series' as const, label: t('earthSubtabSeries'), icon: LineChartIcon },
               { id: 'anomalies' as const, label: t('earthSubtabAnomalies'), icon: BarChart3 },
@@ -655,7 +655,7 @@ export default function TrendDetective({ area, onAreaChange, onPowerResolved, re
                   onClick={() => setSubView(item.id)}
                   className="earth-subtab-btn"
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{item.label}</span>
                 </button>
               );

@@ -9,7 +9,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CornerDownLeft, Monitor, Moon, Search, Sun, type LucideIcon } from 'lucide-react';
+import { CornerDownLeft, FlaskConical, Monitor, Moon, Search, Sun, type LucideIcon } from 'lucide-react';
 import { navigate } from './router';
 import { ACCOUNT_NAV, EXPLORE_NAV, WORKSPACE_NAV } from './navConfig';
 import { useBodyScrollLock, useEscape, useFocusTrap } from './hooks';
@@ -66,6 +66,19 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
       icon: Search,
       run: () => {
         navigate('/search');
+        close();
+      },
+    });
+
+    // Direct jump to Hypothesis Forge via its shareable `/forge` route.
+    list.push({
+      id: 'nav:forge',
+      group: 'workspace',
+      label: t('hfTitle'),
+      hint: t('hfTagline'),
+      icon: FlaskConical,
+      run: () => {
+        navigate('/forge');
         close();
       },
     });

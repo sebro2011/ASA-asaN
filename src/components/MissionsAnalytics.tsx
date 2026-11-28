@@ -547,7 +547,17 @@ export const MissionsAnalytics: React.FC<MissionsAnalyticsProps> = ({ lang }) =>
           </div>
 
           {/* Recharts Area / Bar Combined Visualizer */}
-          <div className="w-full">
+          <div
+            className="w-full"
+            role="img"
+            aria-label={
+              lang === 'si'
+                ? 'දශකය අනුව ඓතිහාසික දියත් කිරීම් සහ සාර්ථකත්ව අනුපාතය (%)'
+                : lang === 'ta'
+                ? 'பத்தாண்டுகள் வாரியாக வரலாற்று ஏவுதல்கள் மற்றும் வெற்றி விகிதம் (%)'
+                : 'Historical NASA launches and mission success rate (%) by decade'
+            }
+          >
             <ResponsiveContainer width="100%" height={330} minWidth={280} initialDimension={{ width: 720, height: 330 }}>
               <AreaChart data={HISTORICAL_LAUNCH_DATA} margin={{ top: 15, right: 25, left: -10, bottom: 25 }}>
                 <defs>
@@ -661,7 +671,23 @@ export const MissionsAnalytics: React.FC<MissionsAnalyticsProps> = ({ lang }) =>
           </div>
 
           {/* Horizontal / Vertical Bar Chart */}
-          <div className="w-full">
+          <div
+            className="w-full"
+            role="img"
+            aria-label={
+              durationUnit === 'years'
+                ? lang === 'si'
+                  ? 'මෙහෙයුම් ක්‍රියාකාරී කාලය — පෘථිවි වසර අනුව තීරු ප්‍රස්ථාරය'
+                  : lang === 'ta'
+                  ? 'பணி செயலில் உள்ள காலம் — பூமி ஆண்டுகள் வாரியான பட்டை வரைபடம்'
+                  : 'NASA mission active operational duration bar chart in Earth years'
+                : lang === 'si'
+                ? 'මෙහෙයුම් ක්‍රියාකාරී කාලය — දින අනුව තීරු ප්‍රස්ථාරය'
+                : lang === 'ta'
+                ? 'பணி செயலில் உள்ள காலம் — நாட்கள் வாரியான பட்டை வரைபடம்'
+                : 'NASA mission active operational duration bar chart in operating days'
+            }
+          >
             <ResponsiveContainer width="100%" height={330} minWidth={280} initialDimension={{ width: 720, height: 330 }}>
               <BarChart 
                 data={MISSION_DURATION_DATA} 
@@ -757,7 +783,17 @@ export const MissionsAnalytics: React.FC<MissionsAnalyticsProps> = ({ lang }) =>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             {/* Donut Pie Chart */}
-            <div className="lg:col-span-6">
+            <div
+              className="lg:col-span-6"
+              role="img"
+              aria-label={
+                lang === 'si'
+                  ? 'ගමනාන්ත ඉලක්කය අනුව NASA මෙහෙයුම් බෙදා හැරීමේ ප්‍රස්ථාරය'
+                  : lang === 'ta'
+                  ? 'இலக்கு வாரியாக NASA பணிகளின் பகிர்வு விளக்கப்படம்'
+                  : 'Distribution of NASA missions by destination target donut chart'
+              }
+            >
               <ResponsiveContainer width="100%" height={290} minWidth={260} initialDimension={{ width: 380, height: 290 }}>
                 <PieChart>
                   <Pie

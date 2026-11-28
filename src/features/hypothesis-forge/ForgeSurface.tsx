@@ -247,6 +247,16 @@ function ResultGrid({ analysis }: { analysis: AnalysisResult }) {
   );
 }
 
+const FORGE_DRAFT_KEY = 'cosmora.forge.draft';
+
+function readForgeDraft(): string {
+  try {
+    return typeof window !== 'undefined' ? window.sessionStorage.getItem(FORGE_DRAFT_KEY) || '' : '';
+  } catch {
+    return '';
+  }
+}
+
 export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => void }) {
   const { t, i18n } = useTranslation();
   const language = (i18n.language || 'en').slice(0, 2) as 'en' | 'si' | 'ta';
@@ -254,7 +264,20 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
   const [section, setSection] = useState<ForgeSectionId>('workspace');
   const regionRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Partial<Record<ForgeSectionId, HTMLButtonElement | null>>>({});
-  const [question, setQuestion] = useState('');
+  const [question, setQuestion] = useState<string>(readForgeDraft);
+
+  useEffect(() => {
+    try {
+      if (typeof window === 'undefined') return;
+      if (question.trim()) {
+        window.sessionStorage.setItem(FORGE_DRAFT_KEY, question);
+      } else {
+        window.sessionStorage.removeItem(FORGE_DRAFT_KEY);
+      }
+    } catch {
+      /* sessionStorage unavailable — draft stays in memory */
+    }
+  }, [question]);
   const [followUp, setFollowUp] = useState('');
   const [interpretedQuestion, setInterpretedQuestion] = useState('');
   const [interpreted, setInterpreted] = useState<InterpretPayload | null>(null);
@@ -579,7 +602,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
       </div>
 
       {error ? (
-        <div className="forge-alert forge-alert--error" role="alert">
+        <div className="forge-alert forge-alert--error" role="alert" aria-live="assertive">
           <AlertTriangle size={15} strokeWidth={2} aria-hidden="true" />
           <span>{error}</span>
           <button type="button" className="forge-linkbtn" onClick={() => setError('')}>
@@ -588,11 +611,14 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
         </div>
       ) : null}
       {notice ? (
-        <div className="forge-alert forge-alert--info" role="status">
+        <div className="forge-alert forge-alert--info" role="status" aria-live="polite">
           <CheckCircle2 size={15} strokeWidth={2} aria-hidden="true" />
           <span>{notice}</span>
         </div>
       ) : null}
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {busy === 'interpreting' ? t('hfInterpreting') : busy === 'running' ? t('hfRunning') : ''}
+      </div>
 
       <div
         id={`forge-panel-${section}`}

@@ -87,6 +87,7 @@ function SignalTile({
               ? 'border-caution/25 bg-caution/10 text-caution'
               : 'border-line bg-surface-2/70 text-ink-2'
         )}
+        aria-hidden="true"
       >
         <Icon className="h-4 w-4" strokeWidth={1.6} />
       </span>
@@ -97,7 +98,9 @@ function SignalTile({
         </div>
         {/* The failure reason replaces the source line: it is the more useful
             sentence when nothing loaded. */}
-        <p className="mt-1 text-[10.5px] leading-snug text-ink-4">{failure || detail}</p>
+        <p className="mt-1 text-[10.5px] leading-snug text-ink-4" role={failure ? 'alert' : undefined}>
+          {failure || detail}
+        </p>
         {failure && onRetry ? (
           <button
             type="button"

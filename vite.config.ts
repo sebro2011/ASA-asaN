@@ -87,6 +87,7 @@ export default defineConfig(({ mode }) => {
                 url.pathname === '/api/asteroids/neows' ||
                 url.pathname === '/api/health' ||
                 url.pathname === '/api/translate' ||
+                url.pathname === '/api/gemini-live-token' ||
                 url.pathname === '/api/earth/power' ||
                 url.pathname === '/api/earth/health' ||
                 url.pathname === '/api/earth/analyst' ||

@@ -48,6 +48,8 @@ export interface AppRoute {
   name: RouteName;
   /** Detail id for `/chat/:id`, `/projects/:id`, `/documents/:id` … */
   id?: string;
+  /** Optional surface mode (e.g. `/forge` deep-linking directly into Hypothesis Forge). */
+  mode?: 'forge';
   /** Explore destination when `name === 'explore'`. */
   tab?: TabId;
   /** Canonical pathname this route resolves to. */
@@ -136,6 +138,11 @@ export function parseRoute(pathname: string): AppRoute {
     return { name: 'notFound', path };
   }
 
+  // Direct shareable deep link into Hypothesis Forge inside the chat workspace.
+  if (parts[0] === 'forge' && parts.length === 1) {
+    return { name: 'chat', mode: 'forge', path: '/forge' };
+  }
+
   if (parts.length === 1) {
     const flat = FLAT_SEGMENTS[parts[0]];
     if (flat) return { name: flat, path };
@@ -151,10 +158,14 @@ export function parseRoute(pathname: string): AppRoute {
 }
 
 /** Canonical pathname for a workspace destination. */
-export function routeHref(name: RouteName, options: { id?: string; tab?: TabId } = {}): string {
+export function routeHref(
+  name: RouteName,
+  options: { id?: string; tab?: TabId; mode?: 'forge' } = {},
+): string {
   if (name === 'home') return '/';
   if (name === 'workspace') return '/workspace';
   if (name === 'notFound') return '/404';
+  if (name === 'chat' && options.mode === 'forge') return '/forge';
   if (name === 'explore') {
     const tab = options.tab ?? 'home';
     return tab === 'home' ? '/explore' : tab === 'space-shorts' ? '/cosmovision' : `/explore/${tab}`;

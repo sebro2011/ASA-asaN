@@ -46,6 +46,12 @@ older phase reports are kept for provenance and are marked at the top of the fil
 | [`reports/PHASE_6_INDEPENDENT_QA.md`](reports/PHASE_6_INDEPENDENT_QA.md) | Independent QA re-verification of Phase 6 (`4d26509`) — PASS gate verdict & 3 non-blocking findings |
 | [`reports/PHASE_6_STAGING_SETUP_GUIDE.md`](reports/PHASE_6_STAGING_SETUP_GUIDE.md) | Controlled Vercel Preview & isolated non-production Supabase staging setup & verification guide |
 | [`reports/PHASE_6_STAGING_VERIFICATION.md`](reports/PHASE_6_STAGING_VERIFICATION.md) | Stage 2 controlled staging verification report (local prod Express PASS; live staging BLOCKED) |
+| [`reports/PHASE_7_BASELINE.md`](reports/PHASE_7_BASELINE.md) | Phase 7 pre-change Experience Excellence audit & finding register (`QA6-1`, `QA6-2`, `P7-1`–`P7-8`) |
+| [`reports/PHASE_7_UX_REPORT.md`](reports/PHASE_7_UX_REPORT.md) | Phase 7 UX, navigation, `/forge` deep-link, NOVA chat & Liquid Glass consistency report |
+| [`reports/PHASE_7_SCIENCE_UX_REPORT.md`](reports/PHASE_7_SCIENCE_UX_REPORT.md) | Phase 7 scientific discovery, Earth Intelligence Lab & Hypothesis Forge UX report |
+| [`reports/PHASE_7_ACCESSIBILITY_REPORT.md`](reports/PHASE_7_ACCESSIBILITY_REPORT.md) | Phase 7 accessibility improvements, automated checks & unmeasured manual scope |
+| [`reports/PHASE_7_I18N_REPORT.md`](reports/PHASE_7_I18N_REPORT.md) | Phase 7 trilingual (`en`/`si`/`ta`) key parity & hardcoded English leak remediation report |
+| [`reports/PHASE_7_FINAL_REPORT.md`](reports/PHASE_7_FINAL_REPORT.md) | Phase 7 final Experience Excellence verification report & guardrail summary |
 
 ## NOVA
 
