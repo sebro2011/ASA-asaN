@@ -116,7 +116,7 @@ begin
   end if;
 
   tsq := websearch_to_tsquery('simple', raw);
-  needle := '%' || replace(replace(replace(raw, E'\', E'\\'), '%', E'\%'), '_', E'\_') || '%';
+  needle := '%' || replace(replace(replace(raw, '\', '\\'), '%', '\%'), '_', '\_') || '%';
 
   return query
     with ranked as (
@@ -157,7 +157,7 @@ begin
       f.created_at
     from public.knowledge_chunks c
     join public.knowledge_files f on f.id = c.knowledge_file_id
-    where c.content ilike needle escape E'\' or f.name ilike needle escape E'\'
+    where c.content ilike needle escape '\' or f.name ilike needle escape '\'
     order by c.knowledge_file_id, c.chunk_index
     limit lim;
 end;
@@ -194,7 +194,7 @@ begin
   end if;
 
   tsq := websearch_to_tsquery('simple', raw);
-  needle := '%' || replace(replace(replace(raw, E'\', E'\\'), '%', E'\%'), '_', E'\_') || '%';
+  needle := '%' || replace(replace(replace(raw, '\', '\\'), '%', '\%'), '_', '\_') || '%';
 
   return query
     with knowledge_ranked as (
@@ -284,7 +284,7 @@ begin
         f.created_at
       from public.knowledge_files f
       join public.knowledge_chunks c on c.knowledge_file_id = f.id
-      where f.name ilike needle escape E'\' or c.content ilike needle escape E'\'
+      where f.name ilike needle escape '\' or c.content ilike needle escape '\'
       order by f.id, c.chunk_index
     ),
     fallback_hits as (
@@ -292,15 +292,15 @@ begin
              left(m.content, 240) as snippet, 0::real as rank, m.created_at
         from public.messages m
         join public.conversations c on c.id = m.conversation_id
-       where m.content ilike needle escape E'\' and not m.is_error and c.deleted_at is null
+       where m.content ilike needle escape '\' and not m.is_error and c.deleted_at is null
       union all
       select 'document'::text, d.id, null::uuid, d.title, left(d.content, 240), 0::real, d.created_at
         from public.documents d
-       where (d.title ilike needle escape E'\' or d.content ilike needle escape E'\') and d.deleted_at is null
+       where (d.title ilike needle escape '\' or d.content ilike needle escape '\') and d.deleted_at is null
       union all
       select 'conversation'::text, c.id, c.id, c.title, ''::text, 0::real, c.created_at
         from public.conversations c
-       where c.title ilike needle escape E'\' and c.deleted_at is null
+       where c.title ilike needle escape '\' and c.deleted_at is null
       union all
       select 'knowledge'::text, k.id, null::uuid, k.name, k.snippet, 0::real, k.created_at
         from knowledge_fallback k
