@@ -460,9 +460,9 @@ export default function ImageryMap({
             onClick={() => goToDay(-stepDays)}
             disabled={!navDate}
             aria-label={`Previous ${stepDays} day(s)`}
-            className="earth-map-hud-btn p-1.5 disabled:opacity-40"
+            className="earth-map-hud-btn grid h-10 w-10 place-items-center disabled:opacity-40 sm:h-8 sm:w-8"
           >
-            <ChevronLeft className="h-3.5 w-3.5" />
+            <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
           <span className="earth-map-hud-pill flex items-center gap-1.5 px-3 py-1 font-mono text-[10.5px] text-ink">
             {tilesPending > 0 ? <Loader2 className="h-3 w-3 animate-spin text-atmo" aria-hidden="true" /> : null}
@@ -474,9 +474,9 @@ export default function ImageryMap({
             onClick={() => goToDay(stepDays)}
             disabled={!navDate || !canStepForward}
             aria-label={`Next ${stepDays} day(s)`}
-            className="earth-map-hud-btn p-1.5 disabled:opacity-40"
+            className="earth-map-hud-btn grid h-10 w-10 place-items-center disabled:opacity-40 sm:h-8 sm:w-8"
           >
-            <ChevronRight className="h-3.5 w-3.5" />
+            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
           {mode === 'side' && compareDate ? (
             <span className="earth-map-hud-pill border-caution/40 px-2.5 py-1 font-mono text-[10.5px] text-caution">
@@ -557,14 +557,14 @@ export default function ImageryMap({
 
         {/* Accessible zoom & reset controls */}
         <div className="absolute right-2.5 bottom-7 z-20 flex flex-col gap-1.5">
-          <button type="button" onClick={() => zoom(1)} aria-label={labels.zoomIn} className="earth-map-hud-btn p-1.5">
-            <Plus className="h-4 w-4" />
+          <button type="button" onClick={() => zoom(1)} aria-label={labels.zoomIn} className="earth-map-hud-btn grid h-10 w-10 place-items-center sm:h-8 sm:w-8">
+            <Plus className="h-4 w-4" aria-hidden="true" />
           </button>
-          <button type="button" onClick={() => zoom(-1)} aria-label={labels.zoomOut} className="earth-map-hud-btn p-1.5">
-            <Minus className="h-4 w-4" />
+          <button type="button" onClick={() => zoom(-1)} aria-label={labels.zoomOut} className="earth-map-hud-btn grid h-10 w-10 place-items-center sm:h-8 sm:w-8">
+            <Minus className="h-4 w-4" aria-hidden="true" />
           </button>
-          <button type="button" onClick={reset} aria-label={labels.reset} className="earth-map-hud-btn p-1.5">
-            <RotateCcw className="h-4 w-4" />
+          <button type="button" onClick={reset} aria-label={labels.reset} className="earth-map-hud-btn grid h-10 w-10 place-items-center sm:h-8 sm:w-8">
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </div>

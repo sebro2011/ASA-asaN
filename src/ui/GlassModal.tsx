@@ -97,7 +97,7 @@ export function GlassModal({
         aria-describedby={showHeader && description ? descId : undefined}
         aria-label={!showHeader || !title ? ariaLabel || closeLabel : undefined}
         className={cx(
-          'lg-modal lg-specular flex max-h-[90vh] w-full flex-col overflow-hidden',
+          'lg-modal lg-specular flex max-h-[90vh] max-h-[90dvh] w-full flex-col overflow-hidden',
           SIZE_CLASS[size],
           className,
         )}
@@ -124,7 +124,7 @@ export function GlassModal({
               type="button"
               aria-label={closeLabel}
               onClick={onClose}
-              className="lg-btn lg-btn--ghost h-9 w-9 shrink-0 rounded-[var(--lg-radius-sm)] p-0"
+              className="lg-btn lg-btn--ghost h-10 w-10 shrink-0 rounded-[var(--lg-radius-sm)] p-0 sm:h-9 sm:w-9"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

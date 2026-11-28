@@ -55,11 +55,11 @@ export default function TopBar({
   const { t } = useTranslation();
 
   return (
-    <header className="nova-topbar">
+    <header className="nova-topbar lg-specular">
       {showMenuButton ? (
         <button
           type="button"
-          className="nova-icon-btn"
+          className="nova-icon-btn min-h-10 min-w-10 lg:min-h-8 lg:min-w-8"
           onClick={onOpenMenu}
           aria-label={t('wsOpenMenu')}
           title={t('wsOpenMenu')}
@@ -68,10 +68,22 @@ export default function TopBar({
         </button>
       ) : null}
 
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-medium text-ws-text">{title}</p>
+      <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-center gap-1.5">
+          {!isMobile ? (
+            <>
+              <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.16em] text-ws-text-3">
+                COSMORA
+              </span>
+              <span className="shrink-0 text-[11px] text-ws-text-3" aria-hidden="true">/</span>
+            </>
+          ) : null}
+          <p className="truncate text-[13px] font-medium text-ws-text" aria-current="page">
+            {title}
+          </p>
+        </div>
         {isMobile ? (
-          <p className="truncate font-mono text-[9px] uppercase tracking-[0.16em] text-ws-text-3">
+          <p className="truncate font-mono text-[9.5px] uppercase tracking-[0.16em] text-ws-text-3">
             COSMORA
           </p>
         ) : (
@@ -79,7 +91,7 @@ export default function TopBar({
             Astronomy workspace
           </p>
         )}
-      </div>
+      </nav>
 
       <button
         type="button"

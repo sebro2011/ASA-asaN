@@ -23,7 +23,7 @@ export default function MobileBar({
   return (
     <nav
       aria-label={t('wsMobileNavigation')}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-ws-line bg-[var(--ws-glass-strong)] glass-strong lg:hidden"
+      className="lg-nav lg-specular fixed inset-x-0 bottom-0 z-[var(--lg-z-nav)] border-t border-ws-line bg-[var(--ws-glass-strong)] glass-strong lg:hidden"
       style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 0.375rem)' }}
     >
       <ul className="mx-auto flex max-w-lg list-none items-stretch justify-between px-1.5 pt-1.5 pb-1">
@@ -37,7 +37,7 @@ export default function MobileBar({
               <Link
                 to={item.href}
                 aria-current={active ? 'page' : undefined}
-                className="flex flex-col items-center gap-1 rounded-lg py-1.5"
+                className="flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-lg py-1.5"
                 style={{ color: active ? 'var(--color-ws-text)' : 'var(--color-ws-text-3)' }}
               >
                 <span
@@ -60,7 +60,7 @@ export default function MobileBar({
             onClick={onOpenMenu}
             aria-label={t('wsMore')}
             title={t('wsDrawerNavigation')}
-            className="flex w-full flex-col items-center gap-1 rounded-lg py-1.5"
+            className="flex min-h-[48px] w-full flex-col items-center justify-center gap-1 rounded-lg py-1.5"
             style={{ color: 'var(--color-ws-text-3)' }}
           >
             <span className="grid h-7 w-12 place-items-center rounded-full">

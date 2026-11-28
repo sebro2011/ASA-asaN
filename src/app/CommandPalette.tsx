@@ -198,13 +198,13 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
   let runningIndex = -1;
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center px-3 pt-[10vh] sm:pt-[14vh]">
+    <div className="fixed inset-0 z-[var(--lg-z-command)] flex items-start justify-center px-3 pt-[10vh] sm:pt-[14vh]">
       <button
         type="button"
         aria-label={t('wsCommandClose')}
         onClick={onClose}
         tabIndex={-1}
-        className="absolute inset-0 h-full w-full bg-black/50 glass-inset"
+        className="lg-backdrop absolute inset-0 h-full w-full glass-inset"
       />
       <div
         ref={panelRef}
@@ -213,8 +213,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
         aria-label={t('wsCommandTitle')}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className="nova-panel relative w-full max-w-xl overflow-hidden shadow-[var(--ws-shadow-2)]"
-        style={{ background: 'var(--ws-glass-strong)', backdropFilter: 'blur(24px) saturate(120%)' }}
+        className="nova-panel lg-modal lg-specular relative w-full max-w-xl overflow-hidden shadow-[var(--ws-shadow-2)]"
       >
         <div className="flex items-center gap-2.5 border-b border-ws-line px-3.5 py-3">
           <Search size={16} strokeWidth={1.9} aria-hidden="true" className="shrink-0 text-ws-text-3" />

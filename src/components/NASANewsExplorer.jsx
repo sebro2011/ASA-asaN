@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { 
   Search, 
@@ -20,8 +20,7 @@ import {
   ArrowRight, 
   Clock, 
   Tag, 
-  Maximize2, 
-  X,
+  Maximize2,
   Compass,
   Rocket,
   AlertTriangle
@@ -29,6 +28,7 @@ import {
 import { useFavorites } from '../utils/favorites';
 import { fetchNasaArchive } from '@/lib/nasaApi';
 import { a11yLabel } from '../lib/a11yLabels';
+import { GlassModal } from '../ui/GlassModal';
 
 // Available historical filter years
 const AVAILABLE_YEARS = [
@@ -579,102 +579,88 @@ export default function NASANewsExplorer({ className = '' }) {
         </div>
       )}
 
-      {/* Full Detail & HD Modal */}
-      <AnimatePresence>
-        {selectedDetailItem && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-abyss/70 glass">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 16 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 16 }}
-              className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl bg-abyss border border-line p-6 sm:p-8 shadow-2xl space-y-6"
-            >
-              {/* Close Button */}
-              <button
-                type="button"
-                aria-label={a11yLabel('close', lang)}
-                onClick={() => setSelectedDetailItem(null)}
-                className="absolute top-5 right-5 p-2 rounded-[10px] bg-surface/60 hover:bg-surface-2 text-ink-3 hover:text-ink transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-
-              {/* Modal Header */}
-              <div className="space-y-2 pr-10">
-                <div className="flex items-center gap-2 font-mono text-xs">
-                  <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-bold">
-                    {selectedDetailItem.year || selectedDetailItem.date?.slice(0, 4)}
-                  </span>
-                  <span className="text-ink-3">• {selectedDetailItem.category}</span>
-                  {selectedDetailItem.nasaId ? (
-                    <span className="text-ink-4">• NASA ID: {selectedDetailItem.nasaId}</span>
-                  ) : null}
-                </div>
-                <h3 className="text-xl sm:text-2xl font-bold font-display text-white">
-                  {getLocalized(selectedDetailItem).title}
-                </h3>
-                <div className="text-xs font-mono text-ink-3 flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>{selectedDetailItem.date}</span>
-                </div>
-              </div>
-
-              {/* High-Res Image Preview */}
-              <div className="rounded-[14px] overflow-hidden border border-line bg-surface/60">
-                <img
-                  src={selectedDetailItem.hdUrl || selectedDetailItem.thumbnail}
-                  alt={selectedDetailItem.title}
-                  className="w-full max-h-[420px] object-cover"
-                />
-              </div>
-
-              {/* Scientific Briefing Text */}
-              <div className="space-y-3">
-                <h4 className="text-xs font-mono font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-2">
-                  <Rocket className="w-3.5 h-3.5" />
-                  Scientific Mission Debrief
-                </h4>
-                <p className="text-sm text-ink-2 leading-relaxed font-sans">
-                  {getLocalized(selectedDetailItem).desc}
-                </p>
-              </div>
-
-              {/* External NASA Links & Actions */}
-              <div className="pt-4 border-t border-line flex items-center justify-between flex-wrap gap-3">
-                <a
-                  href={
-                    selectedDetailItem.detailsUrl ||
-                    `https://images.nasa.gov/details/${encodeURIComponent(selectedDetailItem.nasaId)}`
-                  }
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] bg-surface/60 hover:bg-surface-2 border border-line text-xs font-mono text-cyan-300 transition-colors"
-                >
-                  <span>{t.openNasa}</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleShare(selectedDetailItem)}
-                    className="px-4 py-2 rounded-[10px] bg-surface/60 hover:bg-surface-2 border border-line text-xs font-mono text-ink-2 hover:text-ink transition-colors cursor-pointer"
-                  >
-                    {copiedId === selectedDetailItem.id ? t.copied : t.share}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDetailItem(null)}
-                    className="px-5 py-2 rounded-[10px] bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold text-xs font-mono transition-colors cursor-pointer"
-                  >
-                    {t.close}
-                  </button>
-                </div>
-              </div>
-            </motion.div>
+      {/* Full Detail & HD Modal (migrated to centralized GlassModal) */}
+      <GlassModal
+        open={Boolean(selectedDetailItem)}
+        onClose={() => setSelectedDetailItem(null)}
+        size="lg"
+        closeLabel={a11yLabel('close', lang)}
+        title={selectedDetailItem ? getLocalized(selectedDetailItem).title : ''}
+        description={
+          selectedDetailItem
+            ? [
+                selectedDetailItem.year || selectedDetailItem.date?.slice(0, 4),
+                selectedDetailItem.category,
+                selectedDetailItem.nasaId ? `NASA ID: ${selectedDetailItem.nasaId}` : null,
+                selectedDetailItem.date,
+              ]
+                .filter(Boolean)
+                .join(' • ')
+            : undefined
+        }
+        icon={
+          <div className="rounded-[12px] border border-cyan-500/30 bg-cyan-500/10 p-2 text-cyan-300">
+            <Rocket className="h-4 w-4" aria-hidden="true" />
           </div>
-        )}
-      </AnimatePresence>
+        }
+      >
+        {selectedDetailItem ? (
+          <div className="space-y-6 overflow-y-auto p-5 sm:p-6">
+            {/* High-Res Image Preview */}
+            <div className="overflow-hidden rounded-[14px] border border-line bg-surface/60">
+              <img
+                src={selectedDetailItem.hdUrl || selectedDetailItem.thumbnail}
+                alt={selectedDetailItem.title}
+                className="max-h-[420px] w-full object-cover"
+              />
+            </div>
+
+            {/* Scientific Briefing Text */}
+            <div className="space-y-3">
+              <h4 className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-wider text-cyan-300">
+                <Calendar className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
+                Scientific Mission Debrief
+              </h4>
+              <p className="font-sans text-sm leading-relaxed text-ink-2">
+                {getLocalized(selectedDetailItem).desc}
+              </p>
+            </div>
+
+            {/* External NASA Links & Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+              <a
+                href={
+                  selectedDetailItem.detailsUrl ||
+                  `https://images.nasa.gov/details/${encodeURIComponent(selectedDetailItem.nasaId)}`
+                }
+                target="_blank"
+                rel="noopener noreferrer"
+                className="lg-btn inline-flex min-h-10 items-center gap-2 rounded-[10px] px-4 font-mono text-xs text-cyan-300"
+              >
+                <span>{t.openNasa}</span>
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              </a>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleShare(selectedDetailItem)}
+                  className="lg-btn min-h-10 rounded-[10px] px-4 font-mono text-xs text-ink-2 hover:text-ink cursor-pointer"
+                >
+                  {copiedId === selectedDetailItem.id ? t.copied : t.share}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDetailItem(null)}
+                  className="lg-btn lg-btn--primary min-h-10 rounded-[10px] px-5 font-mono text-xs font-bold cursor-pointer"
+                >
+                  {t.close}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </GlassModal>
     </div>
   );
 }

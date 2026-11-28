@@ -31,7 +31,7 @@ import { SupportedLanguage, translations } from '../i18n/translations';
 import { useFavorites } from '../utils/favorites';
 import { fetchApod, translateSpaceContent } from '@/lib/nasaApi';
 import { httpsUrl, resolveApodPlayback } from '../lib/apodMedia';
-import { useEscape } from '../app/hooks';
+import { useBodyScrollLock, useEscape, useFocusTrap } from '../app/hooks';
 import { CustomApodDatePicker } from './CustomApodDatePicker';
 import APODStoryteller from './APODStoryteller.jsx';
 import { Button, DataStateBadge, ErrorState, IconButton, LoadingState, Panel, SourceNote } from '../ui/primitives';
@@ -86,9 +86,12 @@ export const ApodViewer: React.FC<ApodViewerProps> = React.memo(({ lang, onOpenE
   const [translationPhase, setTranslationPhase] = useState<'idle' | 'pending' | 'ready' | 'failed'>('idle');
   const [copied, setCopied] = useState(false);
   const [hdOpen, setHdOpen] = useState(false);
-  // The full-resolution lightbox had no keyboard exit: Escape closed it for
-  // nobody, and the backdrop click was pointer-only.
+  const lightboxRef = useRef<HTMLDivElement | null>(null);
+  // Full-resolution lightbox retains keyboard Escape, ref-counted scroll lock,
+  // and focus trap + restoration while preserving borderless astronomy imagery.
   useEscape(hdOpen, () => setHdOpen(false));
+  useBodyScrollLock(hdOpen);
+  useFocusTrap(hdOpen, lightboxRef);
   const [fullResolution, setFullResolution] = useState(false);
   // Which candidate URL is on screen, and whether all of them failed. A broken
   // `hdurl` used to leave an empty panel with no way to tell what happened.
@@ -516,10 +519,12 @@ export const ApodViewer: React.FC<ApodViewerProps> = React.memo(({ lang, onOpenE
       {/* Full-resolution lightbox ------------------------------------------- */}
       {hdOpen && apod && (
         <div
+          ref={lightboxRef}
           role="dialog"
           aria-modal="true"
           aria-label={apod.title}
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-void/95 p-4 glass-inset"
+          tabIndex={-1}
+          className="lg-backdrop fixed inset-0 z-[var(--lg-z-modal)] flex items-center justify-center bg-void/95 p-4 glass-inset"
           onClick={() => setHdOpen(false)}
         >
           <div className="relative max-h-[92vh] w-full max-w-[95vw]" onClick={(event) => event.stopPropagation()}>
@@ -538,9 +543,9 @@ export const ApodViewer: React.FC<ApodViewerProps> = React.memo(({ lang, onOpenE
               ref={closeRef}
               type="button"
               onClick={() => setHdOpen(false)}
-              className="absolute right-0 top-0 inline-flex items-center gap-1.5 rounded-[8px] border border-line-strong bg-void/85 px-3 py-1.5 text-[11.5px] text-ink transition-colors hover:border-atmo/50"
+              className="lg-btn lg-specular absolute right-0 top-0 inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border border-line-strong bg-void/85 px-3.5 py-2 text-[12px] text-ink transition-colors hover:border-atmo/50"
             >
-              <X className="h-3.5 w-3.5" strokeWidth={1.8} />
+              <X className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
               {legacy.close}
             </button>
             <p className="mt-2 text-center text-[11px] text-ink-3">

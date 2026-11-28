@@ -8,7 +8,7 @@ import MobileTabBar from '../ui/MobileTabBar';
 import { PageHeader, DataStateBadge, Button } from '../ui/primitives';
 import ErrorBoundary from '../ui/ErrorBoundary';
 import type { TabId } from '../ui/navigation';
-import { NAV_ENTRIES } from '../ui/navigation';
+import { NAV_ENTRIES, NAV_GROUPS } from '../ui/navigation';
 import HomePage from '../pages/home/HomePage';
 import { ApodViewer } from '../components/ApodViewer';
 import { NewsSection } from '../components/NewsSection';
@@ -404,14 +404,40 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
               className="mx-auto max-w-[1400px] scroll-mt-24 px-4 pt-7 sm:px-6 sm:pt-9 lg:px-8"
             >
-              <button
-                type="button"
-                onClick={() => handleTabSwitch('home')}
-                className="mb-5 inline-flex items-center gap-1.5 text-[11.5px] text-ink-4 transition-colors hover:text-ink-2"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.8} />
-                {t('navHome')}
-              </button>
+              {(() => {
+                const activeEntry = NAV_ENTRIES.find((entry) => entry.id === activeTab);
+                const activeGroup = activeEntry
+                  ? NAV_GROUPS.find((group) => group.id === activeEntry.group)
+                  : undefined;
+                return (
+                  <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-2 text-[11.5px] text-ink-4">
+                    <button
+                      type="button"
+                      onClick={() => handleTabSwitch('home')}
+                      className="inline-flex min-h-8 items-center gap-1.5 rounded-md transition-colors hover:text-ink"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+                      {t('navHome')}
+                    </button>
+                    {activeGroup ? (
+                      <>
+                        <span aria-hidden="true" className="text-ink-4/60">/</span>
+                        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">
+                          {activeGroup.labels[lang] || activeGroup.labels.en}
+                        </span>
+                      </>
+                    ) : null}
+                    {activeEntry ? (
+                      <>
+                        <span aria-hidden="true" className="text-ink-4/60">/</span>
+                        <span aria-current="page" className="font-medium text-ink-2">
+                          {activeEntry.labels[lang] || activeEntry.labels.en}
+                        </span>
+                      </>
+                    ) : null}
+                  </nav>
+                );
+              })()}
 
               <PageHeader
                 eyebrow={meta[activeTab].eyebrow}

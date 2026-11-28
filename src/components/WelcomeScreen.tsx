@@ -17,12 +17,13 @@
  * reports the user's choice through `onDismiss`.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { PosterEarth } from './hero/PosterEarth';
 import { Button } from '../ui/primitives';
+import { useBodyScrollLock, useFocusTrap } from '../app/hooks';
 import { APP_VERSION_LABEL } from '../lib/version';
 import { initialShowOnStartup } from '../lib/welcome';
 import type { SupportedLanguage } from '../i18n/translations';
@@ -37,16 +38,15 @@ export interface WelcomeScreenProps {
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onDismiss }) => {
   const { t } = useTranslation();
   const [showOnStartup, setShowOnStartup] = useState<boolean>(() => initialShowOnStartup());
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  // Ref-counted body scroll lock + keyboard focus trap (restores focus on dismiss).
+  useBodyScrollLock(true);
+  useFocusTrap(true, dialogRef);
 
   useEffect(() => {
     // Autofocus the primary action so keyboard users land on the obvious next step.
     document.getElementById('welcome-begin')?.focus();
-    // Lock background scroll while the modal overlay owns the viewport.
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
   }, []);
 
   const dismiss = useCallback(() => onDismiss(showOnStartup), [onDismiss, showOnStartup]);
@@ -64,7 +64,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onDismiss }) => {
 
   return (
     <motion.div
-      className="fixed inset-0 z-[80] overflow-y-auto bg-void"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="fixed inset-0 z-[var(--lg-z-modal)] overflow-y-auto bg-void"
       role="dialog"
       aria-modal="true"
       aria-labelledby="welcome-title"
@@ -135,7 +137,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onDismiss }) => {
           <button
             type="button"
             onClick={dismiss}
-            className="inline-flex h-12 w-full items-center justify-center gap-1.5 rounded-[10px] border border-line-strong/80 bg-void/40 px-5 text-sm font-medium text-ink-2 glass transition-colors hover:border-atmo/40 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)] sm:w-auto"
+            className="lg-btn lg-specular inline-flex h-12 w-full items-center justify-center gap-1.5 rounded-[10px] border border-line-strong/80 bg-void/40 px-5 text-sm font-medium text-ink-2 glass transition-colors hover:border-atmo/40 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)] sm:w-auto"
           >
             {t('welcomeSkip')}
             <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />

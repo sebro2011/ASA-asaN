@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useMemo, useEffect, useCallback, memo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { GlassModal } from '../ui/GlassModal';
 import { 
   Sparkles, 
   Compass, 
@@ -1357,133 +1357,97 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
         </div>
       </div>
 
-      {/* Snapshot Preview & Download Dialog */}
-      <AnimatePresence>
-        {snapshotDataUrl && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-abyss/85 glass">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="relative w-full max-w-2xl rounded-3xl bg-abyss border border-line p-6 shadow-2xl space-y-4"
-            >
-              <div className="flex items-center justify-between border-b border-line pb-3">
-                <div className="flex items-center gap-2 font-mono text-sm font-bold text-cyan-300">
-                  <Camera className="w-4 h-4" />
-                  <span>Real AR Sky Capture Completed</span>
-                </div>
-                <button
-                  type="button"
-                  aria-label={a11yLabel('close', lang)}
-                  onClick={() => setSnapshotDataUrl(null)}
-                  className="text-ink-3 hover:text-ink"
-                >
-                  ✕
-                </button>
-              </div>
+      {/* Snapshot Preview & Download Dialog (migrated to centralized GlassModal) */}
+      <GlassModal
+        open={Boolean(snapshotDataUrl)}
+        onClose={() => setSnapshotDataUrl(null)}
+        size="lg"
+        title="Real AR Sky Capture Completed"
+        closeLabel={a11yLabel('close', lang)}
+        icon={<Camera className="h-4 w-4 text-cyan-300" aria-hidden="true" />}
+      >
+        {snapshotDataUrl ? (
+          <div className="space-y-4 overflow-y-auto p-5">
+            <div className="overflow-hidden rounded-[14px] border border-line bg-surface/60">
+              <img src={snapshotDataUrl} alt="AR Sky Capture" className="h-auto w-full object-cover" />
+            </div>
 
-              <div className="rounded-[14px] overflow-hidden border border-line bg-surface/60">
-                <img src={snapshotDataUrl} alt="AR Sky Capture" className="w-full h-auto object-cover" />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSnapshotDataUrl(null)}
-                  className="px-4 py-2 rounded-[10px] bg-surface-2 text-ink-2 text-xs font-mono"
-                >
-                  Close
-                </button>
-                <a
-                  href={snapshotDataUrl}
-                  download={`NASA_AR_SKY_${Date.now()}.jpg`}
-                  className="px-5 py-2 rounded-[10px] bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold text-xs font-mono flex items-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Save AR Photo</span>
-                </a>
-              </div>
-            </motion.div>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setSnapshotDataUrl(null)}
+                className="lg-btn min-h-10 rounded-[10px] px-4 font-mono text-xs text-ink-2"
+              >
+                Close
+              </button>
+              <a
+                href={snapshotDataUrl}
+                download={`NASA_AR_SKY_${Date.now()}.jpg`}
+                className="lg-btn lg-btn--primary flex min-h-10 items-center gap-1.5 rounded-[10px] px-5 font-mono text-xs font-bold"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Save AR Photo</span>
+              </a>
+            </div>
           </div>
-        )}
-      </AnimatePresence>
+        ) : null}
+      </GlassModal>
 
-      {/* Deep Scientific Dossier Modal */}
-      <AnimatePresence>
-        {showDossierModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-abyss/85 glass">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 16 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 16 }}
-              className="relative w-full max-w-xl max-h-[85vh] overflow-y-auto rounded-3xl bg-abyss border border-line p-6 sm:p-7 shadow-2xl space-y-5"
-            >
-              <div className="flex items-center justify-between border-b border-line pb-3">
-                <div className="flex items-center gap-3">
-                  <div
-                    className="w-8 h-8 rounded-[10px] flex items-center justify-center"
-                    style={{ background: selectedBody.gradient }}
-                  />
-                  <div>
-                    <h3 className="text-lg font-bold font-display text-white">
-                      {selectedBody.name[lang] || selectedBody.name.en}
-                    </h3>
-                    <div className="text-xs font-mono text-cyan-400">
-                      {selectedBody.details.type}
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  aria-label={a11yLabel('close', lang)}
-                  onClick={() => setShowDossierModal(false)}
-                  className="text-ink-3 hover:text-ink"
-                >
-                  ✕
-                </button>
-              </div>
-
-              {/* Metric Grid */}
-              <div className="grid grid-cols-2 gap-3 text-xs font-mono">
-                <div className="p-3 rounded-[10px] bg-surface/60 border border-line">
-                  <span className="text-ink-3 block text-[10px]">COORDINATES</span>
-                  <span className="text-white font-bold">Az: {selectedBody.azimuth}° • Alt: {selectedBody.altitude}°</span>
-                </div>
-                <div className="p-3 rounded-[10px] bg-surface/60 border border-line">
-                  <span className="text-ink-3 block text-[10px]">DISTANCE</span>
-                  <span className="text-white font-bold">{selectedBody.details.distance}</span>
-                </div>
-                <div className="p-3 rounded-[10px] bg-surface/60 border border-line">
-                  <span className="text-ink-3 block text-[10px]">TEMPERATURE</span>
-                  <span className="text-white font-bold">{selectedBody.details.temperature}</span>
-                </div>
-                <div className="p-3 rounded-[10px] bg-surface/60 border border-line">
-                  <span className="text-ink-3 block text-[10px]">APPARENT MAGNITUDE</span>
-                  <span className="text-white font-bold">{selectedBody.details.apparentMagnitude}</span>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-[14px] bg-cyan-950/30 border border-cyan-500/30 text-xs text-ink-2 space-y-1">
-                <div className="font-mono font-bold text-cyan-300">NASA Science Insight:</div>
-                <p className="leading-relaxed font-sans">
-                  {selectedBody.details.funFact[lang] || selectedBody.details.funFact.en}
-                </p>
-              </div>
-
-              <div className="flex items-center justify-end pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowDossierModal(false)}
-                  className="px-5 py-2 rounded-[10px] bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold text-xs font-mono"
-                >
-                  Dismiss
-                </button>
-              </div>
-            </motion.div>
+      {/* Deep Scientific Dossier Modal (migrated to centralized GlassModal) */}
+      <GlassModal
+        open={showDossierModal}
+        onClose={() => setShowDossierModal(false)}
+        size="md"
+        title={selectedBody.name[lang] || selectedBody.name.en}
+        description={selectedBody.details.type}
+        closeLabel={a11yLabel('close', lang)}
+        icon={
+          <div
+            className="flex h-8 w-8 items-center justify-center rounded-[10px]"
+            style={{ background: selectedBody.gradient }}
+            aria-hidden="true"
+          />
+        }
+      >
+        <div className="space-y-5 overflow-y-auto p-5 sm:p-6">
+          {/* Metric Grid */}
+          <div className="grid grid-cols-2 gap-3 font-mono text-xs">
+            <div className="rounded-[10px] border border-line bg-surface/60 p-3">
+              <span className="block text-[10px] text-ink-3">COORDINATES</span>
+              <span className="font-bold text-white">Az: {selectedBody.azimuth}° • Alt: {selectedBody.altitude}°</span>
+            </div>
+            <div className="rounded-[10px] border border-line bg-surface/60 p-3">
+              <span className="block text-[10px] text-ink-3">DISTANCE</span>
+              <span className="font-bold text-white">{selectedBody.details.distance}</span>
+            </div>
+            <div className="rounded-[10px] border border-line bg-surface/60 p-3">
+              <span className="block text-[10px] text-ink-3">TEMPERATURE</span>
+              <span className="font-bold text-white">{selectedBody.details.temperature}</span>
+            </div>
+            <div className="rounded-[10px] border border-line bg-surface/60 p-3">
+              <span className="block text-[10px] text-ink-3">APPARENT MAGNITUDE</span>
+              <span className="font-bold text-white">{selectedBody.details.apparentMagnitude}</span>
+            </div>
           </div>
-        )}
-      </AnimatePresence>
+
+          <div className="space-y-1 rounded-[14px] border border-cyan-500/30 bg-cyan-950/30 p-4 text-xs text-ink-2">
+            <div className="font-mono font-bold text-cyan-300">NASA Science Insight:</div>
+            <p className="font-sans leading-relaxed">
+              {selectedBody.details.funFact[lang] || selectedBody.details.funFact.en}
+            </p>
+          </div>
+
+          <div className="flex items-center justify-end pt-2">
+            <button
+              type="button"
+              onClick={() => setShowDossierModal(false)}
+              className="lg-btn lg-btn--primary min-h-10 rounded-[10px] px-5 font-mono text-xs font-bold"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      </GlassModal>
     </div>
   );
 }

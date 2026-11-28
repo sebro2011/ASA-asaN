@@ -250,11 +250,14 @@ export default function HomeSurface() {
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       {/* ---------------------------------------------------------- hero */}
-      <section className="nova-hero-wash relative overflow-hidden rounded-[26px] border border-ws-line">
+      <section
+        aria-labelledby="nova-home-greeting"
+        className="nova-hero-wash lg-panel lg-specular relative overflow-hidden rounded-[26px] border border-ws-line"
+      >
         <div className="relative flex flex-col items-center px-4 py-8 text-center sm:px-8 sm:py-11">
-          <div className="flex items-center gap-2.5">
-            <NovaMark size={18} />
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ws-text-3">
+          <div className="lg-surface inline-flex items-center gap-2 rounded-full px-3 py-1">
+            <NovaMark size={17} />
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ws-text-2">
               {t('wsHomeEyebrow')}
             </span>
           </div>
@@ -263,11 +266,11 @@ export default function HomeSurface() {
 
           <h1
             id="nova-home-greeting"
-            className="mt-5 text-[27px] font-semibold leading-[1.12] tracking-[-0.03em] text-ws-text sm:text-[36px]"
+            className="mt-5 text-[28px] font-semibold leading-[1.1] tracking-[-0.032em] text-ws-text sm:text-[38px]"
           >
             {t(greetingKey(hour))} <span aria-hidden="true">✌️</span>
           </h1>
-          <p className="mt-2.5 max-w-[34rem] text-[13.5px] leading-relaxed text-ws-text-2">
+          <p className="mt-2.5 max-w-[34rem] text-[13.5px] leading-relaxed text-ws-text-2 sm:text-[14.5px]">
             {t('wsHomeSubtitle')}
           </p>
 
@@ -302,7 +305,7 @@ export default function HomeSurface() {
           {quickActions.map((action) => {
             const Icon = action.icon;
             return (
-              <Link key={action.id} to={action.to} className="nova-quick-card group">
+              <Link key={action.id} to={action.to} className="nova-quick-card lg-specular group">
                 <span className="flex items-center justify-between gap-2">
                   <span
                     className="grid h-8 w-8 place-items-center rounded-[10px] border border-ws-line text-ws-accent-ink"

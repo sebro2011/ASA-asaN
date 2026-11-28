@@ -37,12 +37,12 @@ export default function MobileDrawer({ open, route, onClose }: MobileDrawerProps
   const linkClass = 'nova-nav-item';
 
   return (
-    <div className="fixed inset-0 z-[60] lg:hidden">
+    <div className="fixed inset-0 z-[var(--lg-z-modal)] lg:hidden">
       <button
         type="button"
         aria-label={t('wsCloseMenu')}
         onClick={onClose}
-        className="absolute inset-0 h-full w-full bg-black/55"
+        className="lg-backdrop absolute inset-0 h-full w-full"
         tabIndex={-1}
       />
       <div
@@ -51,7 +51,7 @@ export default function MobileDrawer({ open, route, onClose }: MobileDrawerProps
         aria-modal="true"
         aria-label={t('wsDrawerNavigation')}
         tabIndex={-1}
-        className="absolute inset-y-0 left-0 flex w-[min(88vw,20rem)] flex-col border-r border-ws-line bg-ws-surface shadow-[var(--ws-shadow-2)]"
+        className="lg-elevated absolute inset-y-0 left-0 flex w-[min(88vw,20rem)] flex-col border-r border-ws-line bg-ws-surface shadow-[var(--ws-shadow-2)]"
         style={{ animation: 'nova-drawer-in 200ms cubic-bezier(.16,1,.3,1)' }}
       >
         <div className="flex h-14 items-center justify-between gap-2 border-b border-ws-line px-3">
@@ -60,7 +60,7 @@ export default function MobileDrawer({ open, route, onClose }: MobileDrawerProps
           </Link>
           <button
             type="button"
-            className="nova-icon-btn"
+            className="nova-icon-btn min-h-10 min-w-10"
             onClick={onClose}
             aria-label={t('wsCloseMenu')}
             title={t('wsCloseMenu')}

@@ -641,16 +641,16 @@ export default function ChatSurface() {
                           aria-label={t('wsChatRename')}
                           className="nova-field h-7 flex-1 text-[12px]"
                         />
-                        <button type="submit" aria-label={t('wsChatSave')} className="nova-icon-btn h-6 w-6">
-                          <Check size={13} aria-hidden="true" />
+                        <button type="submit" aria-label={t('wsChatSave')} className="nova-icon-btn h-9 w-9 shrink-0 sm:h-7 sm:w-7">
+                          <Check size={14} aria-hidden="true" />
                         </button>
                         <button
                           type="button"
                           aria-label={t('wsChatCancel')}
                           onClick={() => setRenaming(null)}
-                          className="nova-icon-btn h-6 w-6"
+                          className="nova-icon-btn h-9 w-9 shrink-0 sm:h-7 sm:w-7"
                         >
-                          <X size={13} aria-hidden="true" />
+                          <X size={14} aria-hidden="true" />
                         </button>
                       </form>
                     ) : (
@@ -674,45 +674,45 @@ export default function ChatSurface() {
                         <span className="nova-chat-rail__actions">
                           <button
                             type="button"
-                            className="nova-icon-btn h-6 w-6"
+                            className="nova-icon-btn h-9 w-9 sm:h-7 sm:w-7"
                             aria-label={row.pinned ? t('wsChatUnpin') : t('wsChatPin')}
                             onClick={() => void conversations.setPinned(row.id, !row.pinned)}
                           >
-                            {row.pinned ? <PinOff size={12} aria-hidden="true" /> : <Pin size={12} aria-hidden="true" />}
+                            {row.pinned ? <PinOff size={13} aria-hidden="true" /> : <Pin size={13} aria-hidden="true" />}
                           </button>
                           <button
                             type="button"
-                            className="nova-icon-btn h-6 w-6"
+                            className="nova-icon-btn h-9 w-9 sm:h-7 sm:w-7"
                             aria-label={t('wsChatRename')}
                             onClick={() => {
                               setRenaming(row.id);
                               setRenameDraft(row.title);
                             }}
                           >
-                            <Pencil size={12} aria-hidden="true" />
+                            <Pencil size={13} aria-hidden="true" />
                           </button>
                           <button
                             type="button"
-                            className="nova-icon-btn h-6 w-6"
+                            className="nova-icon-btn h-9 w-9 sm:h-7 sm:w-7"
                             aria-label={showArchived ? t('wsChatUnarchive') : t('wsChatArchive')}
                             onClick={() => void conversations.setArchived(row.id, !row.archived)}
                           >
                             {showArchived ? (
-                              <ArchiveRestore size={12} aria-hidden="true" />
+                              <ArchiveRestore size={13} aria-hidden="true" />
                             ) : (
-                              <Archive size={12} aria-hidden="true" />
+                              <Archive size={13} aria-hidden="true" />
                             )}
                           </button>
                           <button
                             type="button"
-                            className="nova-icon-btn h-6 w-6"
+                            className="nova-icon-btn h-9 w-9 sm:h-7 sm:w-7"
                             aria-label={t('wsChatDelete')}
                             onClick={() => {
                               void conversations.remove(row.id);
                               if (row.id === conversationId) navigate('/chat');
                             }}
                           >
-                            <Trash2 size={12} aria-hidden="true" />
+                            <Trash2 size={13} aria-hidden="true" />
                           </button>
                         </span>
                       </>
@@ -930,22 +930,22 @@ export default function ChatSurface() {
                           <span className="nova-msg__actions">
                             <button
                               type="button"
-                              className="nova-icon-btn h-6 w-6"
+                              className="nova-icon-btn h-9 w-9 sm:h-7 sm:w-7"
                               aria-label={t('wsChatCopy')}
                               title={t('wsChatCopy')}
                               onClick={() => void copyMessage(row)}
                             >
-                              {copiedId === row.id ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                              {copiedId === row.id ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
                             </button>
                             {row.id === lastAssistant?.id && !sending ? (
                               <button
                                 type="button"
-                                className="nova-icon-btn h-6 w-6"
+                                className="nova-icon-btn h-9 w-9 sm:h-7 sm:w-7"
                                 aria-label={t('wsChatRegenerate')}
                                 title={t('wsChatRegenerate')}
                                 onClick={() => void regenerate()}
                               >
-                                <RefreshCw size={12} aria-hidden="true" />
+                                <RefreshCw size={13} aria-hidden="true" />
                               </button>
                             ) : null}
                             <span className="sr-only" aria-live="polite">

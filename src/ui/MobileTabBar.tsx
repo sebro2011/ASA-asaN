@@ -56,10 +56,11 @@ export default function MobileTabBar({
       <Glass
         as="nav"
         tone="strong"
+        specular
         aria-label="Primary mobile"
-        className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line/80 bg-abyss/95 lg:hidden"
+        className="lg-nav lg-specular safe-bottom fixed inset-x-0 bottom-0 z-[var(--lg-z-nav)] border-t border-line/80 bg-abyss/95 lg:hidden"
       >
-        <div className="mx-auto flex max-w-lg items-stretch justify-between px-2 pt-1.5">
+        <div className="mx-auto flex max-w-lg items-stretch justify-between px-1.5 pt-1.5">
           {ITEMS.map((item) => {
             const Icon = item.icon;
             const active = item.id !== 'menu' && activeTab === item.id;
@@ -70,7 +71,7 @@ export default function MobileTabBar({
                 onClick={() => (item.id === 'menu' ? setMenuOpen(true) : select(item.id))}
                 aria-current={active ? 'page' : undefined}
                 aria-label={item.labels[lang] || item.labels.en}
-                className="relative flex min-w-0 flex-1 flex-col items-center gap-1 rounded-lg py-2"
+                className="relative flex min-h-[48px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-1.5"
               >
                 <span
                   className={cx(
@@ -82,8 +83,7 @@ export default function MobileTabBar({
                 </span>
                 <span
                   className={cx(
-                    'truncate font-medium',
-                    item.id === 'space-shorts' ? 'text-[8px] sm:text-[10px]' : 'text-[10px]',
+                    'max-w-full truncate text-[10px] font-medium leading-tight',
                     active ? 'text-ink' : 'text-ink-4'
                   )}
                 >
@@ -101,7 +101,7 @@ export default function MobileTabBar({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[55] lg:hidden"
+            className="fixed inset-0 z-[var(--lg-z-sheet)] lg:hidden"
             role="dialog"
             aria-modal="true"
             aria-label="All destinations"
@@ -113,7 +113,7 @@ export default function MobileTabBar({
               exit={{ y: 20, opacity: 0 }}
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
               ref={menuSheetRef}
-              className="absolute inset-x-0 bottom-0 max-h-[82vh] overflow-y-auto rounded-t-[20px] border-t border-line bg-abyss px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3"
+              className="lg-elevated lg-specular absolute inset-x-0 bottom-0 max-h-[82vh] overflow-y-auto rounded-t-[20px] border-t border-line bg-abyss px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3"
             >
               <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line-strong" />
               <div className="flex items-center justify-between">
@@ -122,7 +122,7 @@ export default function MobileTabBar({
                   type="button"
                   onClick={() => setMenuOpen(false)}
                   aria-label="Close destinations"
-                  className="grid h-8 w-8 place-items-center rounded-lg border border-line text-ink-2"
+                  className="grid h-10 w-10 place-items-center rounded-lg border border-line text-ink-2"
                 >
                   <X className="h-4 w-4" strokeWidth={1.8} />
                 </button>
@@ -140,6 +140,7 @@ export default function MobileTabBar({
                         <button
                           key={entry.id}
                           type="button"
+                          aria-current={active ? 'page' : undefined}
                           onClick={() => select(entry.id)}
                           className={cx(
                             'flex min-h-[62px] flex-col items-start justify-between rounded-xl border p-2.5 text-left',
