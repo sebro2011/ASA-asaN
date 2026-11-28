@@ -66,7 +66,7 @@
     "test:cosmovision": "node --import tsx --test --test-force-exit scripts/test-cosmovision-player.mjs",
     "test:resilience": "node --import tsx --test --test-force-exit scripts/test-home-resilience.mjs",
     "test:charts": "node --import tsx --test --test-force-exit scripts/test-chart-contracts.mjs",
-    "test:design": "node --import tsx --test --test-force-exit scripts/test-design-tokens.mjs",
+    "test:design": "node --import tsx --test --test-force-exit scripts/test-design-tokens.mjs && node --import tsx --test --test-force-exit scripts/test-liquid-glass.mjs",
     "test:brand": "node --import tsx --test --test-force-exit scripts/test-brand.mjs",
     "test:welcome": "node --import tsx --test scripts/test-welcome-screen.mjs",
     "test:workspace": "node --import tsx --test --test-force-exit scripts/test-workspace-shell.mjs && node --import tsx --test --test-force-exit scripts/test-workspace-dom.mjs && npm run test:workspace-sql && npm run test:workspace-auth && npm run test:workspace-sync && npm run test:workspace-import && npm run test:workspace-cloud-config && npm run test:workspace-config && npm run test:workspace-security && npm run test:workspace-home && npm run test:workspace-news && npm run test:workspace-chat && npm run test:nova-retrieval && npm run test:workspace-settings && npm run test:workspace-search && npm run test:workspace-astronomy && npm run test:workspace-modules && npm run test:workspace-intelligence && npm run test:life",

@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { SupportedLanguage, translations } from '../i18n/translations';
-import { Copy, Check, Download, ExternalLink, X, Code2, Eye, FileCode } from 'lucide-react';
+import { Copy, Check, Download, ExternalLink, Code2, Eye, FileCode } from 'lucide-react';
 import { a11yLabel } from '../lib/a11yLabels';
+import { GlassModal } from '../ui/GlassModal';
+import { GlassButton } from '../ui/LiquidGlass';
 
 interface ExportHtmlModalProps {
   isOpen: boolean;
@@ -28,8 +30,6 @@ export const ExportHtmlModal: React.FC<ExportHtmlModalProps> = ({ isOpen, onClos
     }
   }, [isOpen]);
 
-  if (!isOpen) return null;
-
   const handleCopy = () => {
     navigator.clipboard.writeText(htmlContent);
     setCopied(true);
@@ -49,99 +49,91 @@ export const ExportHtmlModal: React.FC<ExportHtmlModalProps> = ({ isOpen, onClos
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 glass animate-in fade-in duration-200">
-      <div className="relative w-full max-w-4xl max-h-[90vh] bg-abyss border border-cyan-500/30 rounded-[14px] shadow-2xl flex flex-col overflow-hidden">
-        {/* Modal Header */}
-        <div className="flex items-center justify-between p-5 border-b border-line bg-surface/60">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-[10px] bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
-              <FileCode className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-white">{t.exportModalTitle}</h3>
-              <p className="text-xs text-ink-3">{t.exportModalDesc}</p>
-            </div>
-          </div>
-
+    <GlassModal
+      open={isOpen}
+      onClose={onClose}
+      size="xl"
+      title={t.exportModalTitle}
+      description={t.exportModalDesc}
+      closeLabel={a11yLabel('close', lang)}
+      icon={
+        <div className="flex h-10 w-10 items-center justify-center rounded-[10px] border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
+          <FileCode className="h-5 w-5" aria-hidden="true" />
+        </div>
+      }
+    >
+      {/* Tab & Action Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface/60 px-5 py-3">
+        <div className="flex items-center gap-1 rounded-[8px] border border-line bg-abyss p-1" role="tablist">
           <button
             type="button"
-            aria-label={a11yLabel('close', lang)}
-            onClick={onClose}
-            className="p-2 rounded-[8px] text-ink-3 hover:text-ink hover:bg-surface-2 transition"
+            role="tab"
+            aria-selected={activeTab === 'code'}
+            onClick={() => setActiveTab('code')}
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              activeTab === 'code' ? 'bg-cyan-600 text-white' : 'text-ink-3 hover:text-ink-2'
+            }`}
           >
-            <X className="w-5 h-5" />
+            <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
+            Source HTML
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'preview'}
+            onClick={() => setActiveTab('preview')}
+            className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              activeTab === 'preview' ? 'bg-cyan-600 text-white' : 'text-ink-3 hover:text-ink-2'
+            }`}
+          >
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            Live Preview
           </button>
         </div>
 
-        {/* Tab & Action Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-b border-line bg-surface/60/40">
-          <div className="flex items-center gap-1 bg-abyss p-1 rounded-[8px] border border-line">
-            <button
-              onClick={() => setActiveTab('code')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition ${
-                activeTab === 'code' ? 'bg-cyan-600 text-white' : 'text-ink-3 hover:text-ink-2'
-              }`}
-            >
-              <Code2 className="w-3.5 h-3.5" />
-              Source HTML
-            </button>
-            <button
-              onClick={() => setActiveTab('preview')}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition ${
-                activeTab === 'preview' ? 'bg-cyan-600 text-white' : 'text-ink-3 hover:text-ink-2'
-              }`}
-            >
-              <Eye className="w-3.5 h-3.5" />
-              Live Preview
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <GlassButton size="sm" onClick={handleCopy}>
+            {copied ? (
+              <Check className="h-3.5 w-3.5 text-signal" aria-hidden="true" />
+            ) : (
+              <Copy className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
+            )}
+            <span>{copied ? t.copiedText : t.copyHtmlCode}</span>
+          </GlassButton>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleCopy}
-              className="px-3.5 py-1.5 rounded-[8px] text-xs font-semibold bg-surface-2 text-ink-2 hover:bg-slate-700 border border-line transition flex items-center gap-1.5 shadow-sm"
-            >
-              {copied ? <Check className="w-3.5 h-3.5 text-signal" /> : <Copy className="w-3.5 h-3.5 text-cyan-400" />}
-              <span>{copied ? t.copiedText : t.copyHtmlCode}</span>
-            </button>
+          <GlassButton tone="primary" size="sm" onClick={handleDownload}>
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{t.downloadHtmlFile}</span>
+          </GlassButton>
 
-            <button
-              onClick={handleDownload}
-              className="px-3.5 py-1.5 rounded-[8px] text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white transition flex items-center gap-1.5 shadow-md shadow-cyan-600/30"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>{t.downloadHtmlFile}</span>
-            </button>
-
-            <a
-              href="/standalone.html"
-              target="_blank"
-              rel="noreferrer"
-              className="px-3.5 py-1.5 rounded-[8px] text-xs font-semibold bg-surface-2 text-ink-2 hover:bg-slate-700 border border-line transition flex items-center gap-1.5"
-            >
-              <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
-              <span>{t.openStandaloneTab}</span>
-            </a>
-          </div>
-        </div>
-
-        {/* Modal Body */}
-        <div className="flex-1 overflow-auto p-5 bg-abyss font-mono text-xs text-ink-2">
-          {activeTab === 'code' ? (
-            <pre className="p-4 rounded-[10px] bg-surface/65 border border-line overflow-x-auto selection:bg-cyan-500/30 whitespace-pre">
-              <code>{htmlContent || 'Loading single-file HTML code...'}</code>
-            </pre>
-          ) : (
-            <div className="w-full h-[500px] rounded-[10px] overflow-hidden border border-line bg-black">
-              <iframe
-                src="/standalone.html"
-                title="Single HTML Preview"
-                className="w-full h-full border-none"
-              />
-            </div>
-          )}
+          <a
+            href="/standalone.html"
+            target="_blank"
+            rel="noreferrer"
+            className="lg-btn min-h-8 px-3 text-[12px]"
+          >
+            <ExternalLink className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
+            <span>{t.openStandaloneTab}</span>
+          </a>
         </div>
       </div>
-    </div>
+
+      {/* Modal Body */}
+      <div className="flex-1 overflow-auto bg-abyss p-5 font-mono text-xs text-ink-2">
+        {activeTab === 'code' ? (
+          <pre className="overflow-x-auto whitespace-pre rounded-[10px] border border-line bg-surface/65 p-4 selection:bg-cyan-500/30">
+            <code>{htmlContent || 'Loading single-file HTML code...'}</code>
+          </pre>
+        ) : (
+          <div className="h-[500px] w-full overflow-hidden rounded-[10px] border border-line bg-black">
+            <iframe
+              src="/standalone.html"
+              title="Single HTML Preview"
+              className="h-full w-full border-none"
+            />
+          </div>
+        )}
+      </div>
+    </GlassModal>
   );
 };

@@ -47,7 +47,7 @@ export function Panel({
   };
   const base = cx(tones[tone], className);
   const hover = hoverable
-    ? 'transition-all duration-300 hover:border-atmo/50 hover:shadow-raised-hover hover:bg-surface-2/90'
+    ? 'transition-[border-color,box-shadow,background-color] duration-300 hover:border-atmo/50 hover:shadow-raised-hover hover:bg-surface-2/90'
     : '';
   const pulseClass = pulse ? 'animate-[pulse-live_3s_infinite]' : '';
   return React.createElement(
@@ -99,7 +99,7 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'quiet';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 const BUTTON_BASE =
-  'inline-flex items-center justify-center gap-2 rounded-[10px] font-medium transition-all duration-200 ease-[var(--ease-out-expo)] disabled:cursor-not-allowed disabled:opacity-45 active:translate-y-px';
+  'inline-flex items-center justify-center gap-2 rounded-[10px] font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-[var(--ease-out-expo)] disabled:cursor-not-allowed disabled:opacity-45 active:translate-y-px';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary:

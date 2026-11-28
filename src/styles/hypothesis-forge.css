@@ -117,11 +117,11 @@
   gap: 4px;
   overflow-x: auto;
   padding: 4px;
-  border: 1px solid var(--color-line, rgba(120, 160, 220, 0.16));
-  border-radius: 14px;
-  background: rgba(8, 15, 27, 0.6);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  border: 1px solid var(--lg-border, rgba(120, 160, 220, 0.16));
+  border-radius: var(--lg-radius-md, 14px);
+  background: var(--lg-bg-floating, rgba(8, 15, 27, 0.6));
+  -webkit-backdrop-filter: blur(var(--lg-blur-md, 16px)) saturate(var(--lg-saturate-sm, 125%));
+  backdrop-filter: blur(var(--lg-blur-md, 16px)) saturate(var(--lg-saturate-sm, 125%));
   scrollbar-width: thin;
 }
 

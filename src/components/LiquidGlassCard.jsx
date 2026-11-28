@@ -30,6 +30,8 @@ export function LiquidGlassCard({
   };
 
   const containerClasses = `
+    lg-surface
+    lg-elevated
     bg-abyss/70
     glass-strong
     border border-line
@@ -37,7 +39,8 @@ export function LiquidGlassCard({
     shadow-2xl
     relative
     overflow-hidden
-    ${hoverable ? 'transition-all duration-300 hover:border-cyan-500/50 hover:shadow-[0_0_25px_rgba(34,211,238,0.15)]' : ''}
+    ${edgeHighlight ? 'lg-specular' : ''}
+    ${hoverable ? 'transition-[border-color,box-shadow,background-color] duration-300 hover:border-cyan-500/50 hover:shadow-[0_0_25px_rgba(34,211,238,0.15)]' : ''}
     ${brackets ? 'hud-brackets' : ''}
     ${glowStyles[glow] || ''}
     ${onClick ? 'cursor-pointer' : ''}

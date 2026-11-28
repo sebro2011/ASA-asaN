@@ -114,15 +114,13 @@
   --hairline-strong: rgba(148, 178, 214, 0.22);
   --glass-fill: rgba(10, 19, 34, 0.66);
   --glass-fill-solid: rgba(8, 16, 29, 0.94);
-  /* Three blur strengths, not six. Components used to pick from Tailwind's
-     backdrop-blur scale independently, so the same kind of panel was 4 px on one
-     page and 40 px on another. `.glass*` in the components layer is now the only
-     place these are read from. */
-  --glass-blur-inset: 8px;
-  --glass-blur: 16px;
-  --glass-blur-strong: 26px;
-  --glass-saturate: 140%;
-  --glass-edge: rgba(148, 178, 214, 0.14);
+  /* Three blur strengths, delegated to the centralized Liquid Glass engine
+     (`src/styles/liquid-glass.css`) so one token scale governs every surface. */
+  --glass-blur-inset: var(--lg-blur-sm, 10px);
+  --glass-blur: var(--lg-blur-md, 16px);
+  --glass-blur-strong: var(--lg-blur-lg, 22px);
+  --glass-saturate: var(--lg-saturate-md, 140%);
+  --glass-edge: var(--lg-border, rgba(148, 178, 214, 0.14));
   --glass-edge-quiet: rgba(148, 178, 214, 0.09);
   --glass-specular: rgba(255, 255, 255, 0.16);
   /* Motion: three durations, two curves. Anything longer than --duration-slow is
@@ -251,8 +249,8 @@
     border: 1px solid var(--hairline);
     border-radius: var(--radius-panel);
     box-shadow: var(--shadow-panel);
-    backdrop-filter: blur(14px) saturate(115%);
-    -webkit-backdrop-filter: blur(14px) saturate(115%);
+    -webkit-backdrop-filter: blur(var(--lg-blur-md)) saturate(var(--lg-saturate-sm));
+    backdrop-filter: blur(var(--lg-blur-md)) saturate(var(--lg-saturate-sm));
   }
 
   .surface-quiet {
