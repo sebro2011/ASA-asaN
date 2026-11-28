@@ -81,6 +81,7 @@ export function securityHeaders({ isSecure, pathname }: SecurityHeaderOptions): 
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'SAMEORIGIN',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
     'Permissions-Policy': buildPermissionsPolicy(pathname),
     'Content-Security-Policy': buildCsp({ isSecure }),
   };

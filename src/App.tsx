@@ -21,6 +21,8 @@ import NotFound from './workspace/NotFound';
 import type { TabId } from './ui/navigation';
 import { NovaMark } from './app/Brand';
 import { PosterEarth } from './components/hero/PosterEarth';
+import ErrorBoundary from './ui/ErrorBoundary';
+import SurfaceErrorFallback from './ui/SurfaceErrorFallback';
 
 const ExploreApp = lazy(() => import('./explore/ExploreApp'));
 // Chat carries the markdown chunk; keep account/search/settings/profile lazy too.
@@ -88,16 +90,23 @@ function ExploreSurface({ route }: { route: AppRoute }) {
   const tab: TabId = route.tab ?? 'home';
 
   return (
-    <Suspense fallback={<ExploreLoading tab={tab} />}>
-      <ExploreApp
-        tab={tab}
-        onSelectTab={(next) => {
-          navigate(next === 'home' ? '/explore' : next === 'space-shorts' ? '/cosmovision' : `/explore/${next}`);
-        }}
-        onExitToWorkspace={() => navigate('/workspace')}
-        onOpenChat={() => navigate('/chat')}
-      />
-    </Suspense>
+    <ErrorBoundary
+      name="ExploreSurface"
+      resetKey={route.path}
+      maxRetries={2}
+      fallbackRender={(context) => <SurfaceErrorFallback context={context} tone="explore" />}
+    >
+      <Suspense fallback={<ExploreLoading tab={tab} />}>
+        <ExploreApp
+          tab={tab}
+          onSelectTab={(next) => {
+            navigate(next === 'home' ? '/explore' : next === 'space-shorts' ? '/cosmovision' : `/explore/${next}`);
+          }}
+          onExitToWorkspace={() => navigate('/workspace')}
+          onOpenChat={() => navigate('/chat')}
+        />
+      </Suspense>
+    </ErrorBoundary>
   );
 }
 
@@ -203,7 +212,14 @@ export default function App() {
 
   return (
     <AppShell route={route}>
-      <WorkspaceSurface route={route} />
+      <ErrorBoundary
+        name={`WorkspaceSurface:${route.name}`}
+        resetKey={route.path}
+        maxRetries={2}
+        fallbackRender={(context) => <SurfaceErrorFallback context={context} tone="workspace" />}
+      >
+        <WorkspaceSurface route={route} />
+      </ErrorBoundary>
     </AppShell>
   );
 }

@@ -15,6 +15,7 @@ import { ThemeProvider } from './app/theme.tsx';
 import { RouterProvider } from './app/router.tsx';
 import { AuthProvider } from './auth/AuthProvider.tsx';
 import App from './App.tsx';
+import { registerDevDiagnosticsHook } from './lib/diagnostics.ts';
 import './index.css';
 
 /* ------------------------------------------------------------------ *
@@ -60,10 +61,16 @@ if (typeof window !== 'undefined') {
     }, 4000);
   });
 
+  registerDevDiagnosticsHook();
+
   if ('serviceWorker' in navigator) {
+    // Only reload when a new worker replaces an *already controlling* worker.
+    // On a brand-new visit (`hadController === false`), clientsClaim taking
+    // control for the first time must not force an unnecessary page reload.
+    const hadController = Boolean(navigator.serviceWorker.controller);
     let swRefreshing = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (swRefreshing) return;
+      if (!hadController || swRefreshing) return;
       swRefreshing = true;
       window.location.reload();
     });

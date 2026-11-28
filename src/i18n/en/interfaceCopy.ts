@@ -164,6 +164,10 @@ export const interfaceCopyEn: Copy = {
   apodArchiveJumps: 'Archive jumps',
   destinationErrorTitle: 'This destination failed to load',
   destinationErrorBody: 'A module inside this view could not start — often a WebGL, map or network limitation on this device. The rest of the explorer is unaffected. Move to another destination or return home.',
+  errorRetryLimitBody: 'This view failed after multiple retry attempts. Reload the page or switch to another destination.',
+  errorReloadPage: 'Reload page',
+  errorReferenceLabel: 'Reference',
+  errorOfflineHint: 'Your device appears to be offline. Reconnect and try again, or switch to an available view.',
   apodReadNasa: 'NASA publishes one image per day with an astronomer-written caption. Translation is machine-generated unless stated.',
 
   /* welcome screen & version management */

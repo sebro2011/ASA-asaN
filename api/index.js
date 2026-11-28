@@ -20879,6 +20879,7 @@ function securityHeaders({ isSecure: isSecure2, pathname }) {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "SAMEORIGIN",
     "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
     "Permissions-Policy": buildPermissionsPolicy(pathname),
     "Content-Security-Policy": buildCsp({ isSecure: isSecure2 })
   };
@@ -20930,14 +20931,368 @@ function parseTrustProxy(raw) {
   };
 }
 
+// server/observability.ts
+import crypto from "node:crypto";
+var LEVEL_WEIGHT = {
+  debug: 10,
+  info: 20,
+  warn: 30,
+  error: 40,
+  silent: 99
+};
+var SAFE_REQUEST_ID_RE = /^[A-Za-z0-9._-]{8,64}$/;
+var SENSITIVE_KEY_RE = /(?:secret|token|password|passwd|apikey|api_key|authorization|cookie|credential|private_key|service_role|prompt|user_content|email|phone|ssn)/i;
+var SECRET_PATTERNS2 = [
+  { pattern: /\b(Bearer|Basic)\s+[A-Za-z0-9\-._~+/=]{6,}/gi, replacement: "$1 [REDACTED]" },
+  { pattern: /\bAIza[0-9A-Za-z\-_]{16,}\b/g, replacement: "[REDACTED_KEY]" },
+  { pattern: /\barena-sk-[A-Za-z0-9_-]{6,}\b/gi, replacement: "[REDACTED_KEY]" },
+  { pattern: /\bsk-(?:or-v1-|proj-|live-|test-)?[A-Za-z0-9_-]{12,}\b/g, replacement: "[REDACTED_KEY]" },
+  { pattern: /\bsb_(?:secret|publishable)_[A-Za-z0-9_-]{8,}\b/g, replacement: "[REDACTED_KEY]" },
+  { pattern: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g, replacement: "[REDACTED_JWT]" },
+  {
+    pattern: /([?&](?:api_?key|key|token|access_token|refresh_token|secret|password|auth)=)[^&\s#]+/gi,
+    replacement: "$1[REDACTED]"
+  },
+  {
+    pattern: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g,
+    replacement: "[REDACTED_EMAIL]"
+  }
+];
+function resolveRequestId(headerValue3) {
+  const candidate = Array.isArray(headerValue3) ? headerValue3[0] : headerValue3;
+  if (typeof candidate === "string") {
+    const trimmed = candidate.trim();
+    if (SAFE_REQUEST_ID_RE.test(trimmed)) {
+      return trimmed;
+    }
+  }
+  const ts = Date.now().toString(36);
+  const rand = crypto.randomBytes(4).toString("hex");
+  return `cos-${ts}-${rand}`;
+}
+function redactLogText(input, maxLen = 300) {
+  const raw = typeof input === "string" ? input : String(input ?? "");
+  let clean = raw.replace(/[\r\n\t]+/g, " ").trim();
+  for (const { pattern, replacement } of SECRET_PATTERNS2) {
+    clean = clean.replace(pattern, replacement);
+  }
+  if (clean.length > maxLen) {
+    return `${clean.slice(0, maxLen - 1)}\u2026`;
+  }
+  return clean;
+}
+function sanitizeValue(value, seen, depth) {
+  if (value === null || value === void 0) return value;
+  if (typeof value === "boolean" || typeof value === "number") {
+    return Number.isFinite(value) || typeof value === "boolean" ? value : String(value);
+  }
+  if (typeof value === "string") return redactLogText(value);
+  if (value instanceof Error) {
+    return {
+      name: redactLogText(value.name, 64),
+      message: redactLogText(value.message, 200)
+    };
+  }
+  if (typeof value !== "object") return redactLogText(value, 120);
+  if (depth >= 4) return "[TRUNCATED]";
+  if (seen.has(value)) return "[CIRCULAR]";
+  seen.add(value);
+  if (Array.isArray(value)) {
+    return value.slice(0, 20).map((item) => sanitizeValue(item, seen, depth + 1));
+  }
+  const out = {};
+  for (const [key2, entry] of Object.entries(value)) {
+    if (SENSITIVE_KEY_RE.test(key2)) {
+      out[key2] = "[REDACTED]";
+    } else {
+      out[key2] = sanitizeValue(entry, seen, depth + 1);
+    }
+  }
+  return out;
+}
+function redactLogMeta(meta) {
+  if (!meta || typeof meta !== "object") return {};
+  return sanitizeValue(meta, /* @__PURE__ */ new WeakSet(), 0);
+}
+function resolveLogLevel(env = process.env) {
+  const explicit = String(env.LOG_LEVEL || "").trim().toLowerCase();
+  if (explicit === "debug" || explicit === "info" || explicit === "warn" || explicit === "error" || explicit === "silent") {
+    return explicit;
+  }
+  return env.NODE_ENV === "production" ? "warn" : "info";
+}
+function classifyServerError(error) {
+  const failure2 = error ?? {};
+  const explicitStatus = Number(failure2.status || failure2.statusCode);
+  const name = typeof failure2.name === "string" ? failure2.name : "";
+  const errCode = typeof failure2.code === "string" ? failure2.code : "";
+  if (explicitStatus === 413) {
+    return {
+      status: 413,
+      code: "PAYLOAD_TOO_LARGE",
+      message: "The request body is too large."
+    };
+  }
+  if (explicitStatus === 400) {
+    return {
+      status: 400,
+      code: "INVALID_JSON",
+      message: "The request body is not valid JSON."
+    };
+  }
+  if (explicitStatus === 401) {
+    return {
+      status: 401,
+      code: "UNAUTHORIZED",
+      message: "Authentication is required for this request."
+    };
+  }
+  if (explicitStatus === 403) {
+    return {
+      status: 403,
+      code: "FORBIDDEN",
+      message: "You do not have permission to perform this action."
+    };
+  }
+  if (explicitStatus === 404) {
+    return {
+      status: 404,
+      code: "NOT_FOUND",
+      message: "Not found"
+    };
+  }
+  if (explicitStatus === 429) {
+    return {
+      status: 429,
+      code: "UPSTREAM_RATE_LIMITED",
+      message: "Upstream service is rate-limited. Please retry shortly."
+    };
+  }
+  if (explicitStatus === 504 || name === "TimeoutError" || errCode === "ETIMEDOUT") {
+    return {
+      status: 504,
+      code: "UPSTREAM_TIMEOUT",
+      message: "The upstream data provider took too long to respond. Please retry."
+    };
+  }
+  if (explicitStatus === 502 || explicitStatus === 503) {
+    return {
+      status: explicitStatus,
+      code: "UPSTREAM_UNAVAILABLE",
+      message: "An upstream data provider is temporarily unavailable. Please retry."
+    };
+  }
+  const status = Number.isInteger(explicitStatus) && explicitStatus >= 400 && explicitStatus <= 599 ? explicitStatus : 500;
+  return {
+    status,
+    code: "INTERNAL_ERROR",
+    message: "NOVA could not process this request. Please retry."
+  };
+}
+function createLogger(scope, options = {}) {
+  const minWeight = LEVEL_WEIGHT[options.level ?? resolveLogLevel()];
+  const sink = options.sink ?? ((line, level) => {
+    if (level === "error") console.error(line);
+    else if (level === "warn") console.warn(line);
+    else console.log(line);
+  });
+  const emit = (level, event, meta) => {
+    if (LEVEL_WEIGHT[level] < minWeight) return;
+    const record = {
+      ts: (/* @__PURE__ */ new Date()).toISOString(),
+      level,
+      scope: redactLogText(scope, 48),
+      event: redactLogText(event, 80),
+      ...redactLogMeta(meta)
+    };
+    sink(JSON.stringify(record), level);
+  };
+  return {
+    debug: (event, meta) => emit("debug", event, meta),
+    info: (event, meta) => emit("info", event, meta),
+    warn: (event, meta) => emit("warn", event, meta),
+    error: (event, meta) => emit("error", event, meta)
+  };
+}
+
+// package.json
+var package_default = {
+  name: "asa-asan",
+  private: true,
+  version: "0.1.0",
+  description: "COSMORA / ASA-ASAN \u2014 NASA space-exploration platform with a local-first AI workspace",
+  license: "UNLICENSED",
+  type: "module",
+  scripts: {
+    "audit:env": "node scripts/audit-env.mjs",
+    build: "npm run build:api && vite build && npm run check:pwa",
+    "check:apis": "node scripts/check-apis.mjs",
+    "check:deployment": "node scripts/check-deployment.mjs",
+    "check:diagnostics": "node --import tsx scripts/check-diagnostics.mjs",
+    "check:pwa": "node scripts/check-pwa-output.mjs",
+    "check:bundle": "npm run build:api && git diff --quiet -- api/index.js && echo 'api/index.js is in sync with server/' || (echo 'api/index.js is stale \u2014 run npm run build:api and commit it' >&2 && exit 1)",
+    "build:api": "esbuild server/vercelEntry.ts --bundle --platform=node --format=esm --target=node22 --packages=external --outfile=api/index.js",
+    "build:models": "node scripts/build-3d-models.mjs",
+    clean: "rm -rf dist",
+    dev: "tsx server.ts",
+    lint: "tsc --noEmit",
+    preview: "vite preview",
+    start: "tsx server.ts",
+    test: "npm run lint && npm run test:3d-foundation && npm run test:hero-earth && npm run test:lab-3d && npm run test:spacecraft-ar && npm run test:exoplanet-final3d && npm run test:phase4-webgl-perf && npm run test:phase4-2-remediation && npm run test:phase5 && npm run test:phase6 && npm run test:stats && npm run test:method-consistency && npm run test:api-routes && npm run test:apod && npm run test:earth && npm run test:earth-v2 && npm run test:earth-space-apps && npm run test:nova-chat && npm run test:nova-local-inference && npm run test:nova-diagnostics && npm run test:nova-resilience && npm run test:nova-routes && npm run test:home-cards && npm run test:earth-rate-memory && npm run test:hygiene && npm run test:docs-links && npm run test:any-budget && npm run test:security-headers && npm run test:process-guards && npm run test:space-videos && npm run test:cosmovision && npm run test:resilience && npm run test:charts && npm run test:brand && npm run test:design && npm run test:space-news && npm run test:community && npm run test:ai-viewer && npm run test:welcome && npm run test:earth-server && npm run test:earth-analyst && npm run test:earth-analyst-ui && npm run test:space-build-security && npm run test:security-performance && npm run test:workspace && npm run test:nasa && npm run test:orbital-tracker && npm run test:a11y && npm run test:contrast && npm run test:focus-trap && npm run test:rate-limit && npm run test:guardian && npm run test:forge",
+    "test:3d-foundation": "node --import tsx --test --test-force-exit scripts/test-3d-foundation.mjs",
+    "test:hero-earth": "node --import tsx --test --test-force-exit scripts/test-hero-earth.mjs",
+    "test:lab-3d": "node --import tsx --test --test-force-exit scripts/test-lab-3d.mjs",
+    "test:spacecraft-ar": "node --import tsx --test --test-force-exit scripts/test-spacecraft-ar.mjs",
+    "test:exoplanet-final3d": "node --import tsx --test --test-force-exit scripts/test-exoplanet-final3d.mjs",
+    "test:phase4-webgl-perf": "node --import tsx --test --test-force-exit scripts/test-phase4-webgl-perf.mjs",
+    "test:phase4-2-remediation": "node --import tsx --test --test-force-exit scripts/test-phase4-2-remediation.mjs",
+    "test:phase5": "node --import tsx --test --test-force-exit scripts/test-phase5-integration-security.mjs",
+    "test:phase6": "node --import tsx --test --test-force-exit scripts/test-phase6-production-readiness.mjs",
+    "test:ai-viewer": "node --import tsx --test scripts/test-ai-earth-viewer.mjs",
+    "test:apod": "node --import tsx --test --test-force-exit scripts/test-apod-media.mjs && node --import tsx --test --test-force-exit scripts/test-apod-unavailable-dom.mjs && node --import tsx --test --test-force-exit scripts/test-apod-science.mjs",
+    "test:api-routes": "node --import tsx --test --test-force-exit scripts/test-api-routes.mjs && node --import tsx --test --test-force-exit scripts/test-neows-integrity.mjs && node --import tsx --test --test-force-exit scripts/test-translation-chat.mjs && node --import tsx --test --test-force-exit scripts/test-mars-photos.mjs && node --import tsx --test scripts/test-news-feed-integrity.mjs",
+    "test:community": "node --import tsx --test scripts/test-community.mjs scripts/test-community-sql.mjs scripts/test-community-foundation-sql.mjs scripts/test-community-dm-sql.mjs scripts/test-community-safety-ui.mjs",
+    "test:earth": "node --import tsx --test scripts/test-earth-intelligence.mjs",
+    "test:stats": "node --import tsx --test scripts/test-climate-statistics.mjs",
+    "test:stats-calibration": "node scripts/research/trend-method-calibration.mjs",
+    "test:method-consistency": "node --import tsx --test scripts/test-method-consistency.mjs",
+    "verify:stats": "node --import tsx scripts/verify-statistics-report.mjs",
+    "test:earth-v2": "node --import tsx --test --test-force-exit scripts/test-earth-intelligence-v2.mjs",
+    "test:earth-analyst": "node --import tsx --test --test-force-exit scripts/test-earth-analyst.mjs",
+    "test:earth-analyst-ui": "node --import tsx --test --test-force-exit scripts/test-earth-analyst-ui.mjs",
+    "test:earth-server": "node --import tsx --test scripts/test-earth-server.mjs",
+    "test:earth-space-apps": "node --import tsx --test --test-force-exit scripts/test-earth-space-apps.mjs",
+    "test:earth-smoke": "node --import tsx scripts/smoke-render.mjs",
+    "test:a11y": "node --import tsx --test --test-force-exit scripts/test-a11y-controls.mjs && node --import tsx --test --test-force-exit scripts/test-a11y-icon-buttons.mjs",
+    "test:contrast": "node --import tsx --test --test-force-exit scripts/test-contrast-tokens.mjs",
+    "test:focus-trap": "node --import tsx --test --test-force-exit scripts/test-focus-trap.mjs",
+    "test:nasa": "node --import tsx --test --test-force-exit scripts/test-nasa-cache.mjs && node --import tsx --test --test-force-exit scripts/test-solar-weather.mjs && node --import tsx --test --test-force-exit scripts/test-solar-weather-dom.mjs && node --import tsx --test --test-force-exit scripts/test-nasa-archive.mjs && node --import tsx --test --test-force-exit scripts/test-nasa-archive-client.mjs && node --import tsx --test --test-force-exit scripts/test-mars-archive-dom.mjs",
+    "test:orbital-tracker": "node --import tsx --test --test-force-exit scripts/test-orbital-tracker.mjs",
+    "test:nova-chat": "node --test scripts/test-nova-chat.mjs",
+    "test:nova-local-inference": "node --test scripts/test-nova-local-inference.mjs",
+    "test:nova-retrieval": "node --experimental-strip-types --test scripts/test-nova-retrieval.mjs",
+    "test:nova-diagnostics": "node --import tsx --test scripts/test-nova-diagnostics.mjs",
+    "test:nova-resilience": "node --test scripts/test-nova-resilience.mjs",
+    "test:home-cards": "node --import tsx --test --test-force-exit scripts/test-home-preview-honesty.mjs",
+    "test:earth-rate-memory": "node --import tsx --test --test-force-exit scripts/test-earth-rate-limit-memory.mjs",
+    "test:nova-routes": "node --import tsx --test --test-force-exit scripts/test-nova-routes.mjs",
+    "test:hygiene": "node --import tsx --test --test-force-exit scripts/test-hygiene.mjs",
+    "test:docs-links": "node --import tsx --test --test-force-exit scripts/test-docs-links.mjs",
+    "test:any-budget": "node --import tsx --test --test-force-exit scripts/test-any-budget.mjs",
+    "test:security-headers": "node --import tsx --test --test-force-exit scripts/test-security-headers.mjs",
+    "test:process-guards": "node --import tsx --test --test-force-exit scripts/test-process-guards.mjs",
+    "test:security-performance": "node --import tsx --test scripts/test-security-performance.mjs",
+    "test:rate-limit": "node --import tsx --test --test-force-exit scripts/test-request-rate-limit.mjs",
+    "test:space-build-security": "node --test scripts/test-space-build-security.mjs",
+    "test:space-news": "node --import tsx --test --test-force-exit scripts/test-space-news.mjs",
+    "test:space-videos": "node --import tsx --test scripts/test-space-videos.mjs",
+    "test:cosmovision": "node --import tsx --test --test-force-exit scripts/test-cosmovision-player.mjs",
+    "test:resilience": "node --import tsx --test --test-force-exit scripts/test-home-resilience.mjs",
+    "test:charts": "node --import tsx --test --test-force-exit scripts/test-chart-contracts.mjs",
+    "test:design": "node --import tsx --test --test-force-exit scripts/test-design-tokens.mjs && node --import tsx --test --test-force-exit scripts/test-liquid-glass.mjs && node --import tsx --test --test-force-exit scripts/test-phase3-ui.mjs",
+    "test:brand": "node --import tsx --test --test-force-exit scripts/test-brand.mjs",
+    "test:welcome": "node --import tsx --test scripts/test-welcome-screen.mjs",
+    "test:workspace": "node --import tsx --test --test-force-exit scripts/test-workspace-shell.mjs && node --import tsx --test --test-force-exit scripts/test-workspace-dom.mjs && npm run test:workspace-sql && npm run test:workspace-auth && npm run test:workspace-sync && npm run test:workspace-import && npm run test:workspace-cloud-config && npm run test:workspace-config && npm run test:workspace-security && npm run test:workspace-home && npm run test:workspace-news && npm run test:workspace-chat && npm run test:nova-retrieval && npm run test:workspace-settings && npm run test:workspace-search && npm run test:workspace-astronomy && npm run test:workspace-modules && npm run test:workspace-intelligence && npm run test:life",
+    "test:workspace-astronomy": "node --import tsx --test --test-force-exit scripts/test-workspace-astronomy.mjs",
+    "test:workspace-auth": "node --import tsx --test --test-force-exit scripts/test-workspace-auth.mjs",
+    "test:workspace-chat": "node --import tsx --test --test-force-exit scripts/test-workspace-chat.mjs",
+    "test:workspace-home": "node --import tsx --test --test-force-exit scripts/test-workspace-home.mjs",
+    "test:workspace-modules": "node --import tsx --test --test-force-exit scripts/test-workspace-modules.mjs",
+    "test:workspace-intelligence": "node --import tsx --test --test-force-exit scripts/test-workspace-intelligence.mjs",
+    "test:workspace-news": "node --import tsx --test --test-force-exit scripts/test-workspace-news.mjs",
+    "test:workspace-cloud-config": "node --import tsx --test scripts/test-workspace-cloud-config.mjs",
+    "test:workspace-config": "node --import tsx --test --test-force-exit scripts/test-workspace-config.mjs",
+    "test:workspace-dom": "node --import tsx --test --test-force-exit scripts/test-workspace-dom.mjs",
+    "test:life": "npm run test:life-auth && npm run test:life-runtime && npm run test:life-memory && npm run test:life-orchestration && npm run test:life-api && npm run test:life-sql",
+    "test:life-auth": "node --experimental-strip-types --test scripts/test-life-auth.mjs",
+    "test:life-api": "node --import tsx --test --test-force-exit scripts/test-life-api.mjs",
+    "test:life-memory": "node --import tsx --test --test-force-exit scripts/test-life-memory.mjs",
+    "test:life-orchestration": "node --import tsx --test --test-force-exit scripts/test-life-orchestration.mjs",
+    "test:life-runtime": "node --import tsx --test --test-force-exit scripts/test-life-runtime.mjs",
+    "test:life-sql": "node --import tsx --test --test-force-exit scripts/test-life-sql.mjs",
+    "test:workspace-import": "node --import tsx --test scripts/test-workspace-import.mjs",
+    "test:workspace-search": "node --import tsx --test --test-force-exit scripts/test-workspace-search.mjs",
+    "test:workspace-settings": "node --import tsx --test --test-force-exit scripts/test-workspace-settings.mjs",
+    "test:workspace-security": "node --import tsx --test --test-force-exit scripts/test-workspace-security.mjs",
+    "test:workspace-sql": "node --import tsx --test scripts/test-workspace-sql.mjs",
+    "test:workspace-sync": "node --import tsx --test scripts/test-workspace-sync.mjs",
+    "verify:earth": "node --import tsx scripts/verify-earth-services.mjs",
+    "verify:explore": "node --import tsx scripts/verify-explore-destinations.mjs",
+    "test:guardian": "node --import tsx --test --test-force-exit scripts/test-guardian-core.mjs && node --import tsx --test --test-force-exit scripts/test-guardian-monitor.mjs && node --import tsx --test --test-force-exit scripts/test-guardian-ui.mjs",
+    "test:forge": "node --import tsx --test scripts/test-forge-engine.mjs && node --import tsx --test --test-force-exit scripts/test-forge-api.mjs && node --import tsx --test scripts/test-forge-ui.mjs && node --import tsx --test --test-force-exit scripts/test-forge-dom.mjs && node --import tsx --test --test-force-exit scripts/test-forge-scroll.mjs && node --import tsx --test scripts/test-forge-science.mjs && node --import tsx --test scripts/test-forge-science-connectors.mjs && node --import tsx --test scripts/test-forge-research.mjs && node --import tsx --test --test-force-exit scripts/test-forge-science-dom.mjs && node --import tsx --test scripts/test-forge-assistant.mjs && node --import tsx --test --test-force-exit scripts/test-forge-research-workspace.mjs"
+  },
+  dependencies: {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@fontsource/noto-sans-sinhala": "^5.3.0",
+    "@fontsource/noto-sans-tamil": "^5.3.0",
+    "@google/genai": "^2.4.0",
+    "@google/model-viewer": "^4.3.1",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.1",
+    "@react-three/postprocessing": "^3.1.3",
+    "@supabase/supabase-js": "^2.118.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.1.1",
+    dotenv: "^17.2.3",
+    esbuild: "^0.28.0",
+    express: "^4.21.2",
+    "framer-motion": "^13.4.4",
+    gsap: "^3.15.0",
+    i18next: "^26.4.2",
+    leaflet: "^1.9.4",
+    "lucide-react": "^0.546.0",
+    postprocessing: "^6.39.5",
+    react: "^19.0.1",
+    "react-dom": "^19.0.1",
+    "react-i18next": "^17.0.15",
+    "react-is": "^19.3.0",
+    "react-markdown": "^10.1.0",
+    recharts: "^3.10.1",
+    "rehype-highlight": "^7.0.2",
+    "remark-gfm": "^4.0.1",
+    three: "^0.183.0",
+    tsx: "^4.21.0",
+    vite: "^8.3.0",
+    ws: "^8.22.0"
+  },
+  devDependencies: {
+    "@electric-sql/pglite": "^0.5.12",
+    "@types/express": "^4.17.21",
+    "@types/leaflet": "^1.9.22",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.183.1",
+    "@types/ws": "^8.18.2",
+    autoprefixer: "^10.4.21",
+    jsdom: "^31.0.0",
+    tailwindcss: "^4.3.3",
+    typescript: "^7.0.2",
+    "vite-plugin-pwa": "^1.3.0"
+  },
+  overrides: {
+    glob: "^14.0.6",
+    minimatch: "^11.0.8"
+  }
+};
+
 // server.ts
 dotenv.config();
+var serverLogger = createLogger("server");
+var serverStartedAt = Date.now();
 var processGuards = createFatalErrorHandler();
 process.on("uncaughtException", processGuards.onUncaughtException);
 process.on("unhandledRejection", processGuards.onUnhandledRejection);
 var __filename = fileURLToPath(import.meta.url);
 var __dirname = path.dirname(__filename);
 var app = express5();
+app.use((req, res, next) => {
+  const requestId = resolveRequestId(req.headers["x-request-id"]);
+  res.locals.requestId = requestId;
+  res.setHeader("X-Request-Id", requestId);
+  next();
+});
 app.use(express5.json({ limit: "256kb" }));
 var isDev = process.env.NODE_ENV !== "production";
 var corsAllowHosts = parseAllowHosts(process.env.CORS_ORIGINS);
@@ -20955,8 +21310,9 @@ app.use((req, res, next) => {
     res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
     res.header(
       "Access-Control-Allow-Headers",
-      "Origin, X-Requested-With, Content-Type, Accept, Authorization"
+      "Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Request-Id"
     );
+    res.header("Access-Control-Expose-Headers", "X-Request-Id");
     res.header("Access-Control-Allow-Credentials", "true");
     res.header("Access-Control-Max-Age", "600");
   }
@@ -21016,8 +21372,14 @@ app.use((req, res, next) => {
   next();
 });
 var PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3e3;
-app.get("/api/health", (req, res) => {
-  res.json({ status: "ok", timestamp: (/* @__PURE__ */ new Date()).toISOString() });
+app.get("/api/health", (_req, res) => {
+  res.json({
+    status: "ok",
+    version: package_default.version,
+    uptimeSeconds: Math.max(0, Math.floor((Date.now() - serverStartedAt) / 1e3)),
+    timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+    requestId: typeof res.locals.requestId === "string" ? res.locals.requestId : void 0
+  });
 });
 var ai = new GoogleGenAI4({
   apiKey: process.env.GEMINI_API_KEY,
@@ -21166,20 +21528,29 @@ app.use(
   createLifeRouter({ env: process.env, root: __dirname })
 );
 app.use("/api", (_req, res) => {
-  res.status(404).json({ error: "Not found", code: "NOT_FOUND" });
+  const requestId = typeof res.locals.requestId === "string" ? res.locals.requestId : void 0;
+  res.status(404).json({ error: "Not found", code: "NOT_FOUND", requestId });
 });
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
   if (!String(req.path || "").startsWith("/api")) return next(error);
-  const failure2 = error ?? {};
-  const status = Number(failure2.status || failure2.statusCode) || 500;
-  const code = status === 413 ? "PAYLOAD_TOO_LARGE" : status === 400 ? "INVALID_JSON" : status === 429 ? "UPSTREAM_RATE_LIMITED" : "INTERNAL_ERROR";
-  const message = status === 413 ? "The request body is too large." : status === 400 ? "The request body is not valid JSON." : "NOVA could not process this request. Please retry.";
-  if (status >= 500) {
-    console.error(`[api] ${req.method} ${req.path} failed with ${status}`);
+  const requestId = typeof res.locals.requestId === "string" ? res.locals.requestId : void 0;
+  const classified = classifyServerError(error);
+  if (classified.status >= 500) {
+    serverLogger.error("api.request_failed", {
+      requestId,
+      method: req.method,
+      path: req.path,
+      status: classified.status,
+      code: classified.code
+    });
   }
   res.setHeader("Cache-Control", "no-store");
-  return res.status(status).json({ error: message, code });
+  return res.status(classified.status).json({
+    error: classified.message,
+    code: classified.code,
+    requestId
+  });
 });
 async function startServer() {
   const isProduction = process.env.NODE_ENV === "production" || process.env.npm_lifecycle_event === "start" || process.env.PORT !== void 0 && process.env.PORT !== "3000";

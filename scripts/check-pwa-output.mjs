@@ -45,8 +45,9 @@ if (existsSync(swPath)) {
   expected(precacheEntries >= 100, `dist/sw.js precaches only ${precacheEntries} entries — the glob override may have broken workbox`);
   // The denylist itself is asserted from vite.config.ts by
   // scripts/test-security-performance.mjs; here we only care that a real
-  // Workbox worker was produced.
+  // Workbox worker was produced with automatic cache cleanup.
   expected(sw.includes('precacheAndRoute'), 'dist/sw.js does not register a precache route');
+  expected(sw.includes('cleanupOutdatedCaches'), 'dist/sw.js does not enable cleanupOutdatedCaches');
 }
 
 /* -------------------------------------------------------------- registration */
@@ -72,6 +73,24 @@ if (existsSync(htmlPath)) {
 
 for (const asset of ['theme-boot.js', 'manifest.json', 'sw.js']) {
   expected(existsSync(join(dist, asset)), `dist/${asset} is missing`);
+}
+
+const manifestPath = join(dist, 'manifest.json');
+if (existsSync(manifestPath)) {
+  try {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    expected(Boolean(manifest.name && manifest.short_name), 'dist/manifest.json missing name or short_name');
+    expected(manifest.start_url === '/', 'dist/manifest.json start_url must be "/"');
+    expected(manifest.display === 'standalone', 'dist/manifest.json display should be "standalone"');
+    const icons = Array.isArray(manifest.icons) ? manifest.icons : [];
+    expected(icons.length >= 2, 'dist/manifest.json must declare at least 192px and 512px icons');
+    for (const icon of icons) {
+      const rel = String(icon.src || '').replace(/^\/+/, '');
+      expected(Boolean(rel) && existsSync(join(dist, rel)), `manifest icon missing in dist/: ${icon.src}`);
+    }
+  } catch (err) {
+    expected(false, `dist/manifest.json is not valid JSON: ${err instanceof Error ? err.message : String(err)}`);
+  }
 }
 
 const themeBoot = join(dist, 'theme-boot.js');

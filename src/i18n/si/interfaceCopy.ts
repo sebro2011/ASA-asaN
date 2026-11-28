@@ -155,6 +155,10 @@ export const interfaceCopySi: Copy = {
   apodArchiveJumps: 'ලේඛනාගාර පැනීම්',
   destinationErrorTitle: 'මෙම අංශය පූරණය වූයේ නැත',
   destinationErrorBody: 'මෙම දර්ශනයේ මොඩියුලයක් ආරම්භ කළ නොහැකි විය — බොහෝ විට මෙම උපාංගයේ WebGL, සිතියම් හෝ ජාල සීමාවක් විය හැක. අනෙකුත් අංශ සාමාන්‍ය ලෙස ක්‍රියා කරයි.',
+  errorRetryLimitBody: 'කිහිප වතාවක් උත්සාහ කළද මෙම දර්ශනය පූරණය නොවීය. පිටුව නැවත පූරණය කරන්න හෝ වෙනත් අංශයකට මාරු වන්න.',
+  errorReloadPage: 'පිටුව නැවත පූරණය කරන්න',
+  errorReferenceLabel: 'යොමුව',
+  errorOfflineHint: 'ඔබේ උපාංගය අන්තර්ජාලයෙන් විසන්ධි වී ඇති බව පෙනේ. නැවත සම්බන්ධ වී උත්සාහ කරන්න.',
   apodReadNasa: 'NASA දිනකට එක් ඡායාරූපයක් ප්‍රකාශයට පත් කරයි. වෙනත් ආකාරයක් සඳහන් නොවේ නම් පරිවර්තනය යන්ත්‍රගතය.',
 
   /* welcome screen & version management */

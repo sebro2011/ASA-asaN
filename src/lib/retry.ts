@@ -10,8 +10,9 @@
  *
  * Rules kept here so they cannot drift per call site:
  * - the caller's abort is never retried (the page moved on; a retry would race it)
+ * - deterministic 4xx client errors (except 408/429) and offline errors are never retried
  * - attempts are counted, not timed, so the worst case is predictable
- * - the delay is fixed and short: a retry is a rescue, not a backoff loop
+ * - waiting between attempts wakes immediately on AbortSignal cancellation
  */
 
 export interface RetryPolicy {
@@ -30,20 +31,52 @@ function abortError(): Error {
   return error;
 }
 
-/** A caller abort is a decision, not a failure. */
+/**
+ * Determine whether an error represents a transient condition worth retrying.
+ * Caller aborts, offline states, and deterministic 4xx responses (400/401/403/404/422)
+ * are never retried; 408/429, 5xx, timeouts, and transport failures remain retryable.
+ */
 export function isRetryable(error: unknown): boolean {
-  return (error as { name?: unknown } | null)?.name !== 'AbortError';
+  const err = (error ?? {}) as { name?: unknown; code?: unknown; status?: unknown };
+  if (err.name === 'AbortError') return false;
+  if (err.code === 'offline') return false;
+  if (typeof err.status === 'number') {
+    if (err.status >= 400 && err.status < 500 && err.status !== 408 && err.status !== 429) {
+      return false;
+    }
+  }
+  return true;
 }
 
-export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+/** Bounded exponential backoff helper (1-indexed retry number). */
+export function backoffDelayMs(baseMs: number, retryAttempt: number, maxMs = 10_000): number {
+  const safeBase = Math.max(0, baseMs);
+  const safeAttempt = Math.max(1, Math.floor(retryAttempt));
+  return Math.min(maxMs, safeBase * 2 ** (safeAttempt - 1));
+}
+
+export const sleep = (ms: number, signal?: AbortSignal): Promise<void> => {
+  if (signal?.aborted) return Promise.reject(abortError());
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(abortError());
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+};
 
 export async function withRetry<T>(
   run: (attempt: number) => Promise<T>,
   policy: RetryPolicy = TRANSIENT_RETRY,
-  options: { signal?: AbortSignal; wait?: (ms: number) => Promise<void> } = {}
+  options: { signal?: AbortSignal; wait?: (ms: number) => Promise<void> } = {},
 ): Promise<T> {
   const attempts = Math.max(1, Math.floor(policy.attempts));
-  const wait = options.wait ?? sleep;
+  const wait = options.wait ?? ((ms: number) => sleep(ms, options.signal));
   let lastError: unknown;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     if (options.signal?.aborted) throw abortError();

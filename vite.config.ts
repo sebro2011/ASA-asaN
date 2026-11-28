@@ -60,6 +60,7 @@ export default defineConfig(({ mode }) => {
         includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'manifest.json'],
         manifest: false, // Use public/manifest.json directly
         workbox: {
+          cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           // Navigations fall back to the cached app shell. That must never apply
           // to the API: otherwise opening /api/nova/config in a tab (or curling
@@ -72,19 +73,30 @@ export default defineConfig(({ mode }) => {
           globIgnores: ['**/brand/og-image.png'],
           runtimeCaching: [
             {
-              // The three home-page tiles keep their own provenance-aware cache
-              // (`withLastKnown` in src/pages/home/homeData.ts) which labels a
-              // saved value CACHED and carries its retrieval time. A second,
-              // silent cache in the worker can only contradict that label — and
-              // when it holds a stale or poisoned entry it turns a working
-              // endpoint into "UNAVAILABLE". NetworkOnly leaves the network as
-              // the single source, so a failure is a real failure and the app —
-              // not the worker — decides what to show. First match wins, so this
-              // must stay above the caching routes below.
+              // First match wins, so this must stay above every caching route.
+              // 1) Home-page tiles (`/api/apod`, `/api/iss`, `/api/asteroids/neows`)
+              //    keep their own provenance-aware cache (`withLastKnown`) that
+              //    explicitly labels cached data and its retrieval time.
+              // 2) Private, authenticated, AI, health, config, and live hotspot
+              //    endpoints must NEVER be stored in Service Worker caches so
+              //    private responses or stale health/hotspot states cannot leak
+              //    or masquerade as live data.
               urlPattern: ({ url }) =>
                 url.pathname === '/api/apod' ||
                 url.pathname === '/api/iss' ||
-                url.pathname === '/api/asteroids/neows',
+                url.pathname === '/api/asteroids/neows' ||
+                url.pathname === '/api/health' ||
+                url.pathname === '/api/translate' ||
+                url.pathname === '/api/earth/power' ||
+                url.pathname === '/api/earth/health' ||
+                url.pathname === '/api/earth/analyst' ||
+                url.pathname.startsWith('/api/earth/firms') ||
+                url.pathname.startsWith('/api/nova/') ||
+                url.pathname.startsWith('/api/workspace/') ||
+                url.pathname.startsWith('/api/community/') ||
+                url.pathname.startsWith('/api/guardian/') ||
+                url.pathname.startsWith('/api/forge/') ||
+                url.pathname.startsWith('/api/youtube/'),
               handler: 'NetworkOnly'
             },
             {
