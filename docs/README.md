@@ -52,6 +52,7 @@ older phase reports are kept for provenance and are marked at the top of the fil
 | [`reports/PHASE_7_ACCESSIBILITY_REPORT.md`](reports/PHASE_7_ACCESSIBILITY_REPORT.md) | Phase 7 accessibility improvements, automated checks & unmeasured manual scope |
 | [`reports/PHASE_7_I18N_REPORT.md`](reports/PHASE_7_I18N_REPORT.md) | Phase 7 trilingual (`en`/`si`/`ta`) key parity & hardcoded English leak remediation report |
 | [`reports/PHASE_7_FINAL_REPORT.md`](reports/PHASE_7_FINAL_REPORT.md) | Phase 7 final Experience Excellence verification report & guardrail summary |
+| [`reports/PHASE_7_INDEPENDENT_QA.md`](reports/PHASE_7_INDEPENDENT_QA.md) | Independent adversarial QA audit of Phase 7 (`1bc1051`) — CONDITIONAL PASS verdict & 6 non-critical findings |
 
 ## NOVA
 
