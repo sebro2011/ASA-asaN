@@ -427,11 +427,12 @@ async function extractIndexableText(file: { name: string; mime: string; bytes: B
   const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
   if (!INDEXABLE_EXTENSIONS.has(extension) && !INDEXABLE_MIME_TYPES.has(mime)) return null;
   let text: string;
-  if (typeof Blob !== 'undefined' && file.bytes instanceof Blob) {
-    text = await file.bytes.text();
+  if (file.bytes instanceof ArrayBuffer) {
+    text = new TextDecoder('utf-8', { fatal: false }).decode(new Uint8Array(file.bytes));
+  } else if (file.bytes instanceof Uint8Array) {
+    text = new TextDecoder('utf-8', { fatal: false }).decode(file.bytes);
   } else {
-    const bytes = file.bytes instanceof ArrayBuffer ? new Uint8Array(file.bytes) : file.bytes;
-    text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+    text = await file.bytes.text();
   }
   // PostgreSQL text cannot contain NUL. NFC keeps Sinhala/Tamil search stable.
   const clean = text.split(String.fromCharCode(0)).join('').normalize('NFC').trim();

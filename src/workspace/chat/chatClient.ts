@@ -248,7 +248,7 @@ function normaliseCitations(value: unknown): ChatCitation[] {
   if (!Array.isArray(value)) return [];
   return value
     .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
-    .flatMap((item) => {
+    .flatMap((item): ChatCitation[] => {
       if (typeof item.id !== 'string' || typeof item.title !== 'string') return [];
       if (item.source !== 'device-library' && item.source !== 'private-library') return [];
       return [{ id: item.id.slice(0, 128), source: item.source, title: item.title.slice(0, 160) }];

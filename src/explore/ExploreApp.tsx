@@ -21,6 +21,7 @@ import { ExportHtmlModal } from '../components/ExportHtmlModal';
 import WelcomeScreen from '../components/WelcomeScreen';
 import { persistWelcomePreference, shouldShowWelcome } from '../lib/welcome';
 import { useFavorites } from '../utils/favorites';
+import { useTheme } from '../app/theme';
 import { ArrowLeft, Download } from 'lucide-react';
 
 /* ------------------------------------------------------------------ chunks
@@ -94,6 +95,7 @@ export interface ExploreAppProps {
 
 export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpenChat }: ExploreAppProps) {
   const { t, i18n } = useTranslation();
+  const { reducedMotion } = useTheme();
   const lang = ((i18n.language || 'en').slice(0, 2) as SupportedLanguage) || 'en';
 
   // The router owns the URL; the science suite keeps its original component
@@ -356,7 +358,7 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
           (page transitions, floating widgets, modals): transform/layout
           animations become instant while opacity cross-fades remain. The
           CSS media query in styles/tokens.css covers non-motion CSS. */}
-      <MotionConfig reducedMotion="user">
+      <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
       <a href="#main-content" className="skip-link">
         {t('skipToContent')}
       </a>

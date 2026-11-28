@@ -481,15 +481,69 @@
   transition-duration: 0.001ms;
 }
 
-/* `<html data-nova-contrast="high">` raises hairlines so structure survives
-   on low-quality panels (in-app toggle arrives with Settings). */
+/* `<html data-nova-contrast="high">` raises hairlines and surface opacity so
+   structure survives on low-contrast displays (mirrors OS `prefers-contrast`). */
 :root[data-nova-contrast='high'] {
-  --color-ws-line: rgba(255, 255, 255, 0.2);
-  --color-ws-line-strong: rgba(255, 255, 255, 0.32);
+  --color-ws-line: rgba(255, 255, 255, 0.28);
+  --color-ws-line-strong: rgba(255, 255, 255, 0.46);
+  --ws-glass: rgba(16, 18, 26, 0.94);
+  --ws-glass-strong: rgba(16, 18, 26, 0.98);
 }
 :root[data-nova-theme='light'][data-nova-contrast='high'] {
-  --color-ws-line: rgba(12, 16, 32, 0.2);
-  --color-ws-line-strong: rgba(12, 16, 32, 0.34);
+  --color-ws-line: rgba(12, 16, 32, 0.3);
+  --color-ws-line-strong: rgba(12, 16, 32, 0.48);
+  --ws-glass: rgba(255, 255, 255, 0.96);
+  --ws-glass-strong: rgba(255, 255, 255, 0.99);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --color-ws-line: rgba(255, 255, 255, 0.28);
+    --color-ws-line-strong: rgba(255, 255, 255, 0.46);
+    --ws-glass: rgba(16, 18, 26, 0.94);
+    --ws-glass-strong: rgba(16, 18, 26, 0.98);
+  }
+  :root[data-nova-theme='light'] {
+    --color-ws-line: rgba(12, 16, 32, 0.3);
+    --color-ws-line-strong: rgba(12, 16, 32, 0.48);
+    --ws-glass: rgba(255, 255, 255, 0.96);
+    --ws-glass-strong: rgba(255, 255, 255, 0.99);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .nova-glass,
+  .nova-sidebar,
+  .nova-topbar,
+  .nova-orb__glass,
+  .nova-glass-strong,
+  .nova-chip-glass,
+  .nova-quick-card,
+  .nova-composer,
+  .nova-chat-rail,
+  .nova-chat-head,
+  .nova-news-card,
+  .nova-sky-card,
+  .nova-science-card,
+  .nova-thinking__menu {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--color-ws-surface);
+    border-color: var(--color-ws-line-strong);
+  }
+  .nova-orb__glass {
+    background: var(--color-ws-elev);
+  }
+}
+
+@media (forced-colors: active) {
+  .nova-glass,
+  .nova-glass-strong,
+  .nova-card,
+  .nova-composer,
+  .nova-thinking__menu {
+    border: 1px solid CanvasText;
+  }
 }
 
 /* --------------------------------------------------------------- scrollbars */

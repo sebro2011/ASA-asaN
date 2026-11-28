@@ -136,3 +136,53 @@ select {
     outline: 2px solid Highlight;
   }
 }
+
+@media (max-width: 768px) {
+  .apple-liquid-glass,
+  .liquid-glass,
+  .liquid-glass-card,
+  .cosmic-card {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: linear-gradient(180deg, rgba(13, 24, 41, 0.96), rgba(6, 13, 24, 0.98));
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .apple-liquid-glass,
+  .liquid-glass,
+  .liquid-glass-card,
+  .cosmic-card {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--glass-fill-solid);
+    border-color: var(--color-line-strong);
+  }
+  .liquid-glass-pill,
+  .apple-liquid-glass-bg {
+    background: var(--glass-fill-solid);
+    border-color: var(--color-line-strong);
+  }
+}
+
+@media (prefers-contrast: more) {
+  .apple-liquid-glass,
+  .liquid-glass,
+  .liquid-glass-card,
+  .cosmic-card,
+  .liquid-glass-pill,
+  .apple-liquid-glass-bg {
+    background: var(--glass-fill-solid);
+    border-color: var(--hairline-strong);
+  }
+}
+
+:root[data-nova-contrast='high'] .apple-liquid-glass,
+:root[data-nova-contrast='high'] .liquid-glass,
+:root[data-nova-contrast='high'] .liquid-glass-card,
+:root[data-nova-contrast='high'] .cosmic-card,
+:root[data-nova-contrast='high'] .liquid-glass-pill,
+:root[data-nova-contrast='high'] .apple-liquid-glass-bg {
+  background: var(--glass-fill-solid);
+  border-color: var(--hairline-strong);
+}

@@ -323,7 +323,31 @@
 /* Safari ignores backdrop-filter on nested stacks in older builds; the gradient
    alone keeps the glass readable, so nothing breaks without the blur. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .cv-glass, .cv-toast, .cv-timeline-hint { background: rgba(14, 30, 44, .92); }
+  .cv-glass, .cv-toast, .cv-timeline-hint, .cv-captions-menu { background: rgba(14, 30, 44, .92); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .cv-glass, .cv-toast, .cv-timeline-hint, .cv-captions-menu {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: rgba(10, 20, 30, .96);
+    border-color: rgba(206, 228, 252, .45);
+  }
+}
+
+@media (prefers-contrast: more) {
+  .cv-glass, .cv-toast, .cv-timeline-hint, .cv-captions-menu {
+    background: rgba(10, 20, 30, .96);
+    border-color: rgba(206, 228, 252, .65);
+  }
+}
+
+:root[data-nova-contrast='high'] .cv-glass,
+:root[data-nova-contrast='high'] .cv-toast,
+:root[data-nova-contrast='high'] .cv-timeline-hint,
+:root[data-nova-contrast='high'] .cv-captions-menu {
+  background: rgba(10, 20, 30, .96);
+  border-color: rgba(206, 228, 252, .65);
 }
 
 /* --- caption track menu (only rendered when the API reported >1 track) --- */
