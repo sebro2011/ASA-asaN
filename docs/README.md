@@ -31,6 +31,11 @@ older phase reports are kept for provenance and are marked at the top of the fil
 | [`reports/PHASE_4_FINAL_REPORT.md`](reports/PHASE_4_FINAL_REPORT.md) | Phase 4 optimization report, measured deltas & verification |
 | [`reports/PHASE_4_1_REAL_DEVICE_QA.md`](reports/PHASE_4_1_REAL_DEVICE_QA.md) | Phase 4.1 read-only real-device & QA audit findings (`QA-1`–`QA-6`) |
 | [`reports/PHASE_4_2_FINAL_REPORT.md`](reports/PHASE_4_2_FINAL_REPORT.md) | Phase 4.2 critical performance, WebGL & AR remediation report |
+| [`reports/PHASE_5_BASELINE.md`](reports/PHASE_5_BASELINE.md) | Phase 5 preflight baseline snapshot (`c939dff`) & sandbox boundaries |
+| [`reports/PHASE_5_INTEGRATION_AUDIT.md`](reports/PHASE_5_INTEGRATION_AUDIT.md) | Phase 5 end-to-end integration, API, NOVA AI, Community, AR/3D, Mobile/A11y & i18n audit |
+| [`reports/PHASE_5_EARTH_LAB_AUDIT.md`](reports/PHASE_5_EARTH_LAB_AUDIT.md) | Phase 5 Earth Intelligence Lab scientific math, POWER/GIBS & reliability audit |
+| [`reports/PHASE_5_SECURITY_AUDIT.md`](reports/PHASE_5_SECURITY_AUDIT.md) | Phase 5 security headers, CORS, secrets, XSS/SSRF, auth & Supabase RLS audit |
+| [`reports/PHASE_5_FINAL_REPORT.md`](reports/PHASE_5_FINAL_REPORT.md) | Phase 5 final integration, reliability & security verification report |
 
 ## NOVA
 

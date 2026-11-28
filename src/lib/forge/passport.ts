@@ -374,10 +374,29 @@ export function passportToMarkdown(passport: EvidencePassport): string {
   return lines.join('\n');
 }
 
+/** Allow only http(s) URLs in exported HTML attributes (blocks javascript:, data:, etc.). */
+function safeHttpUrl(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Self-contained printable HTML. Images are referenced by URL, never inlined or invented. */
 export function passportToHtml(passport: EvidencePassport): string {
   const language = passport.language as 'en' | 'si' | 'ta';
   const section = (key: string) => escapeHtml(forgeText(language, key));
+  const safeAnchor = (rawUrl: string, label: string) => {
+    const safe = safeHttpUrl(rawUrl);
+    return safe
+      ? `<a href="${escapeHtml(safe)}" rel="noopener noreferrer">${escapeHtml(label)}</a>`
+      : `<span>${escapeHtml(label)}</span>`;
+  };
   const evidenceTable = (items: PassportEvidence[], heading: string) => {
     const rows = items
       .map(
@@ -385,7 +404,7 @@ export function passportToHtml(passport: EvidencePassport): string {
           <td>${escapeHtml(item.datasetTitle)}<br><span class="muted">${escapeHtml(item.organisation)}</span></td>
           <td>${escapeHtml(item.strength)}</td>
           <td>${escapeHtml(item.rule)}</td>
-          <td><a href="${escapeHtml(item.sourceUrl)}" rel="noreferrer noopener">${escapeHtml(item.sourceUrl)}</a><br>
+          <td>${safeAnchor(item.sourceUrl, item.sourceUrl)}<br>
           <span class="muted">${escapeHtml(item.retrievedAt)}</span></td>
         </tr>`,
       )
@@ -422,7 +441,7 @@ export function passportToHtml(passport: EvidencePassport): string {
         <td>${escapeHtml(source.status)}</td>
         <td>${escapeHtml(source.retrievedAt ?? '—')}</td>
         <td>${source.recordCount}</td>
-        <td><a href="${escapeHtml(source.documentationUrl)}" rel="noreferrer noopener">documentation</a></td>
+        <td>${safeAnchor(source.documentationUrl, 'documentation')}</td>
       </tr>`,
     )
     .join('');
@@ -439,12 +458,15 @@ export function passportToHtml(passport: EvidencePassport): string {
   const limitationItems = passport.limitations.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
 
   const imagery = passport.imagery
-    .map(
-      (image) =>
-        `<figure><img src="${escapeHtml(image.wmsUrl)}" alt="${escapeHtml(image.title)}" loading="lazy"><figcaption>${escapeHtml(
-          image.title,
-        )} — ${escapeHtml(image.date)}. ${escapeHtml(image.attribution)}</figcaption></figure>`,
-    )
+    .map((image) => {
+      const safeImg = safeHttpUrl(image.wmsUrl);
+      const imgTag = safeImg
+        ? `<img src="${escapeHtml(safeImg)}" alt="${escapeHtml(image.title)}" loading="lazy">`
+        : '';
+      return `<figure>${imgTag}<figcaption>${escapeHtml(
+        image.title,
+      )} — ${escapeHtml(image.date)}. ${escapeHtml(image.attribution)}</figcaption></figure>`;
+    })
     .join('');
 
   return `<!doctype html>

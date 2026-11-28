@@ -60,7 +60,7 @@ export default function ProvenancePanel({ entries, report }: ProvenancePanelProp
                 <DefinitionRow label={t('earthProvenanceDataset')}>{entry.dataset}</DefinitionRow>
                 <DefinitionRow label={t('earthProvenanceProvider')}>{entry.provider}</DefinitionRow>
                 <DefinitionRow label={t('earthProvenanceSourceUrl')}>
-                  <a href={entry.sourceUrl} target="_blank" rel="noreferrer" className="break-all text-atmo underline decoration-dotted">
+                  <a href={entry.sourceUrl} target="_blank" rel="noopener noreferrer" className="break-all text-atmo underline decoration-dotted">
                     {entry.sourceUrl}
                   </a>
                 </DefinitionRow>

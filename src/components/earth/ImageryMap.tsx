@@ -257,8 +257,16 @@ export default function ImageryMap({
 
     return () => {
       markerPrimary.current = null;
-      mapPrimary.current?.remove();
-      mapSecondary.current?.remove();
+      try {
+        mapPrimary.current?.remove();
+      } catch {
+        // Leaflet canvas renderer teardown can fail if 2D canvas init failed.
+      }
+      try {
+        mapSecondary.current?.remove();
+      } catch {
+        // Ignore partial secondary map teardown errors.
+      }
       mapPrimary.current = null;
       mapSecondary.current = null;
     };

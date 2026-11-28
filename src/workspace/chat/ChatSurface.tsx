@@ -229,6 +229,13 @@ export default function ChatSurface() {
     writeThinkingPreference(thinking);
   }, [thinking]);
 
+  // Cancel any in-flight NOVA chat request when leaving the surface.
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
+
   const visible = conversations.items.filter((row) =>
     showArchived
       ? row.archived
@@ -296,62 +303,67 @@ export default function ChatSurface() {
       const controller = new AbortController();
       abortRef.current = controller;
 
-      const evidence = useSavedSources ? await retrieveEvidence(query) : [];
-      const result = await sendChat({
-        messages: history,
-        lang: locale.slice(0, 2),
-        evidence,
-        provider,
-        thinking: level,
-        signal: controller.signal,
-      });
-      abortRef.current = null;
-
-      if (!result.ok && result.code === 'ABORTED') {
-        // Nothing failed, so nothing is reported as an error: the transcript just
-        // records that the answer was stopped.
-        await thread.append({
-          role: 'assistant',
-          content: t('wsChatStopped'),
-          conversationId: targetId ?? undefined,
+      try {
+        const evidence = useSavedSources ? await retrieveEvidence(query) : [];
+        const result = await sendChat({
+          messages: history,
+          lang: locale.slice(0, 2),
+          evidence,
+          provider,
+          thinking: level,
+          signal: controller.signal,
         });
+        abortRef.current = null;
+
+        if (!result.ok && result.code === 'ABORTED') {
+          // Nothing failed, so nothing is reported as an error: the transcript just
+          // records that the answer was stopped.
+          await thread.append({
+            role: 'assistant',
+            content: t('wsChatStopped'),
+            conversationId: targetId ?? undefined,
+          });
+          return;
+        }
+
+        if (result.ok) {
+          // A deterministic fallback must say so in the transcript, and the server
+          // records the safe reason for each failed provider/runtime hop.
+          const chain = describeFallbackChain(result.reply.fallbackChain);
+          const offlineNote = result.reply.fallback
+            ? [t('wsChatOfflineNote'), chain].filter(Boolean).join(' — ')
+            : '';
+          const citedReply = withCitationReferences(result.reply.text, citedSources(result.reply.text, result.reply.sources), {
+            heading: t('wsChatSourcesLabel'),
+            device: t('wsChatSourceDevice'),
+            private: t('wsChatSourcePrivate'),
+          });
+          const saved = await thread.append({
+            role: 'assistant',
+            content: offlineNote ? [citedReply, offlineNote].join(`${String.fromCharCode(10)}${String.fromCharCode(10)}`) : citedReply,
+            provider: result.reply.provider,
+            model: result.reply.model,
+            conversationId: targetId ?? undefined,
+          });
+          setRevealingId(saved.row.id);
+        } else {
+          // Keep the cause on the bubble: provider, code and HTTP status, no secrets.
+          const detail = describeChatFailure(result);
+          const saved = await thread.append({
+            role: 'assistant',
+            content: detail ? `${t(chatErrorKey(result.code))}\n${detail}` : t(chatErrorKey(result.code)),
+            isError: true,
+            conversationId: targetId ?? undefined,
+          });
+          thread.markUnsaved(saved.row.id);
+        }
+        void conversations.reload();
+      } catch {
+        // Never leave the composer deadlocked if storage or evidence retrieval throws.
+      } finally {
+        if (abortRef.current === controller) abortRef.current = null;
         setSending(false);
-        return;
       }
-
-      if (result.ok) {
-        // A deterministic fallback must say so in the transcript, and the server
-        // records the safe reason for each failed provider/runtime hop.
-        const chain = describeFallbackChain(result.reply.fallbackChain);
-        const offlineNote = result.reply.fallback
-          ? [t('wsChatOfflineNote'), chain].filter(Boolean).join(' — ')
-          : '';
-        const citedReply = withCitationReferences(result.reply.text, citedSources(result.reply.text, result.reply.sources), {
-          heading: t('wsChatSourcesLabel'),
-          device: t('wsChatSourceDevice'),
-          private: t('wsChatSourcePrivate'),
-        });
-        const saved = await thread.append({
-          role: 'assistant',
-          content: offlineNote ? [citedReply, offlineNote].join(`${String.fromCharCode(10)}${String.fromCharCode(10)}`) : citedReply,
-          provider: result.reply.provider,
-          model: result.reply.model,
-          conversationId: targetId ?? undefined,
-        });
-        setRevealingId(saved.row.id);
-      } else {
-        // Keep the cause on the bubble: provider, code and HTTP status, no secrets.
-        const detail = describeChatFailure(result);
-        const saved = await thread.append({
-          role: 'assistant',
-          content: detail ? `${t(chatErrorKey(result.code))}\n${detail}` : t(chatErrorKey(result.code)),
-          isError: true,
-          conversationId: targetId ?? undefined,
-        });
-        thread.markUnsaved(saved.row.id);
-      }
-      void conversations.reload();
-      setSending(false);
     },
     [locale, provider, t, thread, conversations, retrieveEvidence],
   );
@@ -375,12 +387,12 @@ export default function ChatSurface() {
           targetId = created.id;
           navigate(`/chat/${created.id}`);
         }
+
+        await thread.append({ role: 'user', content: text, conversationId: targetId });
       } catch {
         setSending(false);
         return;
       }
-
-      await thread.append({ role: 'user', content: text, conversationId: targetId });
 
       const history: ChatTurn[] = historyWindow(
         [

@@ -109,7 +109,7 @@ export const ExportHtmlModal: React.FC<ExportHtmlModalProps> = ({ isOpen, onClos
           <a
             href="/standalone.html"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="lg-btn min-h-8 px-3 text-[12px]"
           >
             <ExternalLink className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />

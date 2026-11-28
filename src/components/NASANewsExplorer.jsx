@@ -584,7 +584,7 @@ export default function NASANewsExplorer({ className = '' }) {
         open={Boolean(selectedDetailItem)}
         onClose={() => setSelectedDetailItem(null)}
         size="lg"
-        closeLabel={a11yLabel('close', lang)}
+        closeLabel={a11yLabel('close', currentLang)}
         title={selectedDetailItem ? getLocalized(selectedDetailItem).title : ''}
         description={
           selectedDetailItem

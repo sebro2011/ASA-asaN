@@ -502,11 +502,20 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
 
   const printPassport = useCallback(() => {
     if (!passport) return;
-    const win = window.open('', '_blank', 'noopener,noreferrer');
+    // Do NOT pass 'noopener'/'noreferrer' in windowFeatures: per the HTML spec
+    // that forces window.open() to return null, breaking document.write/print.
+    // Instead open blank, sever window.opener immediately, then write escaped HTML.
+    const win = window.open('', '_blank');
     if (!win) {
       setNotice(t('hfErrorGeneric'));
       return;
     }
+    try {
+      win.opener = null;
+    } catch {
+      /* read-only in some environments */
+    }
+    win.document.open();
     win.document.write(passportToHtml(passport));
     win.document.close();
     win.focus();
