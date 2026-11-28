@@ -43,6 +43,9 @@ older phase reports are kept for provenance and are marked at the top of the fil
 | [`reports/PHASE_6_PWA_REPORT.md`](reports/PHASE_6_PWA_REPORT.md) | Phase 6 PWA cache lifecycle, private route exclusion & update guard report |
 | [`reports/PHASE_6_SECURITY_REPORT.md`](reports/PHASE_6_SECURITY_REPORT.md) | Phase 6 deployment header parity, secret hygiene & dependency health report |
 | [`reports/PHASE_6_FINAL_REPORT.md`](reports/PHASE_6_FINAL_REPORT.md) | Phase 6 final production readiness, observability & platform maturity report |
+| [`reports/PHASE_6_INDEPENDENT_QA.md`](reports/PHASE_6_INDEPENDENT_QA.md) | Independent QA re-verification of Phase 6 (`4d26509`) — PASS gate verdict & 3 non-blocking findings |
+| [`reports/PHASE_6_STAGING_SETUP_GUIDE.md`](reports/PHASE_6_STAGING_SETUP_GUIDE.md) | Controlled Vercel Preview & isolated non-production Supabase staging setup & verification guide |
+| [`reports/PHASE_6_STAGING_VERIFICATION.md`](reports/PHASE_6_STAGING_VERIFICATION.md) | Stage 2 controlled staging verification report (local prod Express PASS; live staging BLOCKED) |
 
 ## NOVA
 
