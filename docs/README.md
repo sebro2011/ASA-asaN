@@ -29,6 +29,8 @@ older phase reports are kept for provenance and are marked at the top of the fil
 | [`reports/PHASE_4_BASELINE.md`](reports/PHASE_4_BASELINE.md) | Phase 4 preflight & baseline bundle/test snapshot |
 | [`reports/PHASE_4_WEBGL_AUDIT.md`](reports/PHASE_4_WEBGL_AUDIT.md) | Phase 4 evidence-based WebGL, 3D rendering & lifecycle audit |
 | [`reports/PHASE_4_FINAL_REPORT.md`](reports/PHASE_4_FINAL_REPORT.md) | Phase 4 optimization report, measured deltas & verification |
+| [`reports/PHASE_4_1_REAL_DEVICE_QA.md`](reports/PHASE_4_1_REAL_DEVICE_QA.md) | Phase 4.1 read-only real-device & QA audit findings (`QA-1`–`QA-6`) |
+| [`reports/PHASE_4_2_FINAL_REPORT.md`](reports/PHASE_4_2_FINAL_REPORT.md) | Phase 4.2 critical performance, WebGL & AR remediation report |
 
 ## NOVA
 

@@ -20,7 +20,7 @@ import { forgeRouter } from './server/forgeRoutes.ts';
 import { createLifeRouter } from './server/life/router.js';
 import { mountGuardian } from './server/guardian/routes.ts';
 import { createFatalErrorHandler } from './server/processGuards.ts';
-import { securityHeaders } from './server/securityHeaders.ts';
+import { buildPermissionsPolicy, securityHeaders } from './server/securityHeaders.ts';
 import { parseTrustProxy } from './server/trustProxy.ts';
 
 dotenv.config();
@@ -92,6 +92,7 @@ app.use((req, res, next) => {
   for (const [name, value] of Object.entries(securityHeaders({ isSecure }))) {
     res.header(name, value);
   }
+  res.header('Permissions-Policy', buildPermissionsPolicy(req.path));
   next();
 });
 

@@ -20,6 +20,7 @@ import RequireAuth from './auth/RequireAuth';
 import NotFound from './workspace/NotFound';
 import type { TabId } from './ui/navigation';
 import { NovaMark } from './app/Brand';
+import { PosterEarth } from './components/hero/PosterEarth';
 
 const ExploreApp = lazy(() => import('./explore/ExploreApp'));
 // Chat carries the markdown chunk; keep account/search/settings/profile lazy too.
@@ -58,15 +59,21 @@ const MODULE_SURFACES: Partial<Record<AppRoute['name'], LazyExoticComponent<() =
 };
 
 /** Branded loading state for the Explore chunk (kept dark: Explore is dark). */
-function ExploreLoading() {
+function ExploreLoading({ tab }: { tab: TabId }) {
+  const showHeroPoster = tab === 'home';
   return (
     <div
-      className="grid min-h-dvh place-items-center"
+      className="relative grid min-h-dvh place-items-center overflow-hidden"
       style={{ background: '#03060e', color: '#eef3fb' }}
       role="status"
       aria-live="polite"
     >
-      <div className="flex flex-col items-center gap-3">
+      {showHeroPoster && (
+        <div className="pointer-events-none absolute inset-0">
+          <PosterEarth />
+        </div>
+      )}
+      <div className="relative z-10 flex flex-col items-center gap-3">
         <NovaMark size={30} />
         <p className="font-mono text-[10px] uppercase tracking-[0.2em]" style={{ color: '#8294ad' }}>
           Loading explore
@@ -81,7 +88,7 @@ function ExploreSurface({ route }: { route: AppRoute }) {
   const tab: TabId = route.tab ?? 'home';
 
   return (
-    <Suspense fallback={<ExploreLoading />}>
+    <Suspense fallback={<ExploreLoading tab={tab} />}>
       <ExploreApp
         tab={tab}
         onSelectTab={(next) => {

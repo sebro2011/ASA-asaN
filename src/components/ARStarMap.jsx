@@ -366,8 +366,9 @@ const CONSTELLATIONS = [
 ];
 
 function ARStarMap({ lang = 'en', onSelectTarget = null }) {
-  // Mode: 'real_ar' (Live Camera + AR overlay) vs 'sky_dome' (Virtual Cosmic Sky Dome)
-  const [arMode, setArMode] = useState('real_ar');
+  // Mode: default to 'sky_dome' (360° Cosmic Sky Dome) so camera permission is
+  // never requested on page load; 'real_ar' requires explicit user activation.
+  const [arMode, setArMode] = useState('sky_dome');
   const [selectedBodyId, setSelectedBodyId] = useState('mars');
   const [filterCategory, setFilterCategory] = useState('ALL');
   const [showConstellations, setShowConstellations] = useState(true);
@@ -382,8 +383,9 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
   const [isAligned, setIsAligned] = useState(false);
   const [targetConstellationId, setTargetConstellationId] = useState('orion');
 
-  // Camera State
+  // Camera State — strictly opt-in via explicit user gesture
   const [isCameraActive, setIsCameraActive] = useState(false);
+  const [cameraStatus, setCameraStatus] = useState('idle'); // 'idle' | 'requesting' | 'active' | 'denied' | 'unsupported' | 'error'
   const [cameraFacing, setCameraFacing] = useState('environment'); // 'environment' (back) | 'user' (front)
   const [cameraError, setCameraError] = useState(null);
   const [isTorchSupported, setIsTorchSupported] = useState(false);
@@ -400,6 +402,7 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
   const videoRef = useRef(null);
   const viewfinderRef = useRef(null);
   const cameraStreamRef = useRef(null);
+  const isMountedRef = useRef(true);
   const prevAlignedRef = useRef(false);
   const audioCtxRef = useRef(null);
 
@@ -417,18 +420,43 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
     return CONSTELLATIONS.find(c => c.id === targetConstellationId) || CONSTELLATIONS[0];
   }, [targetConstellationId]);
 
-  // Start Real AR Camera Stream
+  // Stop Camera and release all WebRTC media tracks cleanly
+  const stopCamera = useCallback(() => {
+    if (cameraStreamRef.current) {
+      cameraStreamRef.current.getTracks().forEach(track => track.stop());
+      cameraStreamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setIsCameraActive(false);
+    setIsTorchSupported(false);
+    setIsTorchOn(false);
+  }, []);
+
+  // Start Real AR Camera Stream — called ONLY from explicit user interaction
   const startCamera = useCallback(async (facingMode = 'environment') => {
+    setCameraError(null);
+
+    if (cameraStreamRef.current) {
+      cameraStreamRef.current.getTracks().forEach(track => track.stop());
+      cameraStreamRef.current = null;
+    }
+
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== 'function'
+    ) {
+      setIsCameraActive(false);
+      setCameraStatus('unsupported');
+      setCameraError('unsupported');
+      return;
+    }
+
+    setCameraStatus('requesting');
+
     try {
-      setCameraError(null);
-      if (cameraStreamRef.current) {
-        cameraStreamRef.current.getTracks().forEach(track => track.stop());
-      }
-
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error('Camera API not available on this browser');
-      }
-
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: {
@@ -438,10 +466,19 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
         }
       });
 
+      // If the component unmounted while the permission dialog was open, stop tracks immediately.
+      if (!isMountedRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+
       cameraStreamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        videoRef.current.play().catch(() => {});
+        const playResult = videoRef.current.play?.();
+        if (playResult && typeof playResult.catch === 'function') {
+          playResult.catch(() => {});
+        }
       }
 
       // Check for flashlight/torch capability on active video track
@@ -452,25 +489,40 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
       }
 
       setIsCameraActive(true);
+      setCameraStatus('active');
     } catch (err) {
+      if (!isMountedRef.current) return;
       console.warn('Real AR Camera access failed or denied:', err);
-      setCameraError(err.message || 'Camera permission denied');
+      const errName = err && typeof err.name === 'string' ? err.name : '';
+      const isDenied =
+        errName === 'NotAllowedError' ||
+        errName === 'PermissionDeniedError' ||
+        errName === 'SecurityError';
+      const isUnsupported =
+        errName === 'NotFoundError' ||
+        errName === 'DevicesNotFoundError' ||
+        errName === 'OverconstrainedError';
+
       setIsCameraActive(false);
+      setIsTorchSupported(false);
+      setIsTorchOn(false);
+      setCameraStatus(isDenied ? 'denied' : isUnsupported ? 'unsupported' : 'error');
+      setCameraError(isDenied ? 'denied' : isUnsupported ? 'unsupported' : (err?.message || 'error'));
     }
   }, []);
 
-  // Stop Camera
-  const stopCamera = useCallback(() => {
-    if (cameraStreamRef.current) {
-      cameraStreamRef.current.getTracks().forEach(track => track.stop());
-      cameraStreamRef.current = null;
-    }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
-    setIsCameraActive(false);
-    setIsTorchOn(false);
+  // Explicitly enter Live AR setup view (does NOT auto-request camera permission)
+  const handleEnterRealArMode = useCallback(() => {
+    setArMode('real_ar');
   }, []);
+
+  // Explicitly exit Live AR mode: stop all media tracks and return to 360° Sky Dome
+  const handleExitRealArMode = useCallback(() => {
+    stopCamera();
+    setCameraError(null);
+    setCameraStatus('idle');
+    setArMode('sky_dome');
+  }, [stopCamera]);
 
   // Toggle Torch / Flashlight
   const toggleTorch = async () => {
@@ -487,7 +539,7 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
     }
   };
 
-  // Flip Camera Front / Rear
+  // Flip Camera Front / Rear (only switches active stream; never prompts while inactive)
   const flipCamera = () => {
     const nextFacing = cameraFacing === 'environment' ? 'user' : 'environment';
     setCameraFacing(nextFacing);
@@ -496,17 +548,14 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
     }
   };
 
-  // Auto-start camera when in 'real_ar' mode
+  // Cleanup-only lifecycle: NEVER auto-start camera on mount; always release tracks on unmount.
   useEffect(() => {
-    if (arMode === 'real_ar') {
-      startCamera(cameraFacing);
-    } else {
-      stopCamera();
-    }
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       stopCamera();
     };
-  }, [arMode, cameraFacing, startCamera, stopCamera]);
+  }, [stopCamera]);
 
   // Device Orientation Listener (Gyroscope + Compass)
   useEffect(() => {
@@ -804,6 +853,18 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
       modeSkyDome: '360° Cosmic Sky Dome',
       startCamera: 'Activate AR Camera',
       stopCamera: 'Disable Camera',
+      exitAr: 'Exit AR Mode',
+      returnSkyDome: 'Return to 360° Sky Dome',
+      cameraPromptTitle: 'Camera Access for Live AR Overlay',
+      cameraPromptDesc: 'COSMORA uses your device camera locally on-screen to overlay planets, stars, and satellites onto your night sky. Video stays on your device and is never uploaded.',
+      cameraRequesting: 'Waiting for camera permission…',
+      cameraDeniedTitle: 'Camera Permission Denied',
+      cameraDeniedDesc: 'Live camera access was not granted. You can continue exploring in 360° Cosmic Sky Dome mode, or enable camera permission in your browser settings and try again.',
+      cameraUnsupportedTitle: 'Camera Unavailable on This Device',
+      cameraUnsupportedDesc: 'This browser or device does not expose a compatible camera stream. Use the interactive 360° Cosmic Sky Dome to inspect planets, stars, and satellites.',
+      cameraErrorTitle: 'Could Not Start Camera',
+      cameraErrorDesc: 'Unable to open the camera stream right now. You can return to the 360° Cosmic Sky Dome or retry manually.',
+      retryCamera: 'Try Camera Again',
       cameraFlip: 'Flip Lens',
       torchOn: 'Torch On',
       torchOff: 'Torch Off',
@@ -828,6 +889,18 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
       modeSkyDome: '360° අභ්‍යවකාශ ගෝලය',
       startCamera: 'AR කැමරාව අරඹන්න',
       stopCamera: 'කැමරාව නවතන්න',
+      exitAr: 'AR මාදිලියෙන් ඉවත් වන්න',
+      returnSkyDome: '360° අභ්‍යවකාශ ගෝලයට යන්න',
+      cameraPromptTitle: 'සජීවී AR සඳහා කැමරා අවසරය',
+      cameraPromptDesc: 'රාත්‍රී අහස මත ග්‍රහලෝක, තාරකා සහ චන්ද්‍රිකා පෙන්වීමට පමණක් ඔබේ උපාංගයේ කැමරාව දේශීයව භාවිතා වේ. වීඩියෝ දර්ශන උඩුගත නොකෙරේ.',
+      cameraRequesting: 'කැමරා අවසරය අපේක්ෂාවෙන්…',
+      cameraDeniedTitle: 'කැමරා අවසරය ප්‍රතික්ෂේප විය',
+      cameraDeniedDesc: 'කැමරා ප්‍රවේශය ලබා දී නොමැත. ඔබට 360° අභ්‍යවකාශ ගෝලය මාදිලිය දිගටම භාවිතා කළ හැකිය.',
+      cameraUnsupportedTitle: 'කැමරාව ලබා ගත නොහැක',
+      cameraUnsupportedDesc: 'මෙම බ්‍රව්සරයේ හෝ උපාංගයේ ගැළපෙන කැමරාවක් හමු නොවීය. 360° අභ්‍යවකාශ ගෝලය භාවිතා කරන්න.',
+      cameraErrorTitle: 'කැමරාව ආරම්භ කළ නොහැකි විය',
+      cameraErrorDesc: 'දැනට කැමරා ප්‍රවාහය විවෘත කළ නොහැක. 360° අභ්‍යවකාශ ගෝලයට ආපසු යන්න හෝ නැවත උත්සාහ කරන්න.',
+      retryCamera: 'නැවත උත්සාහ කරන්න',
       cameraFlip: 'කැමරාව මාරු කරන්න',
       torchOn: 'ෆ්ලෑෂ්ලයට් සක්‍රියයි',
       torchOff: 'ෆ්ලෑෂ්ලයට් අක්‍රියයි',
@@ -852,6 +925,18 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
       modeSkyDome: '360° விண்வெளி மண்டலம்',
       startCamera: 'AR கேமராவை இயக்குக',
       stopCamera: 'கேமராவை நிறுத்துக',
+      exitAr: 'AR பயன்முறையிலிருந்து வெளியேறு',
+      returnSkyDome: '360° விண்வெளி மண்டலத்திற்குத் திரும்பு',
+      cameraPromptTitle: 'நேரலை AR காட்சிக்கான கேமரா அணுகல்',
+      cameraPromptDesc: 'உங்கள் இரவு வானில் கோள்கள், விண்மீன்கள் மற்றும் செயற்கைக்கோள்களைக் காட்ட உங்கள் சாதன கேமரா உள்ளூரில் மட்டுமே பயன்படுத்தப்படும். வீடியோ பதிவேற்றப்படாது.',
+      cameraRequesting: 'கேமரா அனுமதிக்காகக் காத்திருக்கிறது…',
+      cameraDeniedTitle: 'கேமரா அனுமதி மறுக்கப்பட்டது',
+      cameraDeniedDesc: 'கேமரா அணுகல் வழங்கப்படவில்லை. 360° விண்வெளி மண்டல பயன்முறையில் தொடர்ந்து ஆராயலாம்.',
+      cameraUnsupportedTitle: 'இந்தச் சாதனத்தில் கேமரா கிடைக்கவில்லை',
+      cameraUnsupportedDesc: 'இந்த உலாவி அல்லது சாதனத்தில் இணக்கமான கேமரா இல்லை. 360° விண்வெளி மண்டலத்தைப் பயன்படுத்தவும்.',
+      cameraErrorTitle: 'கேமராவைத் தொடங்க முடியவில்லை',
+      cameraErrorDesc: 'தற்போது கேமராவைத் திறக்க முடியவில்லை. 360° விண்வெளி மண்டலத்திற்குத் திரும்பலாம் அல்லது மீண்டும் முயற்சிக்கலாம்.',
+      retryCamera: 'மீண்டும் முயற்சிக்கவும்',
       cameraFlip: 'கேமராவை மாற்றுக',
       torchOn: 'விளக்கு ஆன்',
       torchOff: 'விளக்கு ஆஃப்',
@@ -907,7 +992,8 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
             <div className="flex items-center p-1 rounded-[14px] bg-surface/65 border border-line shadow-inner">
               <button
                 type="button"
-                onClick={() => setArMode('real_ar')}
+                data-testid="ar-mode-real-btn"
+                onClick={handleEnterRealArMode}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-[10px] text-xs font-mono font-bold transition-all cursor-pointer ${
                   arMode === 'real_ar'
                     ? 'bg-gradient-to-r from-cyan-600 to-indigo-600 text-white shadow-lg shadow-cyan-950/50'
@@ -920,7 +1006,8 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
 
               <button
                 type="button"
-                onClick={() => setArMode('sky_dome')}
+                data-testid="ar-mode-skydome-btn"
+                onClick={handleExitRealArMode}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-[10px] text-xs font-mono font-bold transition-all cursor-pointer ${
                   arMode === 'sky_dome'
                     ? 'bg-gradient-to-r from-cyan-600 to-indigo-600 text-white shadow-lg shadow-cyan-950/50'
@@ -931,6 +1018,18 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
                 <span>{t.modeSkyDome}</span>
               </button>
             </div>
+
+            {arMode === 'real_ar' && isCameraActive && (
+              <button
+                type="button"
+                data-testid="ar-exit-active-btn"
+                onClick={handleExitRealArMode}
+                className="px-3.5 py-2 rounded-[14px] bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/50 text-rose-200 text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5"
+              >
+                <CameraOff className="w-4 h-4" />
+                <span>{t.exitAr}</span>
+              </button>
+            )}
 
             {/* Gyroscope toggle */}
             <button
@@ -1208,6 +1307,81 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
           return null;
         })}
 
+        {/* Explicit Camera Activation / Permission Status Overlay (when in Real-AR mode without active stream) */}
+        {arMode === 'real_ar' && !isCameraActive && (
+          <div
+            data-testid="ar-camera-consent-panel"
+            onPointerDown={(e) => e.stopPropagation()}
+            className="absolute inset-0 z-40 flex items-center justify-center p-4 bg-abyss/75 glass"
+          >
+            <div
+              role="region"
+              aria-live="polite"
+              className="w-full max-w-md rounded-3xl bg-abyss/95 border border-line-strong p-6 text-center shadow-2xl space-y-4"
+            >
+              <div className="mx-auto w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300">
+                {cameraStatus === 'denied' || cameraStatus === 'unsupported' || cameraStatus === 'error' ? (
+                  <CameraOff className="w-6 h-6 text-amber-300" />
+                ) : (
+                  <Camera className="w-6 h-6 text-cyan-300" />
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <h3 className="text-base font-bold font-display text-white">
+                  {cameraStatus === 'denied'
+                    ? t.cameraDeniedTitle
+                    : cameraStatus === 'unsupported'
+                      ? t.cameraUnsupportedTitle
+                      : cameraStatus === 'error'
+                        ? t.cameraErrorTitle
+                        : t.cameraPromptTitle}
+                </h3>
+                <p className="text-xs leading-relaxed text-ink-2 font-sans">
+                  {cameraStatus === 'requesting'
+                    ? t.cameraRequesting
+                    : cameraStatus === 'denied'
+                      ? t.cameraDeniedDesc
+                      : cameraStatus === 'unsupported'
+                        ? t.cameraUnsupportedDesc
+                        : cameraStatus === 'error'
+                          ? (cameraError && cameraError !== 'error' ? `${t.cameraErrorDesc} (${cameraError})` : t.cameraErrorDesc)
+                          : t.cameraPromptDesc}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                {cameraStatus !== 'unsupported' && (
+                  <button
+                    type="button"
+                    data-testid="ar-activate-camera-btn"
+                    disabled={cameraStatus === 'requesting'}
+                    onClick={() => startCamera(cameraFacing)}
+                    className="px-4 py-2.5 rounded-[12px] bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 disabled:opacity-60 text-white text-xs font-mono font-bold shadow-lg shadow-cyan-950/50 transition-all cursor-pointer inline-flex items-center gap-2"
+                  >
+                    <Video className="w-4 h-4" />
+                    <span>
+                      {cameraStatus === 'denied' || cameraStatus === 'error'
+                        ? t.retryCamera
+                        : t.startCamera}
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  data-testid="ar-exit-mode-btn"
+                  onClick={handleExitRealArMode}
+                  className="px-4 py-2.5 rounded-[12px] bg-surface-2/80 hover:bg-slate-700 border border-line text-ink text-xs font-mono font-bold transition-colors cursor-pointer inline-flex items-center gap-2"
+                >
+                  <Compass className="w-4 h-4 text-indigo-300" />
+                  <span>{t.returnSkyDome}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Viewfinder Controls Floating Strip (Top-Right) */}
         <div className="absolute top-4 right-4 z-30 flex flex-col gap-2">
           {/* Real Camera Toggle Button */}
@@ -1215,9 +1389,14 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
             <>
               <button
                 type="button"
+                aria-label={isCameraActive ? t.stopCamera : t.startCamera}
                 onClick={() => {
-                  if (isCameraActive) stopCamera();
-                  else startCamera(cameraFacing);
+                  if (isCameraActive) {
+                    stopCamera();
+                    setCameraStatus('idle');
+                  } else {
+                    startCamera(cameraFacing);
+                  }
                 }}
                 className={`p-2.5 rounded-[14px] border glass-strong shadow-xl transition-all cursor-pointer flex items-center justify-center ${
                   isCameraActive
@@ -1230,14 +1409,17 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
               </button>
 
               {/* Camera Flip (Rear / Front) */}
-              <button
-                type="button"
-                onClick={flipCamera}
-                className="p-2.5 rounded-[14px] bg-surface/65 hover:bg-surface-2 border border-line text-ink-2 hover:text-cyan-400 shadow-xl transition-colors cursor-pointer flex items-center justify-center"
-                title={t.cameraFlip}
-              >
-                <SwitchCamera className="w-4 h-4" />
-              </button>
+              {isCameraActive && (
+                <button
+                  type="button"
+                  aria-label={t.cameraFlip}
+                  onClick={flipCamera}
+                  className="p-2.5 rounded-[14px] bg-surface/65 hover:bg-surface-2 border border-line text-ink-2 hover:text-cyan-400 shadow-xl transition-colors cursor-pointer flex items-center justify-center"
+                  title={t.cameraFlip}
+                >
+                  <SwitchCamera className="w-4 h-4" />
+                </button>
+              )}
 
               {/* Torch / Flashlight Toggle */}
               {isTorchSupported && (

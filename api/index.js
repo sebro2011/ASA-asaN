@@ -20840,6 +20840,16 @@ function createFatalErrorHandler({ log = console.error, exit = (code) => process
 }
 
 // server/securityHeaders.ts
+var AR_CAMERA_ROUTE_PATTERN = /^\/(?:explore(?:\/(?:home|3d))?)?\/?$/i;
+function isArCameraRoute(pathname) {
+  if (!pathname) return false;
+  const cleanPath = pathname.split("?")[0].split("#")[0];
+  return AR_CAMERA_ROUTE_PATTERN.test(cleanPath);
+}
+function buildPermissionsPolicy(pathname) {
+  const cameraPolicy = isArCameraRoute(pathname) ? "camera=(self)" : "camera=()";
+  return `${cameraPolicy}, microphone=(), geolocation=(), payment=(), usb=()`;
+}
 function buildCsp({ isSecure: isSecure2 }) {
   return [
     "default-src 'self'",
@@ -20864,12 +20874,12 @@ function buildCsp({ isSecure: isSecure2 }) {
     "form-action 'self'"
   ].join("; ");
 }
-function securityHeaders({ isSecure: isSecure2 }) {
+function securityHeaders({ isSecure: isSecure2, pathname }) {
   const headers = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "SAMEORIGIN",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "Permissions-Policy": buildPermissionsPolicy(pathname),
     "Content-Security-Policy": buildCsp({ isSecure: isSecure2 })
   };
   if (isSecure2) {
@@ -20963,6 +20973,7 @@ app.use((req, res, next) => {
   for (const [name, value] of Object.entries(securityHeaders({ isSecure }))) {
     res.header(name, value);
   }
+  res.header("Permissions-Policy", buildPermissionsPolicy(req.path));
   next();
 });
 var rateLimit3 = createRateLimiter;

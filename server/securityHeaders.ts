@@ -19,6 +19,36 @@
 export interface SecurityHeaderOptions {
   /** Production (`NODE_ENV === 'production'`) — the only mode that drops unsafe-inline. */
   isSecure: boolean;
+  /** Optional request pathname for route-scoped Permissions-Policy (defaults to strict deny). */
+  pathname?: string;
+}
+
+const AR_CAMERA_ROUTE_PATTERN = /^\/(?:explore(?:\/(?:home|3d))?)?\/?$/i;
+
+/**
+ * Returns true only for top-level document paths that legitimately host or
+ * enter COSMORA's user-activated AR Star Map (`/`, `/explore`, `/explore/3d`).
+ *
+ * All API routes (`/api/*`), workspace views (`/workspace`, `/chat`, `/settings`,
+ * `/profile`, `/search`, `/news`, `/cosmovision`), and non-AR Explore tabs
+ * remain strictly `camera=()`.
+ */
+export function isArCameraRoute(pathname?: string): boolean {
+  if (!pathname) return false;
+  const cleanPath = pathname.split('?')[0].split('#')[0];
+  return AR_CAMERA_ROUTE_PATTERN.test(cleanPath);
+}
+
+/**
+ * Least-privilege Permissions-Policy header.
+ *
+ * Grants same-origin `camera=(self)` only on AR-capable Explore entry routes;
+ * keeps camera disabled (`camera=()`) everywhere else, and always denies
+ * microphone, geolocation, payment, and USB across the entire application.
+ */
+export function buildPermissionsPolicy(pathname?: string): string {
+  const cameraPolicy = isArCameraRoute(pathname) ? 'camera=(self)' : 'camera=()';
+  return `${cameraPolicy}, microphone=(), geolocation=(), payment=(), usb=()`;
 }
 
 export function buildCsp({ isSecure }: SecurityHeaderOptions): string {
@@ -46,12 +76,12 @@ export function buildCsp({ isSecure }: SecurityHeaderOptions): string {
   ].join('; ');
 }
 
-export function securityHeaders({ isSecure }: SecurityHeaderOptions): Record<string, string> {
+export function securityHeaders({ isSecure, pathname }: SecurityHeaderOptions): Record<string, string> {
   const headers: Record<string, string> = {
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'SAMEORIGIN',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+    'Permissions-Policy': buildPermissionsPolicy(pathname),
     'Content-Security-Policy': buildCsp({ isSecure }),
   };
   if (isSecure) {

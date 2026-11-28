@@ -12,6 +12,13 @@
 
 import { memo } from 'react';
 
+export const HERO_EARTH_IMAGE_SRC = '/textures/earth/earth-day-1024.jpg';
+export const HERO_EARTH_IMAGE_SRCSET =
+  '/textures/earth/earth-day-1024.jpg 1024w, /textures/earth/earth-day.jpg 2048w';
+export const HERO_EARTH_IMAGE_SIZES = '(max-width: 640px) 92vw, 62vw';
+export const HERO_EARTH_IMAGE_WIDTH = 1024;
+export const HERO_EARTH_IMAGE_HEIGHT = 512;
+
 export const PosterEarth = memo(function PosterEarth({ className = '' }: { className?: string }) {
   return (
     <div className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`} aria-hidden="true">
