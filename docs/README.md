@@ -26,6 +26,9 @@ older phase reports are kept for provenance and are marked at the top of the fil
 | [`BRAND_ASSETS.md`](BRAND_ASSETS.md) | Icons, social preview, asset pipeline |
 | [`audits/COSMORA_GUARDIAN.md`](audits/COSMORA_GUARDIAN.md) | Guardian: storage, breakers, rate limits, monitoring |
 | [`audits/COSMORA_GUARDIAN_TEST_RESULTS.md`](audits/COSMORA_GUARDIAN_TEST_RESULTS.md) | Guardian verification |
+| [`reports/PHASE_4_BASELINE.md`](reports/PHASE_4_BASELINE.md) | Phase 4 preflight & baseline bundle/test snapshot |
+| [`reports/PHASE_4_WEBGL_AUDIT.md`](reports/PHASE_4_WEBGL_AUDIT.md) | Phase 4 evidence-based WebGL, 3D rendering & lifecycle audit |
+| [`reports/PHASE_4_FINAL_REPORT.md`](reports/PHASE_4_FINAL_REPORT.md) | Phase 4 optimization report, measured deltas & verification |
 
 ## NOVA
 

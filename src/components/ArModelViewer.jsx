@@ -170,6 +170,14 @@ export function ArModelViewer({
   const [isRotating, setIsRotating] = useState(autoRotate);
 
   const modelViewerRef = useRef(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return undefined;
@@ -325,10 +333,12 @@ export function ArModelViewer({
       return;
     }
     import('@google/model-viewer')
-      .then(() => setIsScriptLoaded(true))
+      .then(() => {
+        if (isMountedRef.current) setIsScriptLoaded(true);
+      })
       .catch((err) => {
         console.warn('[ArModelViewer] model-viewer retry failed:', err);
-        setViewerLoadError(true);
+        if (isMountedRef.current) setViewerLoadError(true);
       });
   }, []);
 

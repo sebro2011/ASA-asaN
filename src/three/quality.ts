@@ -14,6 +14,8 @@
 
 export type GpuTier = 'tier-0' | 'tier-1' | 'tier-2' | 'tier-3';
 
+export type AdaptiveRenderPreset = 'eco' | 'performance' | 'balanced' | 'high';
+
 export type PerformanceMode = 'auto' | 'optimized' | 'high';
 
 export interface HardwareProbe {
@@ -29,6 +31,7 @@ export interface HardwareProbe {
 
 export interface QualityProfile {
   readonly tier: GpuTier;
+  readonly preset: AdaptiveRenderPreset;
   readonly label: string;
   readonly enableWebGL: boolean;
   readonly dpr: readonly [number, number];
@@ -62,11 +65,24 @@ const SOFTWARE_RENDERER_PATTERNS: readonly RegExp[] = [
   /mesa offscreen/i,
 ];
 
+/**
+ * Legacy 2GB-VRAM desktop GPUs (e.g. GTX 960, GTX 750 Ti, GT 710) and older
+ * integrated / mobile GPUs that should remain capped at Balanced/Performance
+ * rather than enabling 4K textures, 2048px shadow maps, or DPR 2.
+ */
+const CONSTRAINED_GPU_PATTERNS: readonly RegExp[] = [
+  /\bgtx\s*[456789]\d\d\b/i,
+  /\bgt\s*\d{3,4}\b/i,
+  /intel.*hd\s*graphics\s*[2345]\d{2,3}/i,
+  /mali-[4t]\d{2}/i,
+  /adreno\s*(?:\(tm\)\s*)?[345]\d{2}\b/i,
+  /powervr\s*sgx/i,
+];
+
 const HIGH_TIER_GPU_PATTERNS: readonly RegExp[] = [
   /\brtx\b/i,
-  /\bgtx\s*(1[06]|20|30|40|50)/i,
-  /geforce/i,
-  /radeon\s*(rx|pro|vii)/i,
+  /\bgtx\s*(16\d\d|10[78]\d)\b/i,
+  /radeon\s*(rx\s*[56789]\d{3}|pro|vii)/i,
   /apple\s*m[1-9]/i,
   /apple\s*gpu/i,
   /quadro/i,
@@ -76,6 +92,7 @@ const HIGH_TIER_GPU_PATTERNS: readonly RegExp[] = [
 export const QUALITY_PROFILES: Readonly<Record<GpuTier, Readonly<QualityProfile>>> = Object.freeze({
   'tier-0': Object.freeze({
     tier: 'tier-0',
+    preset: 'eco',
     label: 'Eco Parallax',
     enableWebGL: false,
     dpr: [1, 1] as const,
@@ -94,6 +111,7 @@ export const QUALITY_PROFILES: Readonly<Record<GpuTier, Readonly<QualityProfile>
   }),
   'tier-1': Object.freeze({
     tier: 'tier-1',
+    preset: 'performance',
     label: 'WebGL Lite',
     enableWebGL: true,
     dpr: [1, 1.25] as const,
@@ -112,6 +130,7 @@ export const QUALITY_PROFILES: Readonly<Record<GpuTier, Readonly<QualityProfile>
   }),
   'tier-2': Object.freeze({
     tier: 'tier-2',
+    preset: 'balanced',
     label: 'WebGL Standard',
     enableWebGL: true,
     dpr: [1, 1.5] as const,
@@ -130,6 +149,7 @@ export const QUALITY_PROFILES: Readonly<Record<GpuTier, Readonly<QualityProfile>
   }),
   'tier-3': Object.freeze({
     tier: 'tier-3',
+    preset: 'high',
     label: 'WebGL Ultra',
     enableWebGL: true,
     dpr: [1, 2] as const,
@@ -153,8 +173,13 @@ export function isSoftwareRendererName(renderer: string): boolean {
   return SOFTWARE_RENDERER_PATTERNS.some((pattern) => pattern.test(renderer));
 }
 
-export function isHighTierGpuName(renderer: string): boolean {
+export function isConstrainedGpuName(renderer: string): boolean {
   if (!renderer || isSoftwareRendererName(renderer)) return false;
+  return CONSTRAINED_GPU_PATTERNS.some((pattern) => pattern.test(renderer));
+}
+
+export function isHighTierGpuName(renderer: string): boolean {
+  if (!renderer || isSoftwareRendererName(renderer) || isConstrainedGpuName(renderer)) return false;
   return HIGH_TIER_GPU_PATTERNS.some((pattern) => pattern.test(renderer));
 }
 
@@ -187,9 +212,11 @@ export function classifyGpuTier(
   }
 
   const software = probe.isSoftwareWebGL || isSoftwareRendererName(probe.gpuRenderer);
+  const constrainedGpu = isConstrainedGpuName(probe.gpuRenderer);
   const highEndDesktop =
     !probe.isMobile &&
     !software &&
+    !constrainedGpu &&
     probe.cores >= 8 &&
     (probe.memoryGB === null || probe.memoryGB >= 8) &&
     (isHighTierGpuName(probe.gpuRenderer) || (probe.supportsWebGL2 && probe.cores >= 8));
@@ -206,7 +233,11 @@ export function classifyGpuTier(
     return {
       tier: targetTier,
       profile: QUALITY_PROFILES[targetTier],
-      reason: probe.isMobile ? 'Manual high-quality WebGL override (mobile)' : 'Manual high-quality WebGL override',
+      reason: probe.isMobile
+        ? 'Manual high-quality WebGL override (mobile)'
+        : constrainedGpu
+          ? 'Manual high-quality WebGL override (VRAM-capped Balanced)'
+          : 'Manual high-quality WebGL override',
     };
   }
 
@@ -246,6 +277,7 @@ export function classifyGpuTier(
   if (probe.isMobile) liteReasons.push('Mobile GPU');
   if (probe.memoryGB !== null && probe.memoryGB <= 4) liteReasons.push(`${probe.memoryGB}GB RAM`);
   if (probe.cores <= 4) liteReasons.push(`${probe.cores} CPU cores`);
+  if (constrainedGpu && probe.cores <= 4) liteReasons.push('Legacy 2GB-class GPU');
 
   if (liteReasons.length > 0) {
     return {
@@ -266,6 +298,6 @@ export function classifyGpuTier(
   return {
     tier: 'tier-2',
     profile: QUALITY_PROFILES['tier-2'],
-    reason: 'Standard desktop GPU',
+    reason: constrainedGpu ? 'Legacy GPU (Balanced VRAM cap)' : 'Standard desktop GPU',
   };
 }

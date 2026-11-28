@@ -396,11 +396,12 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
   const [isDragging, setIsDragging] = useState(false);
   const dragStartRef = useRef({ x: 0, y: 0, startHeading: 0, startPitch: 0 });
 
-  // DOM Refs
+  // DOM & Resource Refs
   const videoRef = useRef(null);
   const viewfinderRef = useRef(null);
   const cameraStreamRef = useRef(null);
   const prevAlignedRef = useRef(false);
+  const audioCtxRef = useRef(null);
 
   // Field of View (horizontal ~68°, vertical ~50°)
   const FOV_H = 68;
@@ -517,6 +518,24 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
 
     if (!isGyroActive) return;
 
+    let rafId = 0;
+    let pendingHeading = null;
+    let pendingPitch = null;
+    let lastHeading = null;
+    let lastPitch = null;
+
+    const flushOrientation = () => {
+      rafId = 0;
+      if (pendingHeading !== null && pendingHeading !== lastHeading) {
+        lastHeading = pendingHeading;
+        setHeading(pendingHeading);
+      }
+      if (pendingPitch !== null && pendingPitch !== lastPitch) {
+        lastPitch = pendingPitch;
+        setPitch(pendingPitch);
+      }
+    };
+
     const handleOrientation = (e) => {
       // 1. Compass Azimuth / Heading (0° North, 90° East)
       let currentHeading = null;
@@ -535,18 +554,34 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
       }
 
       if (currentHeading !== null && !isNaN(currentHeading)) {
-        setHeading(Math.round(currentHeading));
+        pendingHeading = Math.round(currentHeading);
       }
       if (currentPitch !== null && !isNaN(currentPitch)) {
-        setPitch(Math.round(currentPitch));
+        pendingPitch = Math.round(currentPitch);
+      }
+
+      // Coalesce high-frequency (60-120 Hz) sensor events into one rAF update
+      if (rafId === 0) {
+        rafId = requestAnimationFrame(flushOrientation);
       }
     };
 
     window.addEventListener('deviceorientation', handleOrientation, true);
     return () => {
       window.removeEventListener('deviceorientation', handleOrientation, true);
+      if (rafId !== 0) cancelAnimationFrame(rafId);
     };
   }, [isGyroActive]);
+
+  // Ensure lazy AudioContext is cleanly closed on unmount
+  useEffect(() => {
+    return () => {
+      if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
+        audioCtxRef.current.close().catch(() => {});
+      }
+      audioCtxRef.current = null;
+    };
+  }, []);
 
   // Toggle Gyroscope
   const toggleGyro = async () => {
@@ -572,13 +607,19 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
     }
   };
 
-  // Sound Synthesizer for Lock-on feedback
+  // Sound Synthesizer for Lock-on feedback (reuses one lazy AudioContext)
   const playTargetLockChime = useCallback(() => {
     if (!soundEnabled || typeof window === 'undefined') return;
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
-      const ctx = new AudioCtx();
+      if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
+        audioCtxRef.current = new AudioCtx();
+      }
+      const ctx = audioCtxRef.current;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
       const now = ctx.currentTime;
       [880, 1320, 1760].forEach((freq, i) => {
         const osc = ctx.createOscillator();

@@ -399,11 +399,11 @@ function ExoplanetLab({ lang = 'en' }) {
             {showWebGL ? (
               <div className="w-full h-full cursor-grab active:cursor-grabbing">
                 <Canvas
-                  frameloop={isInView && tabVisible ? 'always' : 'demand'}
+                  frameloop={!isInView || !tabVisible ? 'never' : reducedMotion ? 'demand' : 'always'}
                   dpr={labConfig.dpr}
                   gl={{
                     powerPreference: 'high-performance',
-                    antialias: true,
+                    antialias: labConfig.dpr[1] > 1.25,
                     alpha: true,
                     toneMapping: THREE.ACESFilmicToneMapping,
                     toneMappingExposure: 1.12,

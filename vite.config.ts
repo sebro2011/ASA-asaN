@@ -10,6 +10,41 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig(({ mode }) => {
   const isProduction = mode === 'production' || process.env.NODE_ENV === 'production';
   return {
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-react',
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 30,
+              },
+              {
+                name: 'vendor-supabase',
+                test: /node_modules[\\/]@supabase[\\/]/,
+                priority: 25,
+              },
+              {
+                name: 'vendor-i18n',
+                test: /node_modules[\\/](i18next|react-i18next)[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'vendor-highlight',
+                test: /node_modules[\\/](highlight\.js|lowlight|rehype-highlight)[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'vendor-markdown',
+                test: /node_modules[\\/](react-markdown|remark-|rehype-|unified|mdast-|hast-|micromark|unist-|vfile|property-information|comma-separated-tokens|space-separated-tokens|decode-named-character-reference|character-entities)/,
+                priority: 15,
+              },
+            ],
+          },
+        },
+      },
+    },
     define: {
       'process.env.NODE_ENV': JSON.stringify(isProduction ? 'production' : (process.env.NODE_ENV || 'production')),
     },

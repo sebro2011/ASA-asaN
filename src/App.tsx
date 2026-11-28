@@ -16,14 +16,14 @@ import { navigate, normalisePath, useNavigate, useRoute, type AppRoute } from '.
 import AppShell from './app/AppShell';
 import { navItemForRoute } from './app/navConfig';
 import HomeSurface from './workspace/home/HomeSurface';
-import ProfileSurface from './workspace/profile/ProfileSurface';
 import RequireAuth from './auth/RequireAuth';
 import NotFound from './workspace/NotFound';
 import type { TabId } from './ui/navigation';
 import { NovaMark } from './app/Brand';
 
 const ExploreApp = lazy(() => import('./explore/ExploreApp'));
-// Chat carries the markdown + highlighter chunk; it must never enter the entry.
+// Chat carries the markdown chunk; keep account/search/settings/profile lazy too.
+const ProfileSurface = lazy(() => import('./workspace/profile/ProfileSurface'));
 const SearchSurface = lazy(() => import('./workspace/search/SearchSurface'));
 const SettingsSurface = lazy(() => import('./workspace/settings/SettingsSurface'));
 
@@ -151,7 +151,9 @@ function WorkspaceSurface({ route }: { route: AppRoute }) {
   if (route.name === 'profile') {
     return (
       <RequireAuth>
-        <ProfileSurface />
+        <Suspense fallback={<SurfaceLoading label="Loading profile…" />}>
+          <ProfileSurface />
+        </Suspense>
       </RequireAuth>
     );
   }

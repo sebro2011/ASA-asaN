@@ -446,7 +446,7 @@ const JWSTModel = memo(function JWSTModel({
 // 4. GSAP Camera Transition with Tween Cleanup
 // ====================================================
 function CameraGSAPController({ target, controlsRef, reducedMotion }) {
-  const { camera } = useThree();
+  const { camera, invalidate } = useThree();
 
   useEffect(() => {
     if (!target) return undefined;
@@ -460,6 +460,7 @@ function CameraGSAPController({ target, controlsRef, reducedMotion }) {
       z: tz,
       duration,
       ease: 'power3.inOut',
+      onUpdate: () => invalidate(),
     });
 
     let targetTween = null;
@@ -474,6 +475,7 @@ function CameraGSAPController({ target, controlsRef, reducedMotion }) {
           if (controlsRef.current && typeof controlsRef.current.update === 'function') {
             controlsRef.current.update();
           }
+          invalidate();
         },
       });
     }
@@ -482,7 +484,7 @@ function CameraGSAPController({ target, controlsRef, reducedMotion }) {
       camTween.kill();
       if (targetTween) targetTween.kill();
     };
-  }, [target, camera, controlsRef, reducedMotion]);
+  }, [target, camera, controlsRef, reducedMotion, invalidate]);
 
   return null;
 }
@@ -491,7 +493,7 @@ function CameraGSAPController({ target, controlsRef, reducedMotion }) {
 // 5. Main SpaceLab3D Component
 // ====================================================
 function SpaceLab3D({ lang = 'en' }) {
-  const { qualityProfile, gpuTier } = useDevicePerformance();
+  const { supportsWebGL, qualityProfile, gpuTier } = useDevicePerformance();
   const labConfig = useMemo(() => getLabSceneConfig(qualityProfile), [qualityProfile]);
 
   const [selectedTargetId, setSelectedTargetId] = useState('mars');
@@ -506,6 +508,7 @@ function SpaceLab3D({ lang = 'en' }) {
   const [activeDpr, setActiveDpr] = useState(labConfig.maxDpr);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [contextLost, setContextLost] = useState(false);
+  const [tabVisible, setTabVisible] = useState(true);
 
   const controlsRef = useRef(null);
   const containerRef = useRef(null);
@@ -528,6 +531,14 @@ function SpaceLab3D({ lang = 'en' }) {
     sync();
     mq.addEventListener?.('change', sync);
     return () => mq.removeEventListener?.('change', sync);
+  }, []);
+
+  // Pause 3D animation loop when tab is hidden
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const onVisibility = () => setTabVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
   // Pause 3D animation loop when scrolled out of viewport
@@ -591,20 +602,24 @@ function SpaceLab3D({ lang = 'en' }) {
     >
       {/* 3D WebGL Canvas */}
       <div className="absolute inset-0 z-0">
-        {contextLost ? (
+        {contextLost || !supportsWebGL ? (
           <div className="w-full h-full flex flex-col items-center justify-center gap-3 bg-abyss text-center p-6">
-            <p className="text-sm font-mono text-cyan-300">WebGL context paused by GPU driver</p>
-            <button
-              type="button"
-              onClick={() => setContextLost(false)}
-              className="px-4 py-2 rounded-[10px] bg-cyan-600 text-white text-xs font-semibold hover:bg-cyan-500 transition"
-            >
-              Restore 3D Viewport
-            </button>
+            <p className="text-sm font-mono text-cyan-300">
+              {contextLost ? 'WebGL context paused by GPU driver' : 'WebGL unavailable on this browser'}
+            </p>
+            {contextLost && (
+              <button
+                type="button"
+                onClick={() => setContextLost(false)}
+                className="px-4 py-2 rounded-[10px] bg-cyan-600 text-white text-xs font-semibold hover:bg-cyan-500 transition"
+              >
+                Restore 3D Viewport
+              </button>
+            )}
           </div>
         ) : (
           <Canvas
-            frameloop={isInView ? 'always' : 'never'}
+            frameloop={!isInView || !tabVisible ? 'never' : autoRotate && !reducedMotion ? 'always' : 'demand'}
             dpr={[1, activeDpr]}
             shadows={labConfig.enableShadows}
             camera={{ position: [0, 3, 9.5], fov: 45 }}

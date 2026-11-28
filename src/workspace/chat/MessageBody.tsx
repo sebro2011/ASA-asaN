@@ -1,16 +1,41 @@
 /**
- * Assistant message rendering (Phase 3D-1).
+ * Assistant message rendering (Phase 3D-1 / Phase 4 lazy highlight optimization).
  *
  * Markdown + GFM + syntax highlighting, rendered to React elements. Raw HTML is
  * never enabled (no `rehype-raw`), so a reply cannot inject markup; links are
  * forced to open in a new tab with `noopener`.
+ *
+ * `rehype-highlight` (which bundles `highlight.js` language grammars) is loaded
+ * on demand only when a reply actually contains a fenced code block (```),
+ * keeping the ChatSurface route bundle lean for ordinary prose replies.
  */
-import { memo } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import rehypeHighlight from 'rehype-highlight';
+
+type RehypeHighlightPlugin = typeof import('rehype-highlight').default;
+
+let cachedHighlightPlugin: RehypeHighlightPlugin | null = null;
+let pendingHighlightLoad: Promise<RehypeHighlightPlugin | null> | null = null;
+
+function loadRehypeHighlight(): Promise<RehypeHighlightPlugin | null> {
+  if (cachedHighlightPlugin) return Promise.resolve(cachedHighlightPlugin);
+  if (!pendingHighlightLoad) {
+    pendingHighlightLoad = import('rehype-highlight')
+      .then((mod) => {
+        cachedHighlightPlugin = mod.default;
+        return cachedHighlightPlugin;
+      })
+      .catch(() => {
+        pendingHighlightLoad = null;
+        return null;
+      });
+  }
+  return pendingHighlightLoad;
+}
 
 const ALLOWED_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
+const REMARK_PLUGINS = [remarkGfm];
 
 function safeHref(href: string | undefined): string | undefined {
   if (!href) return undefined;
@@ -23,11 +48,38 @@ function safeHref(href: string | undefined): string | undefined {
 }
 
 function MessageBody({ content }: { content: string }) {
+  const hasCodeFence = content.includes('```');
+  const [highlightPlugin, setHighlightPlugin] = useState<RehypeHighlightPlugin | null>(
+    () => (hasCodeFence ? cachedHighlightPlugin : null)
+  );
+
+  useEffect(() => {
+    if (!hasCodeFence || highlightPlugin) return undefined;
+    let active = true;
+    loadRehypeHighlight().then((plugin) => {
+      if (active && plugin) setHighlightPlugin(() => plugin);
+    });
+    return () => {
+      active = false;
+    };
+  }, [hasCodeFence, highlightPlugin]);
+
+  const rehypePlugins = useMemo(
+    () =>
+      hasCodeFence && highlightPlugin
+        ? ([[highlightPlugin, { detect: false, ignoreMissing: true }]] as [
+            RehypeHighlightPlugin,
+            { detect: boolean; ignoreMissing: boolean },
+          ][])
+        : [],
+    [hasCodeFence, highlightPlugin]
+  );
+
   return (
     <div className="nova-prose">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[[rehypeHighlight, { detect: false, ignoreMissing: true }]]}
+        remarkPlugins={REMARK_PLUGINS}
+        rehypePlugins={rehypePlugins}
         components={{
           a({ href, children, ...props }) {
             const safe = safeHref(href);
