@@ -53,6 +53,9 @@ older phase reports are kept for provenance and are marked at the top of the fil
 | [`reports/PHASE_7_I18N_REPORT.md`](reports/PHASE_7_I18N_REPORT.md) | Phase 7 trilingual (`en`/`si`/`ta`) key parity & hardcoded English leak remediation report |
 | [`reports/PHASE_7_FINAL_REPORT.md`](reports/PHASE_7_FINAL_REPORT.md) | Phase 7 final Experience Excellence verification report & guardrail summary |
 | [`reports/PHASE_7_INDEPENDENT_QA.md`](reports/PHASE_7_INDEPENDENT_QA.md) | Independent adversarial QA audit of Phase 7 (`1bc1051`) — CONDITIONAL PASS verdict & 6 non-critical findings |
+| [`reports/PHASE_7_1_BASELINE.md`](reports/PHASE_7_1_BASELINE.md) | Phase 7.1 targeted remediation baseline (`384996a`) and scope register |
+| [`reports/PHASE_7_1_REMEDIATION_REPORT.md`](reports/PHASE_7_1_REMEDIATION_REPORT.md) | Phase 7.1 per-finding remediation report (`QA7-1`–`QA7-6`, `QA7-P1`, `QA7-P2`) |
+| [`reports/PHASE_7_1_FINAL_REPORT.md`](reports/PHASE_7_1_FINAL_REPORT.md) | Phase 7.1 final verification summary, guardrail checks & Phase 8 readiness |
 
 ## NOVA
 

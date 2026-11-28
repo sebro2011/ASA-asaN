@@ -247,11 +247,30 @@ function ResultGrid({ analysis }: { analysis: AnalysisResult }) {
   );
 }
 
-const FORGE_DRAFT_KEY = 'cosmora.forge.draft';
+export const FORGE_DRAFT_KEY = 'cosmora.forge.draft';
+export const FORGE_DRAFT_MAX_LENGTH = 1200;
+
+/**
+ * Normalises and clamps a Hypothesis Forge draft to match the textarea's
+ * `maxLength={1200}` UTF-16 code-unit limit without splitting a surrogate pair
+ * at the truncation boundary (QA7-3).
+ */
+export function clampForgeDraft(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const cleaned = raw.replace(/\u0000/g, '').replace(/\r\n?/g, '\n');
+  if (cleaned.length <= FORGE_DRAFT_MAX_LENGTH) return cleaned;
+  let end = FORGE_DRAFT_MAX_LENGTH;
+  const lastCode = cleaned.charCodeAt(end - 1);
+  if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
+    end -= 1;
+  }
+  return cleaned.slice(0, end);
+}
 
 function readForgeDraft(): string {
   try {
-    return typeof window !== 'undefined' ? window.sessionStorage.getItem(FORGE_DRAFT_KEY) || '' : '';
+    if (typeof window === 'undefined') return '';
+    return clampForgeDraft(window.sessionStorage.getItem(FORGE_DRAFT_KEY));
   } catch {
     return '';
   }
@@ -269,8 +288,9 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
   useEffect(() => {
     try {
       if (typeof window === 'undefined') return;
-      if (question.trim()) {
-        window.sessionStorage.setItem(FORGE_DRAFT_KEY, question);
+      const clamped = clampForgeDraft(question);
+      if (clamped.trim()) {
+        window.sessionStorage.setItem(FORGE_DRAFT_KEY, clamped);
       } else {
         window.sessionStorage.removeItem(FORGE_DRAFT_KEY);
       }
@@ -602,7 +622,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
       </div>
 
       {error ? (
-        <div className="forge-alert forge-alert--error" role="alert" aria-live="assertive">
+        <div className="forge-alert forge-alert--error" role="alert">
           <AlertTriangle size={15} strokeWidth={2} aria-hidden="true" />
           <span>{error}</span>
           <button type="button" className="forge-linkbtn" onClick={() => setError('')}>
@@ -611,12 +631,12 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
         </div>
       ) : null}
       {notice ? (
-        <div className="forge-alert forge-alert--info" role="status" aria-live="polite">
+        <div className="forge-alert forge-alert--info" role="status">
           <CheckCircle2 size={15} strokeWidth={2} aria-hidden="true" />
           <span>{notice}</span>
         </div>
       ) : null}
-      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+      <div className="sr-only" role="status" aria-atomic="true">
         {busy === 'interpreting' ? t('hfInterpreting') : busy === 'running' ? t('hfRunning') : ''}
       </div>
 
@@ -675,9 +695,9 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
                   id="forge-question"
                   className="forge-textarea"
                   rows={3}
-                  maxLength={1200}
+                  maxLength={FORGE_DRAFT_MAX_LENGTH}
                   value={question}
-                  onChange={(event) => setQuestion(event.target.value)}
+                  onChange={(event) => setQuestion(clampForgeDraft(event.target.value))}
                   placeholder={t('hfPlaceholder')}
                 />
                 <div className="forge-question__actions">

@@ -200,4 +200,10 @@ export const interfaceCopyEn: Copy = {
   earthAddLocationBtn: 'Add',
   novaReplyArrived: 'NOVA replied.',
   novaReplyLocalFallback: 'NOVA replied using the local space knowledge engine.',
+
+  /* Phase 7.1 validation & chart accessibility labels */
+  earthInvalidCoordsError: 'Enter valid coordinates: latitude −90…90, longitude −180…180.',
+  chartFallbackTitle: 'Chart',
+  earthSpi12ChartLabel: 'SPI-12 standardized precipitation index',
+  earthExternalSeriesChartLabel: 'External archive time series',
 };

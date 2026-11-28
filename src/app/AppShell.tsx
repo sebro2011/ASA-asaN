@@ -105,10 +105,16 @@ export default function AppShell({ route, children }: { route: AppRoute; childre
     mainRef.current?.focus({ preventScroll: true });
   }, [route.path]);
 
+  const nextTitle =
+    route.name === 'workspace'
+      ? `COSMORA — ${t('wsHomeEyebrow')}`
+      : `${titleFor(route, t, lang)} · COSMORA`;
+
   useEffect(() => {
-    const label = titleFor(route, t, lang);
-    document.title = route.name === 'workspace' ? 'COSMORA — AI workspace' : `${label} · COSMORA`;
-  }, [route, t, lang]);
+    if (document.title !== nextTitle) {
+      document.title = nextTitle;
+    }
+  }, [nextTitle]);
 
   return (
     <div className="nova-app">

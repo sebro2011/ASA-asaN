@@ -21138,7 +21138,7 @@ var package_default = {
     lint: "tsc --noEmit",
     preview: "vite preview",
     start: "tsx server.ts",
-    test: "npm run lint && npm run test:3d-foundation && npm run test:hero-earth && npm run test:lab-3d && npm run test:spacecraft-ar && npm run test:exoplanet-final3d && npm run test:phase4-webgl-perf && npm run test:phase4-2-remediation && npm run test:phase5 && npm run test:phase6 && npm run test:phase7 && npm run test:stats && npm run test:method-consistency && npm run test:api-routes && npm run test:apod && npm run test:earth && npm run test:earth-v2 && npm run test:earth-space-apps && npm run test:nova-chat && npm run test:nova-local-inference && npm run test:nova-diagnostics && npm run test:nova-resilience && npm run test:nova-routes && npm run test:home-cards && npm run test:earth-rate-memory && npm run test:hygiene && npm run test:docs-links && npm run test:any-budget && npm run test:security-headers && npm run test:process-guards && npm run test:space-videos && npm run test:cosmovision && npm run test:resilience && npm run test:charts && npm run test:brand && npm run test:design && npm run test:space-news && npm run test:community && npm run test:ai-viewer && npm run test:welcome && npm run test:earth-server && npm run test:earth-analyst && npm run test:earth-analyst-ui && npm run test:space-build-security && npm run test:security-performance && npm run test:workspace && npm run test:nasa && npm run test:orbital-tracker && npm run test:a11y && npm run test:contrast && npm run test:focus-trap && npm run test:rate-limit && npm run test:guardian && npm run test:forge",
+    test: "npm run lint && npm run test:3d-foundation && npm run test:hero-earth && npm run test:lab-3d && npm run test:spacecraft-ar && npm run test:exoplanet-final3d && npm run test:phase4-webgl-perf && npm run test:phase4-2-remediation && npm run test:phase5 && npm run test:phase6 && npm run test:phase7 && npm run test:phase7-1 && npm run test:stats && npm run test:method-consistency && npm run test:api-routes && npm run test:apod && npm run test:earth && npm run test:earth-v2 && npm run test:earth-space-apps && npm run test:nova-chat && npm run test:nova-local-inference && npm run test:nova-diagnostics && npm run test:nova-resilience && npm run test:nova-routes && npm run test:home-cards && npm run test:earth-rate-memory && npm run test:hygiene && npm run test:docs-links && npm run test:any-budget && npm run test:security-headers && npm run test:process-guards && npm run test:space-videos && npm run test:cosmovision && npm run test:resilience && npm run test:charts && npm run test:brand && npm run test:design && npm run test:space-news && npm run test:community && npm run test:ai-viewer && npm run test:welcome && npm run test:earth-server && npm run test:earth-analyst && npm run test:earth-analyst-ui && npm run test:space-build-security && npm run test:security-performance && npm run test:workspace && npm run test:nasa && npm run test:orbital-tracker && npm run test:a11y && npm run test:contrast && npm run test:focus-trap && npm run test:rate-limit && npm run test:guardian && npm run test:forge",
     "test:3d-foundation": "node --import tsx --test --test-force-exit scripts/test-3d-foundation.mjs",
     "test:hero-earth": "node --import tsx --test --test-force-exit scripts/test-hero-earth.mjs",
     "test:lab-3d": "node --import tsx --test --test-force-exit scripts/test-lab-3d.mjs",
@@ -21149,6 +21149,7 @@ var package_default = {
     "test:phase5": "node --import tsx --test --test-force-exit scripts/test-phase5-integration-security.mjs",
     "test:phase6": "node --import tsx --test --test-force-exit scripts/test-phase6-production-readiness.mjs",
     "test:phase7": "node --import tsx --test --test-force-exit scripts/test-phase7-experience.mjs",
+    "test:phase7-1": "node --import tsx --test --test-force-exit scripts/test-phase7-1-remediation.mjs",
     "test:ai-viewer": "node --import tsx --test scripts/test-ai-earth-viewer.mjs",
     "test:apod": "node --import tsx --test --test-force-exit scripts/test-apod-media.mjs && node --import tsx --test --test-force-exit scripts/test-apod-unavailable-dom.mjs && node --import tsx --test --test-force-exit scripts/test-apod-science.mjs",
     "test:api-routes": "node --import tsx --test --test-force-exit scripts/test-api-routes.mjs && node --import tsx --test --test-force-exit scripts/test-neows-integrity.mjs && node --import tsx --test --test-force-exit scripts/test-translation-chat.mjs && node --import tsx --test --test-force-exit scripts/test-mars-photos.mjs && node --import tsx --test scripts/test-news-feed-integrity.mjs",
@@ -21357,13 +21358,20 @@ app.use((req, res, next) => {
 });
 var CACHEABLE_GET = /* @__PURE__ */ new Set([
   "/api/health",
-  "/api/nova/config",
+  "/api/nova/config"
+]);
+var NEVER_CACHE_PATHS = /* @__PURE__ */ new Set([
   "/api/gemini-live-token"
 ]);
 app.use((req, res, next) => {
+  if (NEVER_CACHE_PATHS.has(req.path)) {
+    res.setHeader("Cache-Control", "no-store");
+  }
   const originalSend = res.send;
   res.send = function(body) {
-    if (req.method === "GET" && CACHEABLE_GET.has(req.path)) {
+    if (NEVER_CACHE_PATHS.has(req.path)) {
+      res.setHeader("Cache-Control", "no-store");
+    } else if (req.method === "GET" && CACHEABLE_GET.has(req.path)) {
       res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
     } else if (req.method === "GET" && req.path.startsWith("/api/") && !res.getHeader("Cache-Control")) {
       res.setHeader("Cache-Control", "no-store");

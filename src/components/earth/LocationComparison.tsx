@@ -7,7 +7,7 @@
  * comparison series into AI Earth Analyst 2.0 and research exports.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   CartesianGrid,
@@ -119,12 +119,40 @@ function fmtSigned(val: number | null | undefined, digits = 2): string {
   return `${val >= 0 ? '+' : ''}${val.toFixed(digits)}`;
 }
 
+/**
+ * Validates custom latitude/longitude text inputs for LocationComparison.
+ * Explicitly rejects blank/whitespace strings so empty inputs cannot coerce via
+ * `Number("") === 0` (pre-existing HIST-5).
+ */
+export function validateCustomCoordinates(rawLat: string, rawLon: string): {
+  valid: boolean;
+  lat: number;
+  lon: number;
+  latInvalid: boolean;
+  lonInvalid: boolean;
+} {
+  const trimmedLat = rawLat.trim();
+  const trimmedLon = rawLon.trim();
+  const lat = trimmedLat === '' ? Number.NaN : Number(trimmedLat);
+  const lon = trimmedLon === '' ? Number.NaN : Number(trimmedLon);
+  const latInvalid = !Number.isFinite(lat) || lat < -90 || lat > 90;
+  const lonInvalid = !Number.isFinite(lon) || lon < -180 || lon > 180;
+  return {
+    valid: !latInvalid && !lonInvalid,
+    lat,
+    lon,
+    latInvalid,
+    lonInvalid
+  };
+}
+
 export default function LocationComparison({
   primaryArea,
   onComparisonsResolved,
   reducedMotion
 }: LocationComparisonProps) {
   const { t } = useTranslation();
+  const customCoordsErrId = `${useId()}-custom-coords-error`;
   const [secondaryTargets, setSecondaryTargets] = useState<CompareTarget[]>([
     { id: 'nuwara-eliya', label: 'Nuwara Eliya', latitude: 6.9497, longitude: 80.7891 },
     { id: 'trincomalee', label: 'Trincomalee', latitude: 8.5874, longitude: 81.2152 }
@@ -135,7 +163,14 @@ export default function LocationComparison({
   const [customName, setCustomName] = useState('');
   const [customLat, setCustomLat] = useState('');
   const [customLon, setCustomLon] = useState('');
-  const [inputErr, setInputErr] = useState<string | null>(null);
+  const [hasInputErr, setHasInputErr] = useState(false);
+  const [invalidFields, setInvalidFields] = useState<{ lat: boolean; lon: boolean }>({
+    lat: false,
+    lon: false
+  });
+  const inputErr = hasInputErr
+    ? t('earthInvalidCoordsError', 'Enter valid coordinates: latitude −90…90, longitude −180…180.')
+    : null;
 
   const [results, setResults] = useState<Record<string, Sourced<PowerDataset>>>({});
   const [loading, setLoading] = useState(true);
@@ -264,13 +299,15 @@ export default function LocationComparison({
 
   const addCustomTarget = () => {
     if (allTargets.length >= 4) return;
-    const lat = Number(customLat);
-    const lon = Number(customLon);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
-      setInputErr('Enter valid coordinates: latitude −90…90, longitude −180…180.');
+    const validation = validateCustomCoordinates(customLat, customLon);
+    if (!validation.valid) {
+      setInvalidFields({ lat: validation.latInvalid, lon: validation.lonInvalid });
+      setHasInputErr(true);
       return;
     }
-    setInputErr(null);
+    setHasInputErr(false);
+    setInvalidFields({ lat: false, lon: false });
+    const { lat, lon } = validation;
     const label = customName.trim() || `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
     setSecondaryTargets((prev) => [
       ...prev.slice(0, 2),
@@ -391,6 +428,8 @@ export default function LocationComparison({
                 step="0.01"
                 placeholder={t('earthCustomLat', 'Lat')}
                 aria-label={t('earthCustomLatAria', 'Custom latitude')}
+                aria-invalid={invalidFields.lat}
+                aria-describedby={hasInputErr ? customCoordsErrId : undefined}
                 value={customLat}
                 onChange={(e) => setCustomLat(e.target.value)}
                 className="h-8 rounded-[7px] border border-line bg-void/70 px-2 font-mono text-[11px] text-ink placeholder:text-ink-4"
@@ -401,6 +440,8 @@ export default function LocationComparison({
                   step="0.01"
                   placeholder={t('earthCustomLon', 'Lon')}
                   aria-label={t('earthCustomLonAria', 'Custom longitude')}
+                  aria-invalid={invalidFields.lon}
+                  aria-describedby={hasInputErr ? customCoordsErrId : undefined}
                   value={customLon}
                   onChange={(e) => setCustomLon(e.target.value)}
                   className="h-8 min-w-0 flex-1 rounded-[7px] border border-line bg-void/70 px-2 font-mono text-[11px] text-ink placeholder:text-ink-4"
@@ -416,7 +457,7 @@ export default function LocationComparison({
                 </button>
               </div>
             </div>
-            {inputErr ? <p className="text-[10.5px] text-caution" role="alert">{inputErr}</p> : null}
+            {inputErr ? <p id={customCoordsErrId} className="text-[10.5px] text-caution" role="alert">{inputErr}</p> : null}
           </div>
         </div>
 

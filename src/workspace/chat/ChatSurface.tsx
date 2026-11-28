@@ -46,7 +46,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthProvider';
 import { knowledgeRepo } from '../../data/repositories';
-import { Link, navigate, routeHref, useRoute } from '../../app/router';
+import { Link, navigate, readForgeReturnPath, useRoute } from '../../app/router';
 import { useProviderConfig } from '../useProviderConfig';
 import {
   chatErrorKey,
@@ -197,7 +197,13 @@ export default function ChatSurface() {
   const [apodState, setApodState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [apodNotice, setApodNotice] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  // Session-scoped live announcements (QA7-1): opening a saved thread or
+  // switching conversations must keep historical replies/errors visible
+  // without re-announcing them as fresh in-session events.
+  const [liveStatus, setLiveStatus] = useState<{ id: string; text: string } | null>(null);
+  const [liveError, setLiveError] = useState<{ id: string; text: string } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const activeSendTargetRef = useRef<string | null>(null);
   const pendingRef = useRef(false);
   const copyTimer = useRef<number | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
@@ -230,7 +236,15 @@ export default function ChatSurface() {
 
   const exitForge = useCallback(() => {
     setMode('chat');
-    navigate(conversationId ? routeHref('chat', { id: conversationId }) : '/chat');
+    navigate(readForgeReturnPath());
+  }, []);
+
+  useEffect(() => {
+    // Switching between existing threads resets live-region announcements so
+    // previous session events are not replayed on a different conversation.
+    if (conversationId && conversationId === activeSendTargetRef.current) return;
+    setLiveStatus(null);
+    setLiveError(null);
   }, [conversationId]);
 
   useEffect(() => {
@@ -362,22 +376,34 @@ export default function ChatSurface() {
             conversationId: targetId ?? undefined,
           });
           setRevealingId(saved.row.id);
+          setLiveError(null);
+          setLiveStatus({
+            id: saved.row.id,
+            text:
+              result.reply.provider === 'local'
+                ? t('novaReplyLocalFallback', 'NOVA replied using the local space knowledge engine.')
+                : t('novaReplyArrived', 'NOVA replied.'),
+          });
         } else {
           // Keep the cause on the bubble: provider, code and HTTP status, no secrets.
           const detail = describeChatFailure(result);
+          const errorContent = detail ? `${t(chatErrorKey(result.code))}\n${detail}` : t(chatErrorKey(result.code));
           const saved = await thread.append({
             role: 'assistant',
-            content: detail ? `${t(chatErrorKey(result.code))}\n${detail}` : t(chatErrorKey(result.code)),
+            content: errorContent,
             isError: true,
             conversationId: targetId ?? undefined,
           });
           thread.markUnsaved(saved.row.id);
+          setLiveStatus(null);
+          setLiveError({ id: saved.row.id, text: errorContent });
         }
         void conversations.reload();
       } catch {
         // Never leave the composer deadlocked if storage or evidence retrieval throws.
       } finally {
         if (abortRef.current === controller) abortRef.current = null;
+        activeSendTargetRef.current = null;
         setSending(false);
       }
     },
@@ -392,6 +418,8 @@ export default function ChatSurface() {
       const level: ThinkingLevel = unavailable.includes(requested) ? 'auto' : requested;
       if (levelOverride && level !== thinking) setThinking(level);
       setSending(true);
+      setLiveStatus(null);
+      setLiveError(null);
       setDraft('');
       setShowList(false);
 
@@ -401,11 +429,15 @@ export default function ChatSurface() {
           const title = text.replace(/\s+/g, ' ').slice(0, 60);
           const created = await conversations.create(title);
           targetId = created.id;
+          activeSendTargetRef.current = targetId;
           navigate(`/chat/${created.id}`);
+        } else {
+          activeSendTargetRef.current = targetId;
         }
 
         await thread.append({ role: 'user', content: text, conversationId: targetId });
       } catch {
+        activeSendTargetRef.current = null;
         setSending(false);
         return;
       }
@@ -435,6 +467,9 @@ export default function ChatSurface() {
     const lastReply = [...rows].reverse().find((row) => row.role === 'assistant');
     if (lastReply) await thread.remove(lastReply.id);
     setSending(true);
+    setLiveStatus(null);
+    setLiveError(null);
+    activeSendTargetRef.current = conversationId;
     const history: ChatTurn[] = historyWindow(
       rows
         .filter((row) => row.id !== lastReply?.id)
@@ -533,7 +568,7 @@ export default function ChatSurface() {
   if (authStatus === 'loading') {
     return (
       <div className="nova-chat-shell">
-        <div className="nova-card m-auto p-5 text-[12.5px] text-ws-text-3" role="status" aria-live="polite">
+        <div className="nova-card m-auto p-5 text-[12.5px] text-ws-text-3" role="status">
           {t('wsChatLoading')}
         </div>
       </div>
@@ -935,7 +970,7 @@ export default function ChatSurface() {
                     <div className="nova-msg__body">
                       <div className="nova-msg__bubble">
                         {row.is_error ? (
-                          <p className="flex items-start gap-2 text-[12.5px] leading-relaxed text-ws-text" role="alert">
+                          <p className="flex items-start gap-2 text-[12.5px] leading-relaxed text-ws-text">
                             <TriangleAlert size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
                             <span className="whitespace-pre-line">{row.content}</span>
                           </p>
@@ -988,7 +1023,7 @@ export default function ChatSurface() {
               })}
 
               {sending ? (
-                <li className="nova-msg nova-msg--assistant nova-msg--pending" role="status" aria-live="polite">
+                <li className="nova-msg nova-msg--assistant nova-msg--pending" role="status">
                   <span className="nova-msg__avatar" aria-hidden="true">
                     <span className="nova-msg__avatar-nova">
                       <NovaOrb state="thinking" size={26} />
@@ -1006,12 +1041,11 @@ export default function ChatSurface() {
               ) : null}
             </ul>
           )}
-          <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-            {!sending && lastAssistant && !lastAssistant.is_error
-              ? lastAssistant.provider === 'local'
-                ? t('novaReplyLocalFallback', 'NOVA replied using the local space knowledge engine.')
-                : t('novaReplyArrived', 'NOVA replied.')
-              : ''}
+          <div className="sr-only" role="status" aria-atomic="true">
+            {!sending && liveStatus ? liveStatus.text : ''}
+          </div>
+          <div className="sr-only" role="alert" aria-atomic="true">
+            {!sending && liveError ? liveError.text : ''}
           </div>
         </div>
 

@@ -60,6 +60,7 @@ export function ChartFrame({
   yLabel,
   eyebrow,
   title,
+  ariaLabel,
   children,
   table,
   footnote,
@@ -71,6 +72,8 @@ export function ChartFrame({
   yLabel: string;
   eyebrow?: string;
   title?: string;
+  /** Accessible chart name when the surrounding panel already renders a visible heading. */
+  ariaLabel?: string;
   children: React.ReactNode;
   table?: React.ReactNode;
   footnote?: React.ReactNode;
@@ -90,7 +93,8 @@ export function ChartFrame({
   }
 
   const seriesNames = series.map((item) => item.label).join(', ');
-  const chartSummary = `${title || eyebrow || 'Chart'} — ${yLabel} (${xLabel})${seriesNames ? `: ${seriesNames}` : ''}`;
+  const headingLabel = ariaLabel || title || eyebrow || t('chartFallbackTitle', 'Chart');
+  const chartSummary = `${headingLabel} — ${yLabel} (${xLabel})${seriesNames ? `: ${seriesNames}` : ''}`;
 
   return (
     <figure className="m-0 min-w-0">

@@ -10,6 +10,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   CartesianGrid,
   Line,
@@ -110,6 +111,7 @@ export default function MultiSourceResearchHub({
   reducedMotion,
   onExternalProvenance
 }: MultiSourceResearchHubProps) {
+  const { t } = useTranslation();
   const [categoryFilter, setCategoryFilter] = useState<'all' | AgencyCategory>('all');
   const [serverCaps, setServerCaps] = useState<{
     noaaCdoConfigured: boolean;
@@ -995,6 +997,11 @@ export default function MultiSourceResearchHub({
 
           <ChartFrame
             height={260}
+            ariaLabel={
+              externalAnalysis.series.title
+                ? `${t('earthExternalSeriesChartLabel', 'External archive time series')} · ${externalAnalysis.series.title}`
+                : t('earthExternalSeriesChartLabel', 'External archive time series')
+            }
             series={[
               {
                 key: 'value',

@@ -191,4 +191,10 @@ export const interfaceCopySi: Copy = {
   earthAddLocationBtn: 'එක් කරන්න',
   novaReplyArrived: 'NOVA පිළිතුරු දුන්නේය.',
   novaReplyLocalFallback: 'NOVA දේශීය අභ්‍යවකාශ දැනුම් යන්ත්‍රය භාවිතයෙන් පිළිතුරු දුන්නේය.',
+
+  /* Phase 7.1 validation & chart accessibility labels */
+  earthInvalidCoordsError: 'වලංගු ඛණ්ඩාංක ඇතුළත් කරන්න: අක්ෂාංශ −90…90, දේශාංශ −180…180.',
+  chartFallbackTitle: 'ප්‍රස්තාරය',
+  earthSpi12ChartLabel: 'SPI-12 ප්‍රමිතිගත වර්ෂාපතන දර්ශකය',
+  earthExternalSeriesChartLabel: 'බාහිර ලේඛනාගාර කාල ශ්‍රේණිය',
 };

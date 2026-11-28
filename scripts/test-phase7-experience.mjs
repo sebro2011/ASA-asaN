@@ -164,8 +164,10 @@ test('P7-3: TopBar localizes workspace subtitle while preserving Breadcrumb land
 
   const appShell = read('src/app/AppShell.tsx');
   assert.ok(
-    appShell.includes("route.name === 'workspace' ? 'COSMORA — AI workspace'"),
-    'AppShell checks workspace root route instead of unreachable home route',
+    appShell.includes("route.name === 'workspace'") &&
+      appShell.includes("t('wsHomeEyebrow')") &&
+      !appShell.includes('COSMORA — AI workspace'),
+    'AppShell localizes the workspace root document title via wsHomeEyebrow',
   );
   assert.ok(
     appShell.includes("route.name === 'chat' && route.mode === 'forge'"),
@@ -252,19 +254,20 @@ test('P7-6: ForgeSurface persists research question draft safely in sessionStora
   const forgeSrc = read('src/features/hypothesis-forge/ForgeSurface.tsx');
   assert.ok(forgeSrc.includes("const FORGE_DRAFT_KEY = 'cosmora.forge.draft'"), 'ForgeSurface defines sessionStorage draft key');
   assert.ok(forgeSrc.includes('window.sessionStorage.getItem(FORGE_DRAFT_KEY)'), 'ForgeSurface restores draft from sessionStorage');
-  assert.ok(forgeSrc.includes('role="alert" aria-live="assertive"'), 'ForgeSurface error alert uses aria-live="assertive"');
-  assert.ok(forgeSrc.includes('role="status" aria-live="polite"'), 'ForgeSurface notice & busy status use aria-live="polite"');
+  assert.ok(forgeSrc.includes('forge-alert--error" role="alert"'), 'ForgeSurface error banner exposes implicit assertive role="alert"');
+  assert.ok(forgeSrc.includes('forge-alert--info" role="status"'), 'ForgeSurface notice banner exposes implicit polite role="status"');
+  assert.ok(forgeSrc.includes('className="sr-only" role="status" aria-atomic="true"'), 'ForgeSurface busy status exposes persistent polite role="status"');
 });
 
-test('P7-7: ChatSurface marks error bubbles role="alert", pending status aria-live="polite", and announces local fallback honestly', () => {
+test('P7-7: ChatSurface announces session errors with role="alert", pending status with role="status", and local fallback honestly', () => {
   const chatSrc = read('src/workspace/chat/ChatSurface.tsx');
-  assert.ok(chatSrc.includes('role="alert"'), 'ChatSurface error bubble exposes role="alert"');
-  assert.ok(chatSrc.includes('nova-msg--pending" role="status" aria-live="polite"'), 'ChatSurface pending status uses aria-live="polite"');
+  assert.ok(chatSrc.includes('role="alert"'), 'ChatSurface exposes session error alert region');
+  assert.ok(chatSrc.includes('nova-msg--pending" role="status"'), 'ChatSurface pending status exposes implicit polite role="status"');
   assert.ok(
-    chatSrc.includes("lastAssistant.provider === 'local'") &&
+    chatSrc.includes("result.reply.provider === 'local'") &&
       chatSrc.includes("t('novaReplyLocalFallback'") &&
       chatSrc.includes("t('novaReplyArrived'"),
-    'ChatSurface politely announces assistant replies and honestly distinguishes local fallback',
+    'ChatSurface politely announces in-session assistant replies and honestly distinguishes local fallback',
   );
 });
 

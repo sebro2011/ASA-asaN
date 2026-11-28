@@ -162,13 +162,24 @@ app.use((req, res, next) => {
 // Cache headers for API responses (performance).
 // ====================================================
 const CACHEABLE_GET = new Set([
-  '/api/health', '/api/nova/config', '/api/gemini-live-token',
+  '/api/health', '/api/nova/config',
+]);
+// Defense-in-depth (QA7-P2): token endpoints must never be cached by browsers,
+// service workers (Workbox NetworkOnly), or intermediate proxies.
+const NEVER_CACHE_PATHS = new Set([
+  '/api/gemini-live-token',
 ]);
 
 app.use((req, res, next) => {
+  // Set immediately so even 404/finalhandler or res.end() responses carry no-store.
+  if (NEVER_CACHE_PATHS.has(req.path)) {
+    res.setHeader('Cache-Control', 'no-store');
+  }
   const originalSend = res.send;
   res.send = function (body) {
-    if (req.method === 'GET' && CACHEABLE_GET.has(req.path)) {
+    if (NEVER_CACHE_PATHS.has(req.path)) {
+      res.setHeader('Cache-Control', 'no-store');
+    } else if (req.method === 'GET' && CACHEABLE_GET.has(req.path)) {
       res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
     } else if (req.method === 'GET' && req.path.startsWith('/api/') && !res.getHeader('Cache-Control')) {
       // A route that knows its own freshness sets the header itself (the cached

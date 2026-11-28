@@ -191,4 +191,10 @@ export const interfaceCopyTa: Copy = {
   earthAddLocationBtn: 'சேர்',
   novaReplyArrived: 'NOVA பதிலளித்தது.',
   novaReplyLocalFallback: 'NOVA உள்ளூர் விண்வெளி அறிவு இயந்திரத்தைப் பயன்படுத்தி பதிலளித்தது.',
+
+  /* Phase 7.1 validation & chart accessibility labels */
+  earthInvalidCoordsError: 'செல்லுபடியாகும் ஆயத்தொலைவுகளை உள்ளிடவும்: அட்சரேகை −90…90, தீர்க்கரேகை −180…180.',
+  chartFallbackTitle: 'வரைபடம்',
+  earthSpi12ChartLabel: 'SPI-12 தரப்படுத்தப்பட்ட மழைப்பொழிவு குறியீடு',
+  earthExternalSeriesChartLabel: 'வெளிப்புற காப்பக காலத் தொடர்',
 };
