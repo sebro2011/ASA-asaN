@@ -53,24 +53,26 @@ export function buildPermissionsPolicy(pathname?: string): string {
 }
 
 export function buildCsp({ isSecure }: SecurityHeaderOptions): string {
+  // Vercel Live Feedback toolbar (previewComments) injects https://vercel.live/_next-live/feedback.js on preview
+  // deployments; allow it in production too so CSP never blocks first-party Vercel tooling. No other third-party
+  // scripts are needed — the strict allowlist stays intact.
+  const scriptSrc = isSecure
+    ? "script-src 'self' https://vercel.live"
+    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://vercel.live";
   return [
     "default-src 'self'",
-    // Dev needs 'unsafe-inline' for Vite's HMR client and 'unsafe-eval' for the
-    // React refresh preamble. Production needs neither.
-    isSecure
-      ? "script-src 'self'"
-      : "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+    scriptSrc,
     // Tailwind compiles to a stylesheet, but hundreds of components set inline
     // `style` attributes (Framer Motion, SVG geometry). Style values cannot
     // execute, so this stays — it is the one 'unsafe-inline' with no script path.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https: blob:", // NASA / YouTube thumbnails, GIBS tiles
-    "connect-src 'self' https:", // API calls only
+    "connect-src 'self' https: https://vercel.live wss://vercel.live", // API calls + Vercel Live
     "font-src 'self' data:",
     "media-src 'self' blob: https:",
     // APOD video entries are YouTube watch URLs, rewritten to /embed/. Both hosts
     // stay explicit — never `frame-src https:`.
-    "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com",
+    "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://vercel.live",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
