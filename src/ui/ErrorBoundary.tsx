@@ -89,7 +89,11 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   private handleRetry = () => {
     const maxRetries = Math.max(0, this.props.maxRetries ?? 2);
     if (this.state.retryCount >= maxRetries) return;
-    dispatchLazyRetry();
+    try {
+      dispatchLazyRetry();
+    } catch {
+      // Non-fatal: retry event dispatch failed (e.g. JSDOM CustomEvent mismatch)
+    }
     this.setState((prev) => ({
       failed: false,
       error: null,

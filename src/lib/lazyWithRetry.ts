@@ -122,7 +122,20 @@ export const LAZY_RETRY_EVENT = RETRY_EVENT;
  * Dispatches the global retry event. Called by ErrorBoundary.handleRetry().
  */
 export function dispatchLazyRetry(): void {
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(RETRY_EVENT));
+  if (typeof window === 'undefined') return;
+  try {
+    const CE: any = (window as any).CustomEvent || CustomEvent;
+    window.dispatchEvent(new CE(RETRY_EVENT));
+  } catch {
+    // JSDOM vs Node CustomEvent mismatch or restricted context — non-fatal
+    try {
+      const evt: any = document.createEvent?.('CustomEvent');
+      if (evt) {
+        evt.initCustomEvent(RETRY_EVENT, false, false, null);
+        window.dispatchEvent(evt);
+      }
+    } catch {
+      // Final fallback: ignore
+    }
   }
 }
