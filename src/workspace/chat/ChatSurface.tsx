@@ -17,7 +17,7 @@
  *  - a message that could not be persisted is marked "not saved";
  *  - the model and provider that actually answered are recorded on the bubble.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Aperture,
@@ -80,7 +80,7 @@ import {
   clearUnsavedDraft,
   registerUnsavedDraft,
 } from '../../lib/pwaUpdate';
-import ForgeSurface from '../../features/hypothesis-forge/ForgeSurface';
+const ForgeSurface = lazy(() => import('../../features/hypothesis-forge/ForgeSurfaceRoute'));
 
 /** Literal keys, so the shell test can verify all three languages. */
 function providerLabel(provider: ChatProvider, t: (key: string) => string): string {
@@ -594,7 +594,15 @@ export default function ChatSurface() {
     return (
       <div className="nova-chat-shell nova-chat-shell--forge">
         <section className="nova-chat-main" aria-label={t('hfTitle')}>
-          <ForgeSurface onExitToChat={exitForge} />
+          <Suspense
+            fallback={
+              <div className="nova-card m-auto p-5 text-[12.5px] text-ws-text-3" role="status">
+                {t('hfLoadingSurface', 'Loading Hypothesis Forge…')}
+              </div>
+            }
+          >
+            <ForgeSurface onExitToChat={exitForge} />
+          </Suspense>
         </section>
       </div>
     );

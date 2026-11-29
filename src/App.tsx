@@ -25,7 +25,7 @@ import { PosterEarth } from './components/hero/PosterEarth';
 import ErrorBoundary from './ui/ErrorBoundary';
 import SurfaceErrorFallback from './ui/SurfaceErrorFallback';
 
-const ExploreApp = lazy(() => import('./explore/ExploreApp'));
+const ExploreApp = lazy(() => import('./explore/ExploreAppRoute'));
 // Chat carries the markdown chunk; keep account/search/settings/profile lazy too.
 const ProfileSurface = lazy(() => import('./workspace/profile/ProfileSurface'));
 const SearchSurface = lazy(() => import('./workspace/search/SearchSurface'));
@@ -47,7 +47,7 @@ const StarLibrarySurface = lazy(() => import('./workspace/modules/StarLibrarySur
 // The L.I.F.E. engine surface (memory, skills, verification, security, benchmarks).
 const IntelligenceSurface = lazy(() => import('./workspace/intelligence/IntelligenceSurface'));
 // COSMORA API Guardian: operational dashboard for dependency diagnostics.
-const GuardianSurface = lazy(() => import('./workspace/guardian/GuardianSurface'));
+const GuardianSurface = lazy(() => import('./workspace/guardian/GuardianSurfaceRoute'));
 
 const MODULE_SURFACES: Partial<Record<AppRoute['name'], LazyExoticComponent<() => ReactElement>>> = {
   projects: MissionsSurface,

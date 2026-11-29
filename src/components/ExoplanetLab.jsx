@@ -20,6 +20,8 @@ import {
 } from '../three/exoplanetConfig';
 import SpaceEnvironment from '../three/lighting/SpaceEnvironment';
 import CinematicPostprocessing from '../three/postprocessing/CinematicPostprocessing';
+import AdaptiveFpsMonitor from '../three/AdaptiveFpsMonitor';
+import WebGLContextRecovery from '../three/WebGLContextRecovery';
 import DynamicStarfield from './DynamicStarfield.jsx';
 import {
   EARTH_VERTEX_GLSL,
@@ -128,8 +130,13 @@ function ExoplanetLab({ lang = 'en' }) {
   const containerRef = useRef(null);
   const cleanupCanvasRef = useRef(null);
 
-  const { isOptimizedModeActive, supportsWebGL, qualityProfile, gpuTier } = useDevicePerformance();
+  const { isOptimizedModeActive, supportsWebGL, qualityProfile, gpuTier, setUserMode } = useDevicePerformance();
+  const [adaptiveDprMax, setAdaptiveDprMax] = useState(() => qualityProfile.dpr[1]);
   const labConfig = useMemo(() => getExoplanetLabConfig(qualityProfile), [qualityProfile]);
+
+  useEffect(() => {
+    setAdaptiveDprMax(labConfig.dpr[1]);
+  }, [labConfig.dpr]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return undefined;
@@ -400,10 +407,10 @@ function ExoplanetLab({ lang = 'en' }) {
               <div className="w-full h-full cursor-grab active:cursor-grabbing">
                 <Canvas
                   frameloop={!isInView || !tabVisible ? 'never' : reducedMotion ? 'demand' : 'always'}
-                  dpr={labConfig.dpr}
+                  dpr={[1, adaptiveDprMax]}
                   gl={{
                     powerPreference: 'high-performance',
-                    antialias: labConfig.dpr[1] > 1.25,
+                    antialias: adaptiveDprMax > 1.25,
                     alpha: true,
                     toneMapping: THREE.ACESFilmicToneMapping,
                     toneMappingExposure: 1.12,
@@ -425,6 +432,11 @@ function ExoplanetLab({ lang = 'en' }) {
                     };
                   }}
                 >
+                  <AdaptiveFpsMonitor
+                    initialTier={gpuTier}
+                    enabled={isInView && tabVisible && !reducedMotion}
+                    onAdjust={(snap) => setAdaptiveDprMax(snap.budget.maxDpr)}
+                  />
                   <PerspectiveCamera makeDefault position={[0, 0.35, 6.4]} fov={42} />
 
                   <ambientLight intensity={0.22} />
@@ -523,13 +535,14 @@ function ExoplanetLab({ lang = 'en' }) {
                   </div>
                 </div>
                 {contextLost && (
-                  <button
-                    type="button"
-                    onClick={() => setContextLost(false)}
-                    className="rounded-[10px] bg-cyan-600 px-3.5 py-1.5 font-mono text-xs font-semibold text-white hover:bg-cyan-500 transition"
-                  >
-                    Restore 3D Comparison
-                  </button>
+                  <div className="mt-2 w-full max-w-sm">
+                    <WebGLContextRecovery
+                      compact
+                      reason="context-lost"
+                      onRestore={() => setContextLost(false)}
+                      onEnableEco={() => setUserMode('optimized')}
+                    />
+                  </div>
                 )}
               </div>
             )}

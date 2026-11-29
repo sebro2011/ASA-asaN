@@ -218,4 +218,13 @@ export const interfaceCopySi: Copy = {
   sparklineTableCaption: '{{label}} වාර්ෂික මධ්‍යන්‍යයන්',
   sparklineYearHeader: 'වසර',
   sparklineIncompleteFootnote: '* අසම්පූර්ණ වසර',
+
+  /* Phase 8D lazy Forge loader & WebGL context recovery */
+  hfLoadingSurface: 'කල්පිත පර්යේෂණාගාරය පූරණය වෙමින්…',
+  webglContextLostTitle: 'GPU ධාවකය මඟින් 3D ග්‍රැෆික් සන්දර්භය තාවකාලිකව නවතා ඇත',
+  webglContextLostBody: 'ඔබට 3D දසුන වහාම ප්‍රතිස්ථාපනය කළ හැකිය, නැතහොත් අඩු බැටරි හා මතක භාවිතය සඳහා Eco 2D ප්‍රකාරයට මාරු විය හැකිය.',
+  webglUnavailableTitle: 'මෙම බ්‍රව්සරයේ WebGL 3D විදැහුම්කරණය ලබා ගත නොහැක',
+  webglUnavailableBody: 'ඔබේ බ්‍රව්සරය හෝ දෘඪාංග ප්‍රතිපත්තිය WebGL අවහිර කර ඇත. COSMORA විද්‍යාත්මක දත්ත සහ 2D දසුන් සක්‍රියව තබා ගනී.',
+  webglRestoreAction: '3D දසුන ප්‍රතිස්ථාපනය කරන්න',
+  webglEcoModeAction: 'Eco 2D ප්‍රකාරය භාවිතා කරන්න',
 };

@@ -20,6 +20,8 @@ import {
   LAB_SUN_POSITION,
 } from '../three/labConfig';
 import { createCameraTweenController } from '../three/cameraTween';
+import AdaptiveFpsMonitor from '../three/AdaptiveFpsMonitor';
+import WebGLContextRecovery from '../three/WebGLContextRecovery';
 import { EARTH_TEXTURES } from '../three/earthConfig';
 import {
   createFallbackPlanetaryTexture,
@@ -727,7 +729,7 @@ function CameraGSAPController({ target, controlsRef, reducedMotion, resetHandler
 // 4. Main CelestialLab3D Component
 // ----------------------------------------------------
 function CelestialLab3D({ lang = 'en' }) {
-  const { supportsWebGL, qualityProfile, gpuTier } = useDevicePerformance();
+  const { supportsWebGL, qualityProfile, gpuTier, setUserMode } = useDevicePerformance();
   const labConfig = useMemo(() => getLabSceneConfig(qualityProfile), [qualityProfile]);
 
   const [selectedTargetId, setSelectedTargetId] = useState('earth');
@@ -815,20 +817,11 @@ function CelestialLab3D({ lang = 'en' }) {
       {/* 3D WebGL Canvas with Tier-Adaptive Post-Processing */}
       <div className="absolute inset-0 z-0">
         {contextLost || !supportsWebGL ? (
-          <div className="w-full h-full flex flex-col items-center justify-center gap-3 bg-abyss text-center p-6">
-            <p className="text-sm font-mono text-cyan-300">
-              {contextLost ? 'WebGL context paused by GPU driver' : 'WebGL unavailable on this browser'}
-            </p>
-            {contextLost && (
-              <button
-                type="button"
-                onClick={() => setContextLost(false)}
-                className="px-4 py-2 rounded-[10px] bg-cyan-600 text-white text-xs font-semibold hover:bg-cyan-500 transition"
-              >
-                Restore 3D Viewport
-              </button>
-            )}
-          </div>
+          <WebGLContextRecovery
+            reason={contextLost ? 'context-lost' : 'unavailable'}
+            onRestore={contextLost ? () => setContextLost(false) : undefined}
+            onEnableEco={() => setUserMode('optimized')}
+          />
         ) : (
           <Canvas
             frameloop={!isInView || !tabVisible ? 'never' : autoRotate && !reducedMotion ? 'always' : 'demand'}
@@ -862,6 +855,16 @@ function CelestialLab3D({ lang = 'en' }) {
               onDecline={() => {
                 setActiveDpr(1.0);
                 setPostProcessingEnabled(false);
+              }}
+            />
+            <AdaptiveFpsMonitor
+              initialTier={gpuTier}
+              enabled={isInView && tabVisible && autoRotate && !reducedMotion}
+              onAdjust={(snap) => {
+                setActiveDpr(snap.budget.maxDpr);
+                if (!snap.budget.allowPostprocessing) {
+                  setPostProcessingEnabled(false);
+                }
               }}
             />
 

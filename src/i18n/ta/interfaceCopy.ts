@@ -218,4 +218,13 @@ export const interfaceCopyTa: Copy = {
   sparklineTableCaption: '{{label}} வருடாந்திர சராசரிகள்',
   sparklineYearHeader: 'ஆண்டு',
   sparklineIncompleteFootnote: '* முழுமையடையாத ஆண்டு',
+
+  /* Phase 8D lazy Forge loader & WebGL context recovery */
+  hfLoadingSurface: 'கருதுகோள் ஆய்வகம் ஏற்றப்படுகிறது…',
+  webglContextLostTitle: 'GPU இயக்கி 3D கிராபிக்ஸ் சூழலைத் தற்காலிகமாக நிறுத்தியுள்ளது',
+  webglContextLostBody: 'நீங்கள் 3D காட்சியை உடனே மீட்டெடுக்கலாம் அல்லது குறைந்த மின்கலன் மற்றும் நினைவக பயன்பாட்டிற்கு Eco 2D முறைக்கு மாறலாம்.',
+  webglUnavailableTitle: 'இந்த உலாவியில் WebGL 3D காட்சிப்படுத்தல் கிடைக்கவில்லை',
+  webglUnavailableBody: 'உங்கள் உலாவி அல்லது வன்பொருள் கொள்கை WebGL-ஐத் தடுத்துள்ளது. COSMORA அறிவியல் அளவீடுகள் மற்றும் 2D காட்சிகளைத் தொடர்ந்து இயக்கும்.',
+  webglRestoreAction: '3D காட்சியை மீட்டெடு',
+  webglEcoModeAction: 'Eco 2D முறையைப் பயன்படுத்து',
 };

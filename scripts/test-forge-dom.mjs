@@ -135,7 +135,7 @@ const payloads = await (async () => {
 
 test('the forge surface is wired into the NOVA chat as a second mode', () => {
   const source = fs.readFileSync(new URL('../src/workspace/chat/ChatSurface.tsx', import.meta.url), 'utf8');
-  assert.match(source, /import ForgeSurface from '\.\.\/\.\.\/features\/hypothesis-forge\/ForgeSurface'/);
+  assert.match(source, /lazy\(\(\)\s*=>\s*import\('\.\.\/\.\.\/features\/hypothesis-forge\/ForgeSurface(?:Route)?'\)\)/);
   assert.match(source, /mode === 'forge'/);
   assert.match(source, /setMode\('chat'\)/);
   assert.match(source, /hfModeInvestigate/);

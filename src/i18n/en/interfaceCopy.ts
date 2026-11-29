@@ -227,4 +227,13 @@ export const interfaceCopyEn: Copy = {
   sparklineTableCaption: '{{label}} annual means',
   sparklineYearHeader: 'Year',
   sparklineIncompleteFootnote: '* incomplete year',
+
+  /* Phase 8D lazy Forge loader & WebGL context recovery */
+  hfLoadingSurface: 'Loading Hypothesis Forge…',
+  webglContextLostTitle: '3D graphics context was paused by the GPU driver',
+  webglContextLostBody: 'You can restore the 3D scene immediately or switch to Eco 2D mode for lighter battery and memory usage.',
+  webglUnavailableTitle: 'WebGL 3D rendering is unavailable on this browser',
+  webglUnavailableBody: 'Your browser or hardware acceleration policy blocked WebGL. COSMORA keeps scientific telemetry and 2D views active.',
+  webglRestoreAction: 'Restore 3D Viewport',
+  webglEcoModeAction: 'Use Eco 2D Mode',
 };

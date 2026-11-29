@@ -67,6 +67,7 @@ older phase reports are kept for provenance and are marked at the top of the fil
 | [`reports/PHASE_8A_IMPLEMENTATION_REPORT.md`](reports/PHASE_8A_IMPLEMENTATION_REPORT.md) | Phase 8A security edge CSP parity, `/explore/ar` camera policy, voice fallback & E2E foundation |
 | [`reports/PHASE_8B_IMPLEMENTATION_REPORT.md`](reports/PHASE_8B_IMPLEMENTATION_REPORT.md) | Phase 8B single SW registration, draft-safe updates, offline banner & precache optimization (`4.16 MiB`) |
 | [`reports/PHASE_8C_IMPLEMENTATION_REPORT.md`](reports/PHASE_8C_IMPLEMENTATION_REPORT.md) | Phase 8C accessibility, `HIST-1`–`HIST-4` closure, `ChartFrame` reflow & trilingual polish |
+| [`reports/PHASE_8D_IMPLEMENTATION_REPORT.md`](reports/PHASE_8D_IMPLEMENTATION_REPORT.md) | Phase 8D lazy Forge splitting, CSS budget (`136.8 kB`), Three.js dedupe & adaptive FPS governor |
 
 ## NOVA
 

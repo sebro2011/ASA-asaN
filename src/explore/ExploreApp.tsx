@@ -31,7 +31,7 @@ import { ArrowLeft, Download } from 'lucide-react';
  * Each destination still renders its real component — this is transport only.
  */
 const SpaceShortsPage = lazy(() => import('../features/space-shorts/SpaceShortsPage'));
-const EarthIntelligenceLab = lazy(() => import('../components/EarthIntelligenceLab.jsx'));
+const EarthIntelligenceLab = lazy(() => import('../components/EarthIntelligenceLabRoute'));
 const Space3DViewer = lazy(() =>
   import('../components/Space3DViewer').then((m) => ({ default: m.Space3DViewer }))
 );
@@ -40,7 +40,7 @@ const ARPlanetViewer = lazy(() =>
 );
 const RocketLaunchSimulator = lazy(() => import('../components/RocketLaunchSimulator'));
 const AsteroidRadar = lazy(() => import('../components/AsteroidRadar.jsx'));
-const ISSTracker = lazy(() => import('../components/ISSTracker.jsx'));
+const ISSTracker = lazy(() => import('../components/ISSTrackerRoute'));
 const ExoplanetLab = lazy(() => import('../components/ExoplanetLab.jsx'));
 const EPICViewer = lazy(() => import('../components/EPICViewer.jsx'));
 const MissionsTimeline = lazy(() =>
