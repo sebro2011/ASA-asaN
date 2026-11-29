@@ -23,11 +23,12 @@ export interface SecurityHeaderOptions {
   pathname?: string;
 }
 
-const AR_CAMERA_ROUTE_PATTERN = /^\/(?:explore(?:\/(?:home|3d))?)?\/?$/i;
+const AR_CAMERA_ROUTE_PATTERN = /^\/(?:explore(?:\/(?:home|3d|ar))?)?\/?$/i;
 
 /**
  * Returns true only for top-level document paths that legitimately host or
- * enter COSMORA's user-activated AR Star Map (`/`, `/explore`, `/explore/3d`).
+ * enter COSMORA's user-activated AR Star Map (`/`, `/explore`, `/explore/3d`,
+ * `/explore/ar`).
  *
  * All API routes (`/api/*`), workspace views (`/workspace`, `/chat`, `/settings`,
  * `/profile`, `/search`, `/news`, `/cosmovision`), and non-AR Explore tabs

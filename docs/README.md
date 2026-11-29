@@ -64,6 +64,7 @@ older phase reports are kept for provenance and are marked at the top of the fil
 | [`reports/PHASE_8_RISK_REGISTER.md`](reports/PHASE_8_RISK_REGISTER.md) | Phase 8 risk register (`R8-01`–`R8-18`) with mitigations & contingencies |
 | [`reports/PHASE_8_ACCEPTANCE_CRITERIA.md`](reports/PHASE_8_ACCEPTANCE_CRITERIA.md) | Phase 8 measurable acceptance criteria across all 10 quality dimensions |
 | [`reports/PHASE_8_DEPENDENCY_MAP.md`](reports/PHASE_8_DEPENDENCY_MAP.md) | Phase 8 dependency DAG, critical path, module coupling matrix & PR slicing order |
+| [`reports/PHASE_8A_IMPLEMENTATION_REPORT.md`](reports/PHASE_8A_IMPLEMENTATION_REPORT.md) | Phase 8A security edge CSP parity, `/explore/ar` camera policy, voice fallback & E2E foundation |
 
 ## NOVA
 

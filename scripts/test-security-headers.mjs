@@ -16,7 +16,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildCsp, securityHeaders } from '../server/securityHeaders.ts';
+import { buildCsp, buildPermissionsPolicy, isArCameraRoute, securityHeaders } from '../server/securityHeaders.ts';
 import { parseTrustProxy } from '../server/trustProxy.ts';
 
 const scriptSrc = (csp) => (csp.match(/script-src[^;]*/) || [''])[0];
@@ -136,4 +136,37 @@ test('a real response carries the header the policy builds', async () => {
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+/* ------------------------------------------- Phase 8A: Vercel Edge Parity */
+
+test('vercel.json enforces exact production CSP parity with server/securityHeaders.ts (P72-1)', () => {
+  const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'));
+  const catchAll = (vercel.headers || []).find((entry) => entry.source === '/(.*)');
+  assert.ok(catchAll, 'vercel.json must define a catch-all /(.*) header rule');
+  const cspHeader = (catchAll.headers || []).find((h) => h.key === 'Content-Security-Policy');
+  assert.ok(cspHeader, 'vercel.json /(.*) must send Content-Security-Policy for static CDN HTML routes');
+  assert.equal(
+    cspHeader.value,
+    buildCsp({ isSecure: true }),
+    'vercel.json CSP must stay identical to buildCsp({ isSecure: true })',
+  );
+  assert.doesNotMatch(scriptSrc(cspHeader.value), /unsafe-inline|unsafe-eval/);
+});
+
+test('AR camera Permissions-Policy includes /explore/ar in both Express and vercel.json while denying non-AR routes (P72-2)', () => {
+  assert.equal(isArCameraRoute('/explore/ar'), true);
+  assert.equal(isArCameraRoute('/explore/ar/'), true);
+  assert.equal(isArCameraRoute('/explore/ar?mode=sky'), true);
+  assert.equal(isArCameraRoute('/explore/ar/evil'), false);
+  assert.equal(
+    buildPermissionsPolicy('/explore/ar'),
+    'camera=(self), microphone=(), geolocation=(), payment=(), usb=()',
+  );
+
+  const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'));
+  const arRule = (vercel.headers || []).find((entry) => entry.source === '/explore/ar');
+  assert.ok(arRule, 'vercel.json must define Permissions-Policy override for /explore/ar');
+  const policy = (arRule.headers || []).find((h) => h.key === 'Permissions-Policy')?.value;
+  assert.equal(policy, 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()');
 });

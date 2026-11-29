@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { getVoiceFallbackMessage } from '../lib/voiceFallback.ts';
 
 /**
  * Command matching dictionary for multilingual voice control
@@ -163,11 +164,7 @@ export function useVoiceNavigation({ onNavigate, onCameraAction, lang = 'en-US' 
         // Benign silence timeout
         return;
       }
-      if (event.error === 'not-allowed') {
-        setError('Microphone access denied. Please allow microphone permissions.');
-      } else {
-        setError(`Speech recognition notice: ${event.error}`);
-      }
+      setError(getVoiceFallbackMessage(event.error, lang));
       setIsListening(false);
     };
 
@@ -193,16 +190,21 @@ export function useVoiceNavigation({ onNavigate, onCameraAction, lang = 'en-US' 
   }, [lang, onNavigate, onCameraAction]);
 
   const startListening = useCallback(() => {
-    if (!recognitionRef.current) return;
+    if (!recognitionRef.current) {
+      setError(getVoiceFallbackMessage('unsupported', lang));
+      return;
+    }
     manualStopRef.current = false;
     setError(null);
     try {
       recognitionRef.current.start();
       setIsListening(true);
-    } catch (_) {
-      // Already running or permission waiting
+    } catch (err) {
+      const name = err instanceof Error ? err.name : 'unknown';
+      setError(getVoiceFallbackMessage(name, lang));
+      setIsListening(false);
     }
-  }, []);
+  }, [lang]);
 
   const stopListening = useCallback(() => {
     if (!recognitionRef.current) return;
