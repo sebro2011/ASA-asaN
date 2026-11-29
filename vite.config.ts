@@ -40,6 +40,22 @@ export default defineConfig(({ mode }) => {
                 test: /node_modules[\\/](react-markdown|remark-|rehype-|unified|mdast-|hast-|micromark|unist-|vfile|property-information|comma-separated-tokens|space-separated-tokens|decode-named-character-reference|character-entities)/,
                 priority: 15,
               },
+              // Bundle split: isolate heavy route-level deps so initial Explore chunk stays lean
+              {
+                name: 'vendor-motion',
+                test: /node_modules[\\/]framer-motion[\\/]/,
+                priority: 18,
+              },
+              {
+                name: 'vendor-leaflet',
+                test: /node_modules[\\/]leaflet[\\/]/,
+                priority: 18,
+              },
+              {
+                name: 'vendor-recharts',
+                test: /node_modules[\\/](recharts|d3-.*|victory-.*)[\\/]/,
+                priority: 17,
+              },
             ],
           },
         },
@@ -104,6 +120,9 @@ export default defineConfig(({ mode }) => {
             'assets/leaflet-src-*.js',
             'assets/vendor-highlight-*.js',
             'assets/vendor-markdown-*.js',
+            'assets/vendor-recharts-*.js',
+            'assets/vendor-motion-*.js',
+            'assets/vendor-leaflet-*.js',
           ],
           runtimeCaching: [
             {
