@@ -227,4 +227,13 @@ export const interfaceCopySi: Copy = {
   webglUnavailableBody: 'ඔබේ බ්‍රව්සරය හෝ දෘඪාංග ප්‍රතිපත්තිය WebGL අවහිර කර ඇත. COSMORA විද්‍යාත්මක දත්ත සහ 2D දසුන් සක්‍රියව තබා ගනී.',
   webglRestoreAction: '3D දසුන ප්‍රතිස්ථාපනය කරන්න',
   webglEcoModeAction: 'Eco 2D ප්‍රකාරය භාවිතා කරන්න',
+
+  /* Phase 8E grounded NOVA AI resilience, status chips & local-model advisory */
+  novaChipLiveProvider: 'සජීවී AI',
+  novaChipLocalLoopback: 'දේශීය ලූප්බැක්',
+  novaChipOfflineEngine: 'නොබැඳි එන්ජිම',
+  novaChipFallbackActive: 'විකල්ප ප්‍රතිචාරය',
+  novaCachedNasaHeading: 'මෙම උපාංගයේ හැඹිලිගත කළ NASA නිරීක්ෂණ (UTC):',
+  novaLocalAdvisoryTitle: 'විකල්ප දේශීය ආකෘති දෘඪාංග මාර්ගෝපදේශය (ලූප්බැක් පමණි)',
+  novaLocalAdvisoryBody: 'ස්වයංක්‍රීය මාර්ගගත කිරීම සැමවිටම Arena, OpenRouter සහ Gemini ප්‍රථමයෙන් පරීක්ෂා කර, ඉන්පසු විකල්ප දේශීය ලූප්බැක් ධාවක (127.0.0.1 / ::1, no-store) සහ අවසානයේ COSMORA නොබැඳි දැනුම භාවිතා කරයි.',
 };

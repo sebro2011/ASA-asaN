@@ -236,4 +236,13 @@ export const interfaceCopyEn: Copy = {
   webglUnavailableBody: 'Your browser or hardware acceleration policy blocked WebGL. COSMORA keeps scientific telemetry and 2D views active.',
   webglRestoreAction: 'Restore 3D Viewport',
   webglEcoModeAction: 'Use Eco 2D Mode',
+
+  /* Phase 8E grounded NOVA AI resilience, status chips & local-model advisory */
+  novaChipLiveProvider: 'Live AI',
+  novaChipLocalLoopback: 'Local Loopback',
+  novaChipOfflineEngine: 'Offline Engine',
+  novaChipFallbackActive: 'Fallback',
+  novaCachedNasaHeading: 'Cached NASA observations on this device (UTC):',
+  novaLocalAdvisoryTitle: 'Optional local model hardware guide (loopback only)',
+  novaLocalAdvisoryBody: 'Auto routing always checks Arena, OpenRouter, and Gemini first, then optional local loopback runtimes (127.0.0.1 / ::1, no-store), and finally COSMORA offline knowledge.',
 };

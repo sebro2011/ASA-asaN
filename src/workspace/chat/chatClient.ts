@@ -324,6 +324,96 @@ export function historyWindow(
   return result;
 }
 
+export interface CompactedHistoryResult {
+  messages: ChatTurn[];
+  compacted: boolean;
+  omittedTurns: number;
+}
+
+/**
+ * Deterministic conversation compaction for long threads (Phase 8E).
+ *
+ * Preserves the newest turns inside `HISTORY_WINDOW` and byte budgets (never
+ * truncating the latest user turn). When earlier turns had to be dropped,
+ * prepends a strictly bounded, verbatim topic summary extracted from dropped
+ * user prompts so context continuity survives without any fabricated claims.
+ */
+export function compactHistoryWindow(
+  messages: ChatTurn[],
+  { maxTextBytes = 20 * 1024, maxSerializedBytes = 23 * 1024 }: HistoryWindowLimits = {},
+): CompactedHistoryResult {
+  const usable = messages.filter((message) =>
+    (message.role === 'user' || message.role === 'assistant') &&
+    typeof message.content === 'string' &&
+    message.content.trim(),
+  );
+  if (!usable.length) return { messages: [], compacted: false, omittedTurns: 0 };
+
+  const recent = historyWindow(usable, { maxTextBytes, maxSerializedBytes });
+  const omittedCount = Math.max(0, usable.length - recent.length);
+  if (omittedCount === 0 || recent.length >= HISTORY_WINDOW) {
+    // If all 12 slots are filled and earlier turns exist, try reserving 1 slot
+    // for a deterministic summary of dropped user topics when byte budget allows.
+    if (omittedCount === 0) {
+      return { messages: recent, compacted: false, omittedTurns: 0 };
+    }
+  }
+
+  const encoder = new TextEncoder();
+  const dropped = usable.slice(0, omittedCount);
+  const userTopics = dropped
+    .filter((turn) => turn.role === 'user')
+    .map((turn) => turn.content.replace(/\s+/g, ' ').trim().slice(0, 96))
+    .filter(Boolean)
+    .slice(-4);
+
+  if (userTopics.length === 0) {
+    return { messages: recent, compacted: false, omittedTurns: omittedCount };
+  }
+
+  const summaryTurn: ChatTurn = {
+    role: 'assistant',
+    content: `[Earlier conversation topics (${omittedCount} turns compacted): ${userTopics.join(' | ')}]`,
+  };
+
+  // Reserve space cleanly while never dropping the newest user turn.
+  const candidate = recent.length >= HISTORY_WINDOW ? [summaryTurn, ...recent.slice(1)] : [summaryTurn, ...recent];
+  const candidateTextBytes = candidate.reduce((sum, turn) => sum + encoder.encode(turn.content).length, 0);
+  const candidateSerializedBytes = encoder.encode(JSON.stringify(candidate)).length;
+
+  if (candidateTextBytes <= maxTextBytes && candidateSerializedBytes <= maxSerializedBytes) {
+    return { messages: candidate, compacted: true, omittedTurns: omittedCount };
+  }
+
+  return { messages: recent, compacted: false, omittedTurns: omittedCount };
+}
+
+export type ProviderChipKind = 'live-cloud' | 'local-loopback' | 'offline-bundled' | 'fallback';
+
+/**
+ * Classify a reply's provider string into an honest UI status badge kind
+ * for trilingual display (en/si/ta).
+ */
+export function classifyProviderStatus(
+  provider: string | null | undefined,
+  fallback = false,
+): ProviderChipKind {
+  const lower = (provider || '').trim().toLowerCase();
+  if (fallback || lower.includes('fallback')) return 'fallback';
+  if (
+    lower.includes('ollama') ||
+    lower.includes('llama') ||
+    lower.includes('loopback') ||
+    lower.includes('openai-compatible')
+  ) {
+    return 'local-loopback';
+  }
+  if (lower === 'local' || lower.includes('offline') || lower.includes('knowledge engine')) {
+    return 'offline-bundled';
+  }
+  return 'live-cloud';
+}
+
 /** Only the five known levels are accepted; anything else becomes `auto`. */
 function normaliseThinking(value: unknown): ChatThinking {
   switch (value) {

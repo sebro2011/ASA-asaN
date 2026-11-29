@@ -50,13 +50,19 @@ import { Link, navigate, readForgeReturnPath, useRoute } from '../../app/router'
 import { useProviderConfig } from '../useProviderConfig';
 import {
   chatErrorKey,
+  classifyProviderStatus,
+  compactHistoryWindow,
   describeChatFailure,
   describeFallbackChain,
-  historyWindow,
   sendChat,
   type ChatProvider,
   type ChatTurn,
+  type ProviderChipKind,
 } from './chatClient';
+import {
+  formatCachedNasaCitationBlock,
+  groundQueryWithCachedNasa,
+} from './offlineGrounding';
 import { useConversations, useThread } from './useChatData';
 import { citedSources, withCitationReferences } from './citations';
 import { isChatLocalOnly } from './chatStorage';
@@ -81,6 +87,19 @@ import {
   registerUnsavedDraft,
 } from '../../lib/pwaUpdate';
 const ForgeSurface = lazy(() => import('../../features/hypothesis-forge/ForgeSurfaceRoute'));
+
+function providerStatusChipKey(kind: ProviderChipKind): string {
+  switch (kind) {
+    case 'local-loopback':
+      return 'novaChipLocalLoopback';
+    case 'offline-bundled':
+      return 'novaChipOfflineEngine';
+    case 'fallback':
+      return 'novaChipFallbackActive';
+    default:
+      return 'novaChipLiveProvider';
+  }
+}
 
 /** Literal keys, so the shell test can verify all three languages. */
 function providerLabel(provider: ChatProvider, t: (key: string) => string): string {
@@ -349,7 +368,9 @@ export default function ChatSurface() {
       abortRef.current = controller;
 
       try {
-        const evidence = useSavedSources ? await retrieveEvidence(query) : [];
+        const savedEvidence = useSavedSources ? await retrieveEvidence(query) : [];
+        const cachedNasa = groundQueryWithCachedNasa(query, undefined, 2);
+        const evidence = [...savedEvidence, ...cachedNasa.evidence].slice(0, 5);
         const result = await sendChat({
           messages: history,
           lang: locale.slice(0, 2),
@@ -378,14 +399,22 @@ export default function ChatSurface() {
           const offlineNote = result.reply.fallback
             ? [t('wsChatOfflineNote'), chain].filter(Boolean).join(' — ')
             : '';
+          const cachedNasaCitations =
+            result.reply.fallback && cachedNasa.records.length > 0
+              ? formatCachedNasaCitationBlock(
+                  cachedNasa.records,
+                  t('novaCachedNasaHeading', 'Cached NASA observations on this device (UTC):'),
+                )
+              : '';
           const citedReply = withCitationReferences(result.reply.text, citedSources(result.reply.text, result.reply.sources), {
             heading: t('wsChatSourcesLabel'),
             device: t('wsChatSourceDevice'),
             private: t('wsChatSourcePrivate'),
           });
+          const bodyParts = [citedReply, cachedNasaCitations, offlineNote].filter(Boolean);
           const saved = await thread.append({
             role: 'assistant',
-            content: offlineNote ? [citedReply, offlineNote].join(`${String.fromCharCode(10)}${String.fromCharCode(10)}`) : citedReply,
+            content: bodyParts.join(`${String.fromCharCode(10)}${String.fromCharCode(10)}`),
             provider: result.reply.provider,
             model: result.reply.model,
             conversationId: targetId ?? undefined,
@@ -457,7 +486,7 @@ export default function ChatSurface() {
         return;
       }
 
-      const history: ChatTurn[] = historyWindow(
+      const { messages: history } = compactHistoryWindow(
         [
           ...thread.messages.map((row) => ({ role: row.role, content: row.content })),
           { role: 'user' as const, content: text },
@@ -485,7 +514,7 @@ export default function ChatSurface() {
     setLiveStatus(null);
     setLiveError(null);
     activeSendTargetRef.current = conversationId;
-    const history: ChatTurn[] = historyWindow(
+    const { messages: history } = compactHistoryWindow(
       rows
         .filter((row) => row.id !== lastReply?.id)
         .map((row) => ({ role: row.role, content: row.content })),
@@ -1007,7 +1036,17 @@ export default function ChatSurface() {
                       </div>
 
                       <div className="nova-msg__meta">
-                        {!isUser && row.provider ? <span>{row.provider}</span> : null}
+                        {!isUser && row.provider ? (
+                          <>
+                            <span
+                              className="nova-chip text-[10px]"
+                              data-provider-status={classifyProviderStatus(row.provider)}
+                            >
+                              {t(providerStatusChipKey(classifyProviderStatus(row.provider)))}
+                            </span>
+                            <span>{row.provider}</span>
+                          </>
+                        ) : null}
                         {!isUser && displayModelName(row.model) ? <span>· {displayModelName(row.model)}</span> : null}
                         {thread.unsaved.includes(row.id) ? (
                           <span className="text-[color:var(--color-ws-danger)]">· {t('wsChatNotSaved')}</span>

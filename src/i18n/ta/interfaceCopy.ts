@@ -227,4 +227,13 @@ export const interfaceCopyTa: Copy = {
   webglUnavailableBody: 'உங்கள் உலாவி அல்லது வன்பொருள் கொள்கை WebGL-ஐத் தடுத்துள்ளது. COSMORA அறிவியல் அளவீடுகள் மற்றும் 2D காட்சிகளைத் தொடர்ந்து இயக்கும்.',
   webglRestoreAction: '3D காட்சியை மீட்டெடு',
   webglEcoModeAction: 'Eco 2D முறையைப் பயன்படுத்து',
+
+  /* Phase 8E grounded NOVA AI resilience, status chips & local-model advisory */
+  novaChipLiveProvider: 'நேரடி AI',
+  novaChipLocalLoopback: 'உள்ளூர் லூப்பேக்',
+  novaChipOfflineEngine: 'ஆஃப்லைன் இயந்திரம்',
+  novaChipFallbackActive: 'மாற்று நிலை',
+  novaCachedNasaHeading: 'இந்தச் சாதனத்தில் சேமிக்கப்பட்ட NASA தரவுகள் (UTC):',
+  novaLocalAdvisoryTitle: 'விருப்ப உள்ளூர் மாதிரி வன்பொருள் வழிகாட்டி (லூப்பேக் மட்டும்)',
+  novaLocalAdvisoryBody: 'தானியங்கி வழித்தடம் எப்போதும் Arena, OpenRouter மற்றும் Gemini ஆகியவற்றை முதலில் சரிபார்த்து, பின்னர் விருப்ப உள்ளூர் லூப்பேக் இயக்கிகள் (127.0.0.1 / ::1, no-store) மற்றும் இறுதியாக COSMORA ஆஃப்லைன் அறிவைப் பயன்படுத்தும்.',
 };

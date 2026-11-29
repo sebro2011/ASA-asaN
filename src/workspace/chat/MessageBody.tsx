@@ -36,12 +36,24 @@ function loadRehypeHighlight(): Promise<RehypeHighlightPlugin | null> {
 
 const ALLOWED_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 const REMARK_PLUGINS = [remarkGfm];
+const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
-function safeHref(href: string | undefined): string | undefined {
-  if (!href) return undefined;
+/**
+ * Strict Markdown URL allowlist (`https:`, `http:`, `mailto:` only).
+ *
+ * Rejects control-character obfuscation (`java\tscript:`), protocol-relative
+ * URLs (`//evil.example`), and dangerous schemes (`javascript:`, `vbscript:`,
+ * `data:`, `file:`, `blob:`) identically in browser and Node/SSR contexts.
+ */
+export function safeMarkdownHref(href: string | undefined): string | undefined {
+  if (typeof href !== 'string') return undefined;
+  const trimmed = href.trim();
+  if (!trimmed || CONTROL_CHARS.test(trimmed) || trimmed.startsWith('//')) {
+    return undefined;
+  }
   try {
-    const url = new URL(href, window.location.origin);
-    return ALLOWED_PROTOCOLS.has(url.protocol) ? href : undefined;
+    const url = new URL(trimmed);
+    return ALLOWED_PROTOCOLS.has(url.protocol) ? trimmed : undefined;
   } catch {
     return undefined;
   }
@@ -80,9 +92,10 @@ function MessageBody({ content }: { content: string }) {
       <ReactMarkdown
         remarkPlugins={REMARK_PLUGINS}
         rehypePlugins={rehypePlugins}
+        urlTransform={(uri) => safeMarkdownHref(uri) ?? ''}
         components={{
           a({ href, children, ...props }) {
-            const safe = safeHref(href);
+            const safe = safeMarkdownHref(href);
             if (!safe) return <span>{children}</span>;
             return (
               <a {...props} href={safe} target="_blank" rel="noopener noreferrer">
@@ -92,7 +105,7 @@ function MessageBody({ content }: { content: string }) {
           },
           // Images from a model reply are links, not embedded resources.
           img({ src, alt }) {
-            const safe = safeHref(src);
+            const safe = safeMarkdownHref(src);
             if (!safe) return null;
             return (
               <a href={safe} target="_blank" rel="noopener noreferrer">
