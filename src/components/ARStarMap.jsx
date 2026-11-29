@@ -847,8 +847,8 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
   // Multilingual UI Texts
   const UI = {
     en: {
-      heading: 'Live Real-AR Sky Viewfinder & Star Map',
-      subheading: 'Augment real camera video with live satellites, planets, constellations, and celestial telemetry',
+      heading: '360° Sky Star Map & AR Sky Camera',
+      subheading: 'Drag across the sky below to look around in 360°, tap any planet or star card to jump straight to it, or turn on your phone camera for live sky AR!',
       modeRealAr: 'Live Real-AR Camera',
       modeSkyDome: '360° Cosmic Sky Dome',
       startCamera: 'Activate AR Camera',
@@ -875,7 +875,7 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
       capturePhoto: 'Capture AR Photo',
       azimuth: 'Azimuth',
       altitude: 'Altitude',
-      heading: 'Heading',
+      compassHeading: 'Heading',
       dossier: 'Scientific Dossier',
       filterAll: 'All Celestial Bodies',
       filterPlanets: 'Planets & Moon',
@@ -883,8 +883,8 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
       filterCraft: 'Spacecraft & Satellites'
     },
     si: {
-      heading: 'සැබෑ AR අභ්‍යවකාශ කැමරාව සහ තාරකා සිතියම',
-      subheading: 'සැබෑ කැමරා දර්ශනය මත සජීවී චන්ද්‍රිකා, ග්‍රහලෝක සහ තාරකා රටා හෝලෝග්‍රැෆික් ලෙස නිරීක්ෂණය කරන්න',
+      heading: '360° අහසේ තරු සිතියම සහ සජීවී AR කැමරාව',
+      subheading: 'පහත අහස මත අදිමින් 360° වටපිට බලන්න, ඕනෑම ග්‍රහලෝකයක් හෝ තරුවක් මත ඔබා එතැනට යොමු කරන්න, නැතහොත් දුරකථන කැමරාවෙන් සජීවී AR අහස බලන්න!',
       modeRealAr: 'සැබෑ AR කැමරාව',
       modeSkyDome: '360° අභ්‍යවකාශ ගෝලය',
       startCamera: 'AR කැමරාව අරඹන්න',
@@ -911,7 +911,7 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
       capturePhoto: 'AR ඡායාරූපයක් ගන්න',
       azimuth: 'දිගංශය',
       altitude: 'උන්නතාංශය',
-      heading: 'දිශානතිය',
+      compassHeading: 'දිශානතිය',
       dossier: 'විද්‍යාත්මක තොරතුරු',
       filterAll: 'සියලු වස්තූන්',
       filterPlanets: 'ග්‍රහලෝක සහ සඳ',
@@ -919,8 +919,8 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
       filterCraft: 'අභ්‍යවකාශ යානා'
     },
     ta: {
-      heading: 'உண்மையான AR விண்வெளி கேமரா & விண்மீன் வரைபடம்',
-      subheading: 'நேரலை கேமரா காட்சி மூலம் செயற்கைக்கோள்கள், கோள்கள் மற்றும் விண்மீன் கூட்டங்களை ஆராயுங்கள்',
+      heading: '360° வான நட்சத்திர வரைபடம் & நேரலை AR கேமரா',
+      subheading: 'கீழே வானை இழுத்து 360° சுற்றிப் பாருங்கள், எந்தக் கோள் அல்லது நட்சத்திரத்தையும் தட்டி நேராகச் செல்லுங்கள், அல்லது தொலைபேசி AR கேமராவை இயக்குங்கள்!',
       modeRealAr: 'நேரலை AR கேமரா',
       modeSkyDome: '360° விண்வெளி மண்டலம்',
       startCamera: 'AR கேமராவை இயக்குக',
@@ -947,7 +947,7 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
       capturePhoto: 'AR புகைப்படம் எடுக்கவும்',
       azimuth: 'திசைக் கோணம்',
       altitude: 'உயரக் கோணம்',
-      heading: 'திசை',
+      compassHeading: 'திசை',
       dossier: 'அறிவியல் ஆவணம்',
       filterAll: 'அனைத்து உடல்கள்',
       filterPlanets: 'கோள்கள் & சந்திரன்',

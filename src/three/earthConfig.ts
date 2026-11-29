@@ -12,8 +12,11 @@ import type { QualityProfile } from './quality';
 export const EARTH_TEXTURES = {
   dayStandard: '/textures/earth/earth-day.jpg',
   dayLite: '/textures/earth/earth-day-1024.jpg',
+  day1024: '/textures/earth/earth-day-1024.jpg',
   night: '/textures/earth/earth-night.jpg',
   clouds: '/textures/earth/earth-clouds.webp',
+  normal: '/textures/earth/earth-normal.jpg',
+  specular: '/textures/earth/earth-specular.jpg',
 } as const;
 
 export interface HeroEarthConfig {

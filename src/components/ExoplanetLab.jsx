@@ -63,8 +63,9 @@ function InteractivePlanetGlobe({
         uniforms: {
           uSunDirection: { value: LAB_SUN_DIR.clone() },
           uDayColor: { value: new THREE.Color(atmosphereColor) },
-          uRimColor: { value: new THREE.Color(rimColor) },
-          uPower: { value: rimPower },
+          uHorizonColor: { value: new THREE.Color(rimColor) },
+          uNightColor: { value: new THREE.Color(atmosphereColor).multiplyScalar(0.16) },
+          uFalloff: { value: Math.max(1.8, rimPower * 0.72) },
           uIntensity: { value: rimIntensity },
         },
         blending: THREE.AdditiveBlending,

@@ -251,7 +251,7 @@ export default defineConfig(({ mode }) => {
           ]
         },
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: 'module'
         }
       })
@@ -290,6 +290,14 @@ export default defineConfig(({ mode }) => {
         'three',
         '@react-three/fiber',
         '@react-three/drei',
+        'lucide-react',
+        '@react-three/postprocessing',
+        'postprocessing',
+        'three-stdlib',
+        'gsap',
+        'leaflet',
+        'recharts',
+        '@supabase/supabase-js',
       ],
       dedupe: [
         'three',
@@ -308,6 +316,12 @@ export default defineConfig(({ mode }) => {
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
       // Allow proxied sandbox preview hosts (e.g. *.e2b.app) to reach the dev server
       allowedHosts: true,
+      proxy: {
+        '/api': {
+          target: 'http://127.0.0.1:3000',
+          changeOrigin: true,
+        },
+      },
     },
   };
 });

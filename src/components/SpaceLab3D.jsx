@@ -22,6 +22,8 @@ import {
 import { createCameraTweenController } from '../three/cameraTween';
 import AdaptiveFpsMonitor from '../three/AdaptiveFpsMonitor';
 import WebGLContextRecovery from '../three/WebGLContextRecovery';
+import ErrorBoundary from '../ui/ErrorBoundary';
+import LightweightEarthFallback from './LightweightEarthFallback';
 import {
   createFallbackPlanetaryTexture,
   createLunarRegolithTextures,
@@ -253,7 +255,7 @@ const MarsModel = memo(function MarsModel({
 });
 
 // ====================================================
-// 2. MOON MODEL (Multi-Octave Cratered Regolith + Dedicated Bump Map)
+// 2. MOON MODEL (Real NASA/USGS Map + Cratered Regolith Fallback)
 // ====================================================
 const MoonModel = memo(function MoonModel({
   autoRotate,
@@ -266,6 +268,7 @@ const MoonModel = memo(function MoonModel({
   const { gl } = useThree();
   const moonRef = useRef(null);
   const lunarTextures = useMemo(() => createLunarRegolithTextures(), []);
+  const moonMap = useSafeTexture('/textures/moon.jpg', lunarTextures.albedoMap, anisotropy);
 
   useEffect(() => {
     const maxAniso = Math.min(anisotropy, gl.capabilities.getMaxAnisotropy());
@@ -281,29 +284,84 @@ const MoonModel = memo(function MoonModel({
 
   useFrame((_, rawDelta) => {
     if (reducedMotion || !autoRotate || !moonRef.current) return;
-    moonRef.current.rotation.y += Math.min(rawDelta, 0.1) * 0.05;
+    moonRef.current.rotation.y += Math.min(rawDelta, 0.1) * 0.065;
   });
 
   return (
-    <group ref={moonRef}>
-      <mesh castShadow={enableShadows} receiveShadow={enableShadows}>
-        <sphereGeometry args={[2.4, sphereSegments, sphereSegments]} />
-        <meshStandardMaterial
-          map={lunarTextures.albedoMap}
-          bumpMap={lunarTextures.bumpMap}
-          bumpScale={0.085}
-          color="#cbd5e1"
-          roughness={0.96}
-          metalness={0.02}
-          wireframe={wireframe}
-        />
-      </mesh>
+    <group rotation={[0.04, 0, 0.116]}>
+      <group ref={moonRef} rotation={[0, -1.5, 0]}>
+        <mesh castShadow={enableShadows} receiveShadow={enableShadows}>
+          <sphereGeometry args={[2.4, sphereSegments, sphereSegments]} />
+          <meshStandardMaterial
+            map={moonMap}
+            bumpMap={moonMap || lunarTextures.bumpMap}
+            bumpScale={0.068}
+            color="#f4f6fa"
+            roughness={0.94}
+            metalness={0.01}
+            wireframe={wireframe}
+          />
+        </mesh>
+      </group>
     </group>
   );
 });
 
+function buildSpaceLabSunshieldGeometry(halfWidth = 3.25, fwdLen = 4.85, aftLen = 4.35, sag = 0.15) {
+  const segU = 12;
+  const segV = 12;
+  const cols = segU + 1;
+  const positions = [];
+  const indices = [];
+  for (let j = 0; j <= segV; j += 1) {
+    const t = -1 + (2 * j) / segV;
+    const spanScale = 1 - Math.abs(t) * 0.94;
+    for (let i = 0; i <= segU; i += 1) {
+      const s = -1 + (2 * i) / segU;
+      const u = s * spanScale;
+      const x = u * halfWidth;
+      const z = t >= 0 ? t * fwdLen : t * aftLen;
+      const r2 = u * u + t * t;
+      const y = sag * (r2 * 0.82 - 0.32 * Math.cos(u * Math.PI * 0.5));
+      positions.push(x, y, z);
+    }
+  }
+  for (let j = 0; j < segV; j += 1) {
+    for (let i = 0; i < segU; i += 1) {
+      const a = j * cols + i;
+      const b = a + 1;
+      const c = a + cols + 1;
+      const d = a + cols;
+      indices.push(a, b, c, a, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function LabStrut({ from, to, radius = 0.036, material }) {
+  const { position, quaternion, length } = useMemo(() => {
+    const a = new THREE.Vector3(...from);
+    const b = new THREE.Vector3(...to);
+    const dir = b.clone().sub(a);
+    const len = dir.length();
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    return { position: [mid.x, mid.y, mid.z], quaternion: quat, length: len };
+  }, [from, to]);
+
+  return (
+    <mesh position={position} quaternion={quaternion} material={material}>
+      <cylinderGeometry args={[radius, radius, length, 10]} />
+    </mesh>
+  );
+}
+
 // ====================================================
-// 3. JWST MODEL (Authentic 18-Segment Hollow Honeycomb + Kapton Sunshield)
+// 3. JWST MODEL (Aerospace 18-Segment Beveled Gold Mirrors + Curved Sunshield)
 // ====================================================
 const JWSTModel = memo(function JWSTModel({
   autoRotate,
@@ -315,63 +373,85 @@ const JWSTModel = memo(function JWSTModel({
   const elapsedRef = useRef(0);
 
   const shared = useMemo(() => {
-    const mirrorGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.055, 6);
-    const strutGeo = new THREE.CylinderGeometry(0.028, 0.028, 2.55, 8);
-    const shieldShape = new THREE.Shape();
-    shieldShape.moveTo(0, 4.9);
-    shieldShape.lineTo(3.15, 0.25);
-    shieldShape.lineTo(0, -4.45);
-    shieldShape.lineTo(-3.15, 0.25);
-    shieldShape.closePath();
-    const shieldGeo = new THREE.ShapeGeometry(shieldShape);
+    const hexCellGeo = new THREE.CylinderGeometry(0.435, 0.445, 0.07, 6);
+    const hexRimGeo = new THREE.CylinderGeometry(0.415, 0.428, 0.036, 6);
+    const mirrorGeo = new THREE.CylinderGeometry(0.398, 0.412, 0.022, 6);
+    const shieldGeo = buildSpaceLabSunshieldGeometry(3.25, 4.85, 4.35, 0.15);
 
-    const goldMat = new THREE.MeshStandardMaterial({
-      color: '#f5b938',
-      metalness: 0.96,
-      roughness: 0.08,
+    const goldMat = new THREE.MeshPhysicalMaterial({
+      color: '#f7be38',
+      metalness: 0.98,
+      roughness: 0.07,
+      clearcoat: 0.95,
       wireframe,
     });
-    const kaptonTopMat = new THREE.MeshStandardMaterial({
-      color: '#cbd5e1',
+    const kaptonGoldMat = new THREE.MeshStandardMaterial({
+      color: '#d89228',
       metalness: 0.9,
-      roughness: 0.18,
+      roughness: 0.26,
+      wireframe,
+    });
+    const kaptonTopMat = new THREE.MeshPhysicalMaterial({
+      color: '#e2eaf4',
+      metalness: 0.93,
+      roughness: 0.15,
       side: THREE.DoubleSide,
       wireframe,
     });
-    const kaptonLowerMat = new THREE.MeshStandardMaterial({
-      color: '#b478c8',
-      metalness: 0.88,
+    const kaptonLowerMat = new THREE.MeshPhysicalMaterial({
+      color: '#c58ad2',
+      metalness: 0.86,
       roughness: 0.22,
       side: THREE.DoubleSide,
       wireframe,
     });
     const carbonMat = new THREE.MeshStandardMaterial({
-      color: '#1e293b',
-      metalness: 0.78,
+      color: '#1e242d',
+      metalness: 0.65,
+      roughness: 0.34,
+      wireframe,
+    });
+    const titaniumMat = new THREE.MeshStandardMaterial({
+      color: '#7c8796',
+      metalness: 0.84,
       roughness: 0.3,
+      wireframe,
+    });
+    const solarMat = new THREE.MeshStandardMaterial({
+      color: '#102a6b',
+      metalness: 0.78,
+      roughness: 0.18,
       wireframe,
     });
 
     return {
+      hexCellGeo,
+      hexRimGeo,
       mirrorGeo,
-      strutGeo,
       shieldGeo,
       goldMat,
+      kaptonGoldMat,
       kaptonTopMat,
       kaptonLowerMat,
       carbonMat,
+      titaniumMat,
+      solarMat,
     };
   }, [wireframe]);
 
   useEffect(() => {
     return () => {
+      shared.hexCellGeo.dispose();
+      shared.hexRimGeo.dispose();
       shared.mirrorGeo.dispose();
-      shared.strutGeo.dispose();
       shared.shieldGeo.dispose();
       shared.goldMat.dispose();
+      shared.kaptonGoldMat.dispose();
       shared.kaptonTopMat.dispose();
       shared.kaptonLowerMat.dispose();
       shared.carbonMat.dispose();
+      shared.titaniumMat.dispose();
+      shared.solarMat.dispose();
     };
   }, [shared]);
 
@@ -380,25 +460,24 @@ const JWSTModel = memo(function JWSTModel({
     const delta = Math.min(rawDelta, 0.1);
     elapsedRef.current += delta;
     const elapsed = elapsedRef.current;
-    groupRef.current.position.y = Math.sin(elapsed * 0.8) * 0.1;
-    groupRef.current.rotation.z = Math.sin(elapsed * 0.5) * 0.02;
+    groupRef.current.position.y = Math.sin(elapsed * 0.8) * 0.08;
+    groupRef.current.rotation.z = Math.sin(elapsed * 0.5) * 0.018;
     if (autoRotate) {
       groupRef.current.rotation.y += delta * 0.14;
     }
   });
 
   return (
-    <group ref={groupRef}>
-      {/* 5-Layer Diamond Kapton Sunshield */}
-      <group position={[0, -1.65, 0.15]}>
-        {[-0.24, -0.12, 0, 0.12, 0.24].map((yOffset, i) => {
-          const layerScale = 1 - i * 0.032;
+    <group ref={groupRef} scale={0.86}>
+      {/* 5-Layer Catenary-Curved Diamond Kapton Sunshield */}
+      <group position={[0, -1.42, 0.1]}>
+        {[-0.34, -0.17, 0, 0.17, 0.34].map((yOffset, i) => {
+          const layerScale = 1 - i * 0.025;
           return (
             <mesh
               key={i}
               position={[0, yOffset, 0]}
-              rotation={[-Math.PI / 2, 0, 0]}
-              scale={[layerScale, layerScale, 1]}
+              scale={[layerScale, 1, layerScale]}
               geometry={shared.shieldGeo}
               material={i >= 3 ? shared.kaptonTopMat : shared.kaptonLowerMat}
               castShadow={enableShadows}
@@ -406,39 +485,50 @@ const JWSTModel = memo(function JWSTModel({
             />
           );
         })}
-      </group>
-
-      {/* Authentic 18 Hexagonal Gold-Beryllium Mirrors around Central Aft-Optics Baffle */}
-      <group position={[0, 0.48, 0.72]}>
-        {JWST_HONEYCOMB_OFFSETS.map(([mx, my], index) => (
-          <mesh
-            key={index}
-            position={[mx * 0.8, my * 0.8, 0]}
-            rotation={[Math.PI / 2, 0, Math.PI / 6]}
-            geometry={shared.mirrorGeo}
-            material={shared.goldMat}
-            castShadow={enableShadows}
-          />
+        {[-1, 1].map((side) => (
+          <LabStrut key={side} from={[side * 0.35, -0.05, 0]} to={[side * 3.22, 0.05, 0]} radius={0.045} material={shared.titaniumMat} />
         ))}
-        {/* Central Aft Optical Subsystem (AOS) Black Baffle */}
-        <mesh position={[0, 0, 0.18]} rotation={[Math.PI / 2, 0, 0]} material={shared.carbonMat}>
-          <cylinderGeometry args={[0.24, 0.34, 0.42, 6]} />
-        </mesh>
       </group>
 
-      {/* Secondary Mirror & Carbon-Composite Tripod */}
-      <group position={[0, 0.48, 2.45]}>
-        <mesh rotation={[Math.PI / 2, 0, 0]} material={shared.goldMat}>
-          <cylinderGeometry args={[0.32, 0.32, 0.08, 16]} />
+      {/* Authentic 18 Hexagonal Beveled Gold-Beryllium Mirrors around Central AOS Baffle */}
+      <group position={[0, 0.82, 0.42]}>
+        {JWST_HONEYCOMB_OFFSETS.map(([mx, my], index) => (
+          <group key={index} position={[mx * 0.79, my * 0.79, 0]}>
+            <mesh position={[0, 0, -0.045]} rotation={[Math.PI / 2, 0, Math.PI / 6]} geometry={shared.hexCellGeo} material={shared.carbonMat} />
+            <mesh position={[0, 0, 0.008]} rotation={[Math.PI / 2, 0, Math.PI / 6]} geometry={shared.hexRimGeo} material={shared.kaptonGoldMat} />
+            <mesh position={[0, 0, 0.032]} rotation={[Math.PI / 2, 0, Math.PI / 6]} geometry={shared.mirrorGeo} material={shared.goldMat} castShadow={enableShadows} />
+          </group>
+        ))}
+        <mesh position={[0, 0, -0.14]} rotation={[Math.PI / 2, 0, Math.PI / 6]} material={shared.carbonMat}>
+          <cylinderGeometry args={[1.92, 1.92, 0.14, 6]} />
         </mesh>
-        <mesh position={[-0.9, 0.9, -1.2]} rotation={[0.42, 0.38, 0.32]} geometry={shared.strutGeo} material={shared.carbonMat} />
-        <mesh position={[0.9, 0.9, -1.2]} rotation={[0.42, -0.38, -0.32]} geometry={shared.strutGeo} material={shared.carbonMat} />
-        <mesh position={[0, -1.15, -1.2]} rotation={[-0.52, 0, 0]} geometry={shared.strutGeo} material={shared.carbonMat} />
+        <mesh position={[0, 0, 0.28]} rotation={[Math.PI / 2, 0, Math.PI / 6]} material={shared.carbonMat}>
+          <cylinderGeometry args={[0.24, 0.37, 0.62, 6]} />
+        </mesh>
+        {/* Secondary Mirror Drum & Precision 4-Strut Tripod */}
+        <group position={[0, 0, 2.25]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]} material={shared.carbonMat}>
+            <cylinderGeometry args={[0.36, 0.39, 0.22, 24]} />
+          </mesh>
+          <mesh position={[0, 0, -0.06]} rotation={[Math.PI / 2, 0, 0]} material={shared.goldMat}>
+            <cylinderGeometry args={[0.31, 0.31, 0.06, 24]} />
+          </mesh>
+        </group>
+        <LabStrut from={[-1.06, 1.36, -0.02]} to={[-0.09, 0.22, 2.24]} radius={0.036} material={shared.carbonMat} />
+        <LabStrut from={[1.06, 1.36, -0.02]} to={[0.09, 0.22, 2.24]} radius={0.036} material={shared.carbonMat} />
+        <LabStrut from={[-0.22, -1.46, -0.02]} to={[0, -0.25, 2.24]} radius={0.04} material={shared.carbonMat} />
+        <LabStrut from={[0.22, -1.46, -0.02]} to={[0, -0.25, 2.24]} radius={0.04} material={shared.carbonMat} />
       </group>
 
-      {/* ISIM Science Instrument Core & Spacecraft Bus */}
-      <mesh position={[0, 0.48, -0.52]} material={shared.carbonMat} castShadow={enableShadows}>
-        <boxGeometry args={[1.8, 1.8, 0.9]} />
+      {/* ISIM Instrument Enclosure, Spacecraft Bus & Solar Array Tail */}
+      <mesh position={[0, 0.78, -0.62]} material={shared.carbonMat} castShadow={enableShadows}>
+        <boxGeometry args={[1.85, 1.75, 1.18]} />
+      </mesh>
+      <mesh position={[0, -2.08, -0.18]} material={shared.kaptonGoldMat}>
+        <boxGeometry args={[1.48, 0.72, 1.56]} />
+      </mesh>
+      <mesh position={[0, -2.18, -2.35]} rotation={[-0.08, 0, 0]} material={shared.solarMat}>
+        <boxGeometry args={[0.62, 0.04, 2.75]} />
       </mesh>
     </group>
   );
@@ -578,6 +668,8 @@ function SpaceLab3D({ lang = 'en' }) {
     setBloomEnabled((prev) => !prev);
   }, []);
 
+  const canMeasureCanvas = typeof ResizeObserver !== 'undefined';
+
   return (
     <div
       ref={containerRef}
@@ -585,14 +677,21 @@ function SpaceLab3D({ lang = 'en' }) {
     >
       {/* 3D WebGL Canvas */}
       <div className="absolute inset-0 z-0">
-        {contextLost || !supportsWebGL ? (
+        {!canMeasureCanvas || contextLost || !supportsWebGL ? (
           <WebGLContextRecovery
             reason={contextLost ? 'context-lost' : 'unavailable'}
             onRestore={contextLost ? () => setContextLost(false) : undefined}
             onEnableEco={() => setUserMode('optimized')}
           />
         ) : (
-          <Canvas
+            <ErrorBoundary
+              fallback={
+                <div className="absolute inset-0 flex items-center justify-center bg-abyss p-6">
+                  <LightweightEarthFallback lang={lang} hardwareReason="3d-error" cores={0} memoryGB={0} onLaunchFull3D={() => setUserMode('optimized')} />
+                </div>
+              }
+            >
+              <Canvas
             frameloop={!isInView || !tabVisible ? 'never' : autoRotate && !reducedMotion ? 'always' : 'demand'}
             dpr={[1, activeDpr]}
             shadows={labConfig.enableShadows}
@@ -741,7 +840,8 @@ function SpaceLab3D({ lang = 'en' }) {
               luminanceThreshold={labConfig.bloomLuminanceThreshold}
               vignetteDarkness={0.52}
             />
-          </Canvas>
+              </Canvas>
+            </ErrorBoundary>
         )}
       </div>
 
@@ -905,7 +1005,7 @@ function SpaceLab3D({ lang = 'en' }) {
             title="Reset Camera View"
           >
             <RotateCcw className="w-4 h-4 text-cyan-400" />
-            <span className="hidden sm:inline">Reset</span>
+            <span>{lang === 'si' ? 'මුල් දසුන' : lang === 'ta' ? 'மீட்டமை' : 'Reset View'}</span>
           </button>
 
           <button
@@ -914,10 +1014,10 @@ function SpaceLab3D({ lang = 'en' }) {
             className={`p-2.5 rounded-[10px] text-xs font-semibold flex items-center gap-1.5 transition ${
               wireframe ? 'bg-indigo-600 text-white' : 'bg-surface-2/70 text-ink-2 hover:text-ink'
             }`}
-            title="Toggle Wireframe Mesh"
+            title="Show 3D Wireframe Grid"
           >
             <Layers className="w-4 h-4 text-indigo-300" />
-            <span className="hidden sm:inline">Mesh</span>
+            <span>{lang === 'si' ? '3D දැල' : lang === 'ta' ? '3D வலை' : '3D Grid'}</span>
           </button>
 
           {selectedTargetId === 'mars' && (
@@ -927,10 +1027,10 @@ function SpaceLab3D({ lang = 'en' }) {
               className={`p-2.5 rounded-[10px] text-xs font-semibold flex items-center gap-1.5 transition ${
                 atmosphereHaze ? 'bg-orange-600 text-white' : 'bg-surface-2/70 text-ink-2'
               }`}
-              title="Toggle Mars Dust Haze"
+              title="Toggle Mars Dust Atmosphere"
             >
               <Sparkles className="w-4 h-4 text-orange-200" />
-              <span className="hidden sm:inline">Dust Haze</span>
+              <span>{lang === 'si' ? 'වායුගෝලය' : lang === 'ta' ? 'வளிமண்டலம்' : 'Atmosphere'}</span>
             </button>
           )}
 
@@ -940,14 +1040,17 @@ function SpaceLab3D({ lang = 'en' }) {
             className={`p-2.5 rounded-[10px] text-xs font-semibold flex items-center gap-1.5 transition ${
               bloomEnabled ? 'bg-amber-600 text-white' : 'bg-surface-2/70 text-ink-2'
             }`}
-            title="Toggle Mirror Specular Bloom"
+            title="Toggle Sunlight Glow"
           >
             <Zap className="w-4 h-4 text-amber-200" />
-            <span className="hidden sm:inline">Bloom</span>
+            <span>{lang === 'si' ? 'ආලෝක දීප්තිය' : lang === 'ta' ? 'ஒளிர்வு' : 'Light Glow'}</span>
           </button>
 
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-[10px] bg-abyss/70 border border-line">
             <Sun className="w-3.5 h-3.5 text-caution" />
+            <span className="text-[11px] text-ink-2">
+              {lang === 'si' ? 'හිරු එළිය' : lang === 'ta' ? 'சூரிய ஒளி' : 'Sunlight'}
+            </span>
             <input
               type="range"
               min="0.5"

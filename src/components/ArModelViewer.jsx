@@ -60,6 +60,8 @@ export const DEFAULT_AR_MODELS = SPACECRAFT_CATALOG.map((entry) => ({
   category: entry.category,
   scale: '1 1 1',
   desc: entry.detail.en,
+  descSi: entry.detail.si,
+  descTa: entry.detail.ta,
   specs: entry.specs,
 }));
 
@@ -390,39 +392,38 @@ export function ArModelViewer({
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="font-display font-bold text-base sm:text-lg text-white tracking-wide">
                 {lang === 'si'
-                  ? 'WebXR අතථ්‍ය අභ්‍යවකාශ AR නරඹනය'
+                  ? 'අභ්‍යවකාශ යානා ඔබේ කාමරයේ තබා බලන්න (AR)'
                   : lang === 'ta'
-                  ? 'WebXR ஆக்மென்டட் ரியாலிட்டி (AR) பார்வையாளர்'
-                  : 'WebXR Augmented Reality (AR) Space Viewer'}
+                  ? 'நாசா விண்கலங்களை உங்கள் அறையில் வைத்துப் பாருங்கள் (AR)'
+                  : 'Place NASA Spacecraft in Your Room (AR)'}
               </h3>
               <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 flex items-center gap-1.5 shadow-sm">
                 <Sparkles className="w-3 h-3 text-cyan-400" />
-                @google/model-viewer
-              </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-purple-500/15 border border-purple-500/30 text-derived">
-                GLTF / GLB • ACES PBR
+                {lang === 'si' ? 'යෙදුමක් බාගත කිරීමට අවශ්‍ය නැත' : lang === 'ta' ? 'ஆப் பதிவிறக்கம் தேவையில்லை' : 'No App Download Needed'}
               </span>
             </div>
-            <p className="text-xs text-ink-3 font-mono mt-0.5">
+            <p className="text-xs text-ink-3 mt-0.5">
               {lang === 'si'
-                ? 'කැමරාව මඟින් ත්‍රිමාණ අභ්‍යවකාශ යානා සැබෑ ලෝකයට ප්‍රක්ෂේපණය කරන්න'
+                ? 'ඔබේ දුරකථන කැමරාව භාවිතා කර සැබෑ ප්‍රමාණයේ නාසා අභ්‍යවකාශ යානා ඔබේ ගෙබිම හෝ මේසය මත තබා නිරීක්ෂණය කරන්න.'
                 : lang === 'ta'
-                ? 'உங்கள் கேமரா மூலம் 3D விண்கலங்களை உண்மையான இடத்தில் நிறுவுங்கள்'
-                : 'Project photorealistic 3D NASA hardware into real-world physical space via WebXR & Scene Viewer'}
+                ? 'உங்கள் தொலைபேசி கேமரா மூலம் நாசா விண்கலங்களை உங்கள் அறையின் தரையில் அல்லது மேசையில் நேரில் வைத்துப் பாருங்கள்.'
+                : 'Use your phone camera to place real-scale 3D NASA spacecraft right on your floor or desk.'}
             </p>
           </div>
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
             onClick={() => setShowQrModal((prev) => !prev)}
-            className="px-3 py-2 rounded-[10px] bg-surface-2/70 border border-line hover:border-cyan-400/60 text-ink-2 hover:text-ink font-mono text-xs flex items-center gap-1.5 transition cursor-pointer shadow-sm"
-            title="Scan QR Code to project on Phone/Tablet"
+            className="px-3.5 py-2.5 rounded-[10px] bg-surface-2/80 border border-cyan-500/35 hover:border-cyan-400 text-cyan-200 hover:text-white font-mono text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-sm"
+            title="Scan QR Code to open AR on your Phone or Tablet"
           >
             <QrCode className="w-4 h-4 text-cyan-400" />
-            <span className="hidden sm:inline">Phone AR QR</span>
+            <span>
+              {lang === 'si' ? 'දුරකථන QR කේතය' : lang === 'ta' ? 'தொலைபேசி QR குறியீடு' : 'Phone QR Code'}
+            </span>
           </button>
 
           <button
@@ -439,13 +440,55 @@ export function ArModelViewer({
         </div>
       </div>
 
-      {/* Model Selection Tabs & Custom GLB Input */}
+      {/* Clear 2-Step Phone vs Computer Guide */}
+      <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+        <div className="rounded-xl border border-cyan-500/25 bg-abyss/60 p-3 flex items-start gap-2.5">
+          <Smartphone className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-bold text-white">
+              {lang === 'si'
+                ? 'ජංගම දුරකථනයකින් නම්:'
+                : lang === 'ta'
+                ? 'தொலைபேசி / டேப்லெட்டில்:'
+                : 'Using a Phone or Tablet?'}
+            </p>
+            <p className="text-ink-3 mt-0.5 leading-relaxed">
+              {lang === 'si'
+                ? 'යානයක් තෝරා "AR කැමරාව ආරම්භ කරන්න" ඔබා, කැමරාව බිම වෙත යොමු කරන්න.'
+                : lang === 'ta'
+                ? 'விண்கலத்தைத் தேர்ந்தெடுத்து "AR கேமராவைத் தொடங்கு" என்பதைத் தட்டி தரையை நோக்கிப் பிடியுங்கள்.'
+                : 'Pick a spacecraft below, tap "Launch AR Camera", and point your camera at a flat floor.'}
+            </p>
+          </div>
+        </div>
+        <div className="rounded-xl border border-indigo-400/25 bg-abyss/60 p-3 flex items-start gap-2.5">
+          <QrCode className="w-4 h-4 text-indigo-300 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-bold text-white">
+              {lang === 'si'
+                ? 'පරිගණකයකින් (Laptop / PC) නම්:'
+                : lang === 'ta'
+                ? 'கணினி / மடிக்கணினியில்:'
+                : 'Using a Laptop or Desktop?'}
+            </p>
+            <p className="text-ink-3 mt-0.5 leading-relaxed">
+              {lang === 'si'
+                ? 'පහත 3D ආකෘතිය මවුසයෙන් කරකවා බලන්න — නැතහොත් "දුරකථන QR කේතය" ස්කෑන් කර දුරකථනයෙන් AR බලන්න!'
+                : lang === 'ta'
+                ? 'கீழே 3D மாதிரியை மவுஸால் சுழற்றுங்கள் — அல்லது "தொலைபேசி QR குறியீடு" மூலம் போனில் AR காணுங்கள்!'
+                : 'Spin the 3D preview right here with your mouse — or click "Phone QR Code" to open AR on your phone!'}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Model Selection Tabs & Optional Advanced Custom GLB Input */}
       <div className="relative z-10 space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 overflow-x-auto pb-1 select-none scrollbar-none flex-1">
-            <span className="text-[10px] font-mono text-ink-3 uppercase tracking-wider shrink-0 flex items-center gap-1 pl-1">
-              <Box className="w-3 h-3 text-cyan-400" />
-              {lang === 'si' ? 'ආකෘති:' : lang === 'ta' ? 'மாதிரிகள்:' : 'Models:'}
+            <span className="text-[10.5px] font-mono text-ink-3 uppercase tracking-wider shrink-0 flex items-center gap-1 pl-1">
+              <Box className="w-3.5 h-3.5 text-cyan-400" />
+              {lang === 'si' ? 'යානය තෝරන්න:' : lang === 'ta' ? 'விண்கலத்தைத் தேர்ந்தெடு:' : 'Choose Spacecraft:'}
             </span>
 
             {DEFAULT_AR_MODELS.map((m) => {
@@ -455,7 +498,7 @@ export function ArModelViewer({
                   key={m.id}
                   type="button"
                   onClick={() => handleSelectCatalogModel(m)}
-                  className={`px-3 py-1.5 rounded-[10px] border text-xs font-mono transition whitespace-nowrap cursor-pointer flex items-center gap-1.5 shadow-sm ${
+                  className={`px-3 py-1.5 rounded-[10px] border text-xs font-semibold transition whitespace-nowrap cursor-pointer flex items-center gap-1.5 shadow-sm ${
                     isSelected
                       ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200 font-bold'
                       : 'bg-surface-2/70 border-line text-ink-2 hover:text-ink hover:border-line-strong'
@@ -469,36 +512,45 @@ export function ArModelViewer({
           </div>
         </div>
 
-        {/* Custom URL Input Bar with protocol & extension validation */}
-        <form onSubmit={handleApplyCustomUrl} className="space-y-1.5 w-full text-xs font-mono">
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1">
-              <input
-                type="text"
-                value={customSrc}
-                onChange={(e) => {
-                  setCustomSrc(e.target.value);
-                  if (customUrlError) setCustomUrlError('');
-                }}
-                aria-label="Custom GLB or GLTF model URL"
-                placeholder="Paste any https:// or /models/... .glb or .gltf URL to project in AR"
-                className="w-full pl-3.5 pr-3 py-2 rounded-[10px] bg-abyss/70 border border-line focus:border-cyan-400 text-white placeholder-slate-500 text-xs font-mono focus:outline-none transition shadow-inner"
-              />
+        {/* Collapsible Custom URL Input Bar (keeps interface clean for beginners while preserving custom GLB support) */}
+        <details className="rounded-xl border border-line/80 bg-abyss/40 px-3.5 py-2 text-xs">
+          <summary className="cursor-pointer select-none font-mono text-[11px] text-ink-3 hover:text-ink-2">
+            {lang === 'si'
+              ? 'උසස් සැකසුම්: ඔබගේම 3D ගොනු සබැඳියක් (.glb / .gltf) ඇතුළත් කරන්න'
+              : lang === 'ta'
+              ? 'மேம்பட்ட விருப்பம்: சொந்த 3D மாதிரி இணைப்பை (.glb / .gltf) ஏற்றவும்'
+              : 'Advanced: Test your own 3D model link (.glb / .gltf)'}
+          </summary>
+          <form onSubmit={handleApplyCustomUrl} className="mt-2.5 space-y-1.5 w-full text-xs font-mono">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <input
+                  type="text"
+                  value={customSrc}
+                  onChange={(e) => {
+                    setCustomSrc(e.target.value);
+                    if (customUrlError) setCustomUrlError('');
+                  }}
+                  aria-label="Custom GLB or GLTF model URL"
+                  placeholder="Paste any https:// or /models/... .glb or .gltf URL to project in AR"
+                  className="w-full pl-3.5 pr-3 py-2 rounded-[10px] bg-abyss/70 border border-line focus:border-cyan-400 text-white placeholder-slate-500 text-xs font-mono focus:outline-none transition shadow-inner"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={!customSrc.trim()}
+                className="px-3.5 py-2 rounded-[10px] bg-surface-2 border border-line hover:border-cyan-400 text-cyan-300 font-bold disabled:opacity-40 transition cursor-pointer disabled:cursor-not-allowed shrink-0"
+              >
+                Load Custom GLB
+              </button>
             </div>
-            <button
-              type="submit"
-              disabled={!customSrc.trim()}
-              className="px-3.5 py-2 rounded-[10px] bg-surface-2 border border-line hover:border-cyan-400 text-cyan-300 font-bold disabled:opacity-40 transition cursor-pointer disabled:cursor-not-allowed shrink-0"
-            >
-              Load Custom GLB
-            </button>
-          </div>
-          {customUrlError && (
-            <p className="text-[11px] text-critical font-mono" role="alert">
-              {customUrlError}
-            </p>
-          )}
-        </form>
+            {customUrlError && (
+              <p className="text-[11px] text-critical font-mono" role="alert">
+                {customUrlError}
+              </p>
+            )}
+          </form>
+        </details>
       </div>
 
       {/* 3D WebGL / WebXR Viewport */}
@@ -642,39 +694,58 @@ export function ArModelViewer({
         </div>
       </div>
 
-      {/* Model Telemetry & Engineering Specs */}
+      {/* Model Summary & Plain-Language Specs */}
       <div className="relative z-10 p-4 rounded-[14px] bg-abyss/60 border border-line flex items-center justify-between gap-4 flex-wrap">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-mono text-cyan-400 uppercase tracking-wider font-bold">
-              {isCustomActive ? 'Custom User Asset' : selectedModel.category}
+              {isCustomActive ? 'Custom 3D Model' : selectedModel.category}
             </span>
             <span className="text-ink-4">•</span>
-            <span className="text-[10px] font-mono text-signal">{memoizedArModes}</span>
+            <span className="text-[10px] font-mono text-signal">
+              {lang === 'si' ? 'Android සහ iPhone AR සහාය' : lang === 'ta' ? 'Android & iPhone AR ஆதரவு' : 'Works on Android & iPhone'}
+            </span>
           </div>
 
           <h4 className="text-sm font-bold text-white font-display">
-            {isCustomActive ? 'Custom GLTF 3D Exploration Asset' : getModelTitle(selectedModel)}
+            {isCustomActive ? 'Custom 3D Exploration Model' : getModelTitle(selectedModel)}
           </h4>
           <p className="text-xs text-ink-3 font-sans max-w-2xl leading-relaxed">
-            {isCustomActive ? `Rendering custom 3D model asset from: ${customSrc}` : selectedModel.desc}
+            {isCustomActive
+              ? `Rendering custom 3D model from: ${customSrc}`
+              : lang === 'si'
+              ? selectedModel.descSi || selectedModel.desc
+              : lang === 'ta'
+              ? selectedModel.descTa || selectedModel.desc
+              : selectedModel.desc}
           </p>
 
           {!isCustomActive && selectedModel.specs && (
             <div className="flex flex-wrap gap-2 pt-1 font-mono text-[10.5px] text-ink-3">
-              <span>Orbit: <strong className="text-cyan-300">{selectedModel.specs.orbit}</strong></span>
+              <span>
+                {lang === 'si' ? 'ස්ථානය:' : lang === 'ta' ? 'இடம்:' : 'Where:'}{' '}
+                <strong className="text-cyan-300">{selectedModel.specs.orbit}</strong>
+              </span>
               <span>•</span>
-              <span>Launched: <strong className="text-cyan-300">{selectedModel.specs.launchYear}</strong></span>
+              <span>
+                {lang === 'si' ? 'දියත් කළේ:' : lang === 'ta' ? 'ஏவப்பட்டது:' : 'Launched:'}{' '}
+                <strong className="text-cyan-300">{selectedModel.specs.launchYear}</strong>
+              </span>
               <span>•</span>
-              <span>Scale: <strong className="text-cyan-300">{selectedModel.specs.dimensions}</strong></span>
+              <span>
+                {lang === 'si' ? 'සැබෑ ප්‍රමාණය:' : lang === 'ta' ? 'அளவு:' : 'Real Size:'}{' '}
+                <strong className="text-cyan-300">{selectedModel.specs.dimensions}</strong>
+              </span>
             </div>
           )}
         </div>
 
         <div className="flex items-center gap-3 text-xs font-mono text-ink-3 shrink-0">
           <div className="text-right">
-            <span className="text-[10px] text-ink-4 block uppercase">AR Standard</span>
-            <span className="text-cyan-300 font-bold">WebXR / Quick-Look</span>
+            <span className="text-[10px] text-ink-4 block uppercase">
+              {lang === 'si' ? 'කැමරා AR' : lang === 'ta' ? 'கேமரா AR' : 'Room AR'}
+            </span>
+            <span className="text-cyan-300 font-bold">Android · iPhone · iPad</span>
           </div>
         </div>
       </div>

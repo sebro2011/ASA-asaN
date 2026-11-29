@@ -24,8 +24,9 @@ import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { PosterEarth } from './PosterEarth';
+import ErrorBoundary from '../../ui/ErrorBoundary';
 import { useDevicePerformance } from '../../hooks/useDevicePerformance';
-import { getHeroEarthConfig, type HeroEarthConfig } from '../../three/earthConfig';
+import { EARTH_TEXTURES, getHeroEarthConfig, type HeroEarthConfig } from '../../three/earthConfig';
 import AdaptiveFpsMonitor from '../../three/AdaptiveFpsMonitor';
 import {
   createManagedShaderMaterial,
@@ -159,10 +160,12 @@ function Planet({ config, reducedMotion, pointerRef }: PlanetProps) {
   const planetRef = useRef<THREE.Group>(null);
   const cloudsRef = useRef<THREE.Mesh>(null);
 
-  const [day, night, cloud] = useLoader(THREE.TextureLoader, [
+  const [day, night, cloud, normalMap, specularMap] = useLoader(THREE.TextureLoader, [
     config.dayTexture,
     config.nightTexture,
     config.cloudTexture,
+    EARTH_TEXTURES.normal,
+    EARTH_TEXTURES.specular,
   ]);
 
   useEffect(() => {
@@ -173,9 +176,15 @@ function Planet({ config, reducedMotion, pointerRef }: PlanetProps) {
       texture.wrapS = THREE.RepeatWrapping;
       texture.needsUpdate = true;
     });
+    [normalMap, specularMap].forEach((texture) => {
+      texture.colorSpace = THREE.NoColorSpace;
+      texture.anisotropy = maxAnisotropy;
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.needsUpdate = true;
+    });
     cloud.premultiplyAlpha = false;
     invalidate();
-  }, [day, night, cloud, config.anisotropy, gl, invalidate]);
+  }, [day, night, cloud, normalMap, specularMap, config.anisotropy, gl, invalidate]);
 
   const sunDirection = useMemo(() => new THREE.Vector3(-0.56, 0.28, 0.78).normalize(), []);
 
@@ -188,17 +197,23 @@ function Planet({ config, reducedMotion, pointerRef }: PlanetProps) {
           uDay: day,
           uNight: night,
           uClouds: cloud,
+          uNormalMap: normalMap,
+          uSpecularMap: specularMap,
           uSunDirection: sunDirection,
           uCloudOffsetU: 0,
           uCloudShadowStrength: config.cloudShadowStrength,
           uReliefStrength: config.reliefStrength,
           uOceanSpecularStrength: config.oceanSpecularStrength,
+          uHasNormalMap: config.reliefStrength > 0 ? 1.0 : 0.0,
+          uHasSpecularMap: 1.0,
         }),
       }),
     [
       day,
       night,
       cloud,
+      normalMap,
+      specularMap,
       sunDirection,
       config.cloudShadowStrength,
       config.reliefStrength,
@@ -382,50 +397,52 @@ export default function OrbitalEarth({ className = '', still = false }: OrbitalE
       {/* Deep-space atmospheric backdrop keeps planet transitions seamless against void. */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_72%_58%,rgba(28,104,196,0.34),rgba(5,9,18,0)_64%)]" />
       {showCanvas ? (
-        <Canvas
-          className="!absolute inset-0"
-          flat
-          dpr={[config.dpr[0], Math.min(config.dpr[1], adaptiveDprMax)]}
-          frameloop={activeFrameloop}
-          camera={{ position: [0, 0.05, 2.42], fov: 36 }}
-          gl={{
-            antialias: config.antialias,
-            alpha: true,
-            powerPreference: 'high-performance',
-          }}
-          onCreated={({ gl }) => {
-            gl.setClearColor(0x000000, 0);
-            cleanupCanvasRef.current?.();
-            const domElement = gl.domElement;
-            const handleLost = (event: Event) => {
-              event.preventDefault();
-              setContextLost(true);
-            };
-            const handleRestored = () => {
-              setContextLost(false);
-            };
-            domElement.addEventListener('webglcontextlost', handleLost, false);
-            domElement.addEventListener('webglcontextrestored', handleRestored, false);
-            cleanupCanvasRef.current = () => {
-              domElement.removeEventListener('webglcontextlost', handleLost, false);
-              domElement.removeEventListener('webglcontextrestored', handleRestored, false);
-            };
-          }}
-        >
-          <AdaptiveFpsMonitor
-            initialTier={gpuTier}
-            enabled={activeFrameloop === 'always'}
-            onAdjust={(snap) => setAdaptiveDprMax(snap.budget.maxDpr)}
-          />
-          <Suspense fallback={null}>
-            <OrbitalStarfield count={config.starCount} reducedMotion={reducedMotion || still} />
-            <Planet
-              config={config}
-              reducedMotion={reducedMotion || still}
-              pointerRef={pointerRef}
+        <ErrorBoundary fallback={<PosterEarth />}>
+          <Canvas
+            className="!absolute inset-0"
+            flat
+            dpr={[config.dpr[0], Math.min(config.dpr[1], adaptiveDprMax)]}
+            frameloop={activeFrameloop}
+            camera={{ position: [0, 0.05, 2.42], fov: 36 }}
+            gl={{
+              antialias: config.antialias,
+              alpha: true,
+              powerPreference: 'high-performance',
+            }}
+            onCreated={({ gl }) => {
+              gl.setClearColor(0x000000, 0);
+              cleanupCanvasRef.current?.();
+              const domElement = gl.domElement;
+              const handleLost = (event: Event) => {
+                event.preventDefault();
+                setContextLost(true);
+              };
+              const handleRestored = () => {
+                setContextLost(false);
+              };
+              domElement.addEventListener('webglcontextlost', handleLost, false);
+              domElement.addEventListener('webglcontextrestored', handleRestored, false);
+              cleanupCanvasRef.current = () => {
+                domElement.removeEventListener('webglcontextlost', handleLost, false);
+                domElement.removeEventListener('webglcontextrestored', handleRestored, false);
+              };
+            }}
+          >
+            <AdaptiveFpsMonitor
+              initialTier={gpuTier}
+              enabled={activeFrameloop === 'always'}
+              onAdjust={(snap) => setAdaptiveDprMax(snap.budget.maxDpr)}
             />
-          </Suspense>
-        </Canvas>
+            <Suspense fallback={null}>
+              <OrbitalStarfield count={config.starCount} reducedMotion={reducedMotion || still} />
+              <Planet
+                config={config}
+                reducedMotion={reducedMotion || still}
+                pointerRef={pointerRef}
+              />
+            </Suspense>
+          </Canvas>
+        </ErrorBoundary>
       ) : (
         <PosterEarth />
       )}

@@ -11,7 +11,8 @@
  * It is not modified — `src/explore/ExploreApp.tsx` is the original tab shell
  * with the URL now owned by the router.
  */
-import { lazy, Suspense, useEffect, type LazyExoticComponent, type ReactElement } from 'react';
+import { Suspense, useEffect, type LazyExoticComponent, type ReactElement } from 'react';
+import { lazyWithRetry } from './lib/lazyWithRetry';
 import { useTranslation } from 'react-i18next';
 import { navigate, normalisePath, useNavigate, useRoute, type AppRoute } from './app/router';
 import AppShell from './app/AppShell';
@@ -25,29 +26,29 @@ import { PosterEarth } from './components/hero/PosterEarth';
 import ErrorBoundary from './ui/ErrorBoundary';
 import SurfaceErrorFallback from './ui/SurfaceErrorFallback';
 
-const ExploreApp = lazy(() => import('./explore/ExploreAppRoute'));
+const ExploreApp = lazyWithRetry(() => import('./explore/ExploreAppRoute'));
 // Chat carries the markdown chunk; keep account/search/settings/profile lazy too.
-const ProfileSurface = lazy(() => import('./workspace/profile/ProfileSurface'));
-const SearchSurface = lazy(() => import('./workspace/search/SearchSurface'));
-const SettingsSurface = lazy(() => import('./workspace/settings/SettingsSurface'));
+const ProfileSurface = lazyWithRetry(() => import('./workspace/profile/ProfileSurface'));
+const SearchSurface = lazyWithRetry(() => import('./workspace/search/SearchSurface'));
+const SettingsSurface = lazyWithRetry(() => import('./workspace/settings/SettingsSurface'));
 
-const ChatSurface = lazy(() => import('./workspace/chat/ChatSurface'));
+const ChatSurface = lazyWithRetry(() => import('./workspace/chat/ChatSurface'));
 // The news surface fetches two feeds; keep it out of the workspace entry chunk.
-const NewsSurface = lazy(() => import('./workspace/news/NewsSurface'));
+const NewsSurface = lazyWithRetry(() => import('./workspace/news/NewsSurface'));
 
 // Astronomy modules: one lazy chunk each, so a reader who never opens a module
 // never downloads its surface.
-const MissionsSurface = lazy(() => import('./workspace/modules/surfaces').then((m) => ({ default: m.MissionsSurface })));
-const ObservationLogsSurface = lazy(() => import('./workspace/modules/surfaces').then((m) => ({ default: m.ObservationLogsSurface })));
-const ResearchJournalSurface = lazy(() => import('./workspace/modules/surfaces').then((m) => ({ default: m.ResearchJournalSurface })));
-const DeepSkyResearchSurface = lazy(() => import('./workspace/modules/surfaces').then((m) => ({ default: m.DeepSkyResearchSurface })));
-const ObservingPlanSurface = lazy(() => import('./workspace/modules/surfaces').then((m) => ({ default: m.ObservingPlanSurface })));
-const OrbitLabSurface = lazy(() => import('./workspace/modules/OrbitLabSurface'));
-const StarLibrarySurface = lazy(() => import('./workspace/modules/StarLibrarySurface'));
+const MissionsSurface = lazyWithRetry(() => import('./workspace/modules/surfaces').then((m) => ({ default: m.MissionsSurface })));
+const ObservationLogsSurface = lazyWithRetry(() => import('./workspace/modules/surfaces').then((m) => ({ default: m.ObservationLogsSurface })));
+const ResearchJournalSurface = lazyWithRetry(() => import('./workspace/modules/surfaces').then((m) => ({ default: m.ResearchJournalSurface })));
+const DeepSkyResearchSurface = lazyWithRetry(() => import('./workspace/modules/surfaces').then((m) => ({ default: m.DeepSkyResearchSurface })));
+const ObservingPlanSurface = lazyWithRetry(() => import('./workspace/modules/surfaces').then((m) => ({ default: m.ObservingPlanSurface })));
+const OrbitLabSurface = lazyWithRetry(() => import('./workspace/modules/OrbitLabSurface'));
+const StarLibrarySurface = lazyWithRetry(() => import('./workspace/modules/StarLibrarySurface'));
 // The L.I.F.E. engine surface (memory, skills, verification, security, benchmarks).
-const IntelligenceSurface = lazy(() => import('./workspace/intelligence/IntelligenceSurface'));
+const IntelligenceSurface = lazyWithRetry(() => import('./workspace/intelligence/IntelligenceSurface'));
 // COSMORA API Guardian: operational dashboard for dependency diagnostics.
-const GuardianSurface = lazy(() => import('./workspace/guardian/GuardianSurfaceRoute'));
+const GuardianSurface = lazyWithRetry(() => import('./workspace/guardian/GuardianSurfaceRoute'));
 
 const MODULE_SURFACES: Partial<Record<AppRoute['name'], LazyExoticComponent<() => ReactElement>>> = {
   projects: MissionsSurface,

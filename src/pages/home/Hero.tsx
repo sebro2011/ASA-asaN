@@ -17,8 +17,9 @@ import type { TabId } from '../../ui/navigation';
 import { Button } from '../../ui/primitives';
 import ErrorBoundary from '../../ui/ErrorBoundary';
 import { PosterEarth } from '../../components/hero/PosterEarth';
+import { lazyWithRetry } from '../../lib/lazyWithRetry';
 
-const OrbitalEarth = React.lazy(() => import('../../components/hero/OrbitalEarth'));
+const OrbitalEarth = lazyWithRetry(() => import('../../components/hero/OrbitalEarth'));
 
 export default function HomeHero({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   const { t } = useTranslation();

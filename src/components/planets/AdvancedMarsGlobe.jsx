@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useMemo } from 'react';
+import React, { useEffect, useRef, useMemo, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -102,6 +102,37 @@ export function AdvancedMarsGlobe({
     return { marsTexture: marsTex, bumpTexture: bumpTex };
   }, []);
 
+  const [nasaMarsTex, setNasaMarsTex] = useState(null);
+
+  useEffect(() => {
+    let mounted = true;
+    let owned = null;
+    const loader = new THREE.TextureLoader();
+    loader.load(
+      '/textures/mars.jpg',
+      (tex) => {
+        if (!mounted) {
+          tex.dispose();
+          return;
+        }
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.needsUpdate = true;
+        owned = tex;
+        setNasaMarsTex(tex);
+      },
+      undefined,
+      () => {
+        // Keep procedural fallback
+      }
+    );
+    return () => {
+      mounted = false;
+      owned?.dispose();
+    };
+  }, []);
+
   // Verified BackSide inward-normal Fresnel & sun-wrap dust atmosphere shader
   const atmosphereMaterial = useMemo(() => {
     return new THREE.ShaderMaterial({
@@ -110,8 +141,9 @@ export function AdvancedMarsGlobe({
       uniforms: {
         uSunDirection: { value: sunDirection.clone() },
         uDayColor: { value: new THREE.Color(atmosphereColor) },
-        uRimColor: { value: new THREE.Color('#fdba74') },
-        uPower: { value: 3.1 },
+        uHorizonColor: { value: new THREE.Color('#fdba74') },
+        uNightColor: { value: new THREE.Color('#220e08') },
+        uFalloff: { value: 2.4 },
         uIntensity: { value: 0.92 },
       },
       blending: THREE.AdditiveBlending,
@@ -145,17 +177,19 @@ export function AdvancedMarsGlobe({
     }
   });
 
+  const activeMarsMap = nasaMarsTex || marsTexture;
+
   return (
-    <group>
+    <group rotation={[0.06, 0, 0.439]}>
       {/* Planetary Sphere with Day/Night Diffuse + Bump Lighting */}
       <mesh ref={marsRef}>
         <sphereGeometry args={[radius, segments, segments]} />
         <meshStandardMaterial
-          map={marsTexture}
-          bumpMap={bumpTexture}
-          bumpScale={0.06}
-          roughness={0.82}
-          metalness={0.08}
+          map={activeMarsMap}
+          bumpMap={nasaMarsTex || bumpTexture}
+          bumpScale={0.064}
+          roughness={0.83}
+          metalness={0.03}
         />
       </mesh>
 
