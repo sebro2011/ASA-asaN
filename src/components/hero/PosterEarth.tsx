@@ -12,9 +12,9 @@
 
 import { memo } from 'react';
 
-export const HERO_EARTH_IMAGE_SRC = '/textures/earth/earth-day-1024.jpg';
+export const HERO_EARTH_IMAGE_SRC = '/textures/earth/earth-day-1024.webp';
 export const HERO_EARTH_IMAGE_SRCSET =
-  '/textures/earth/earth-day-1024.jpg 1024w, /textures/earth/earth-day.jpg 2048w';
+  '/textures/earth/earth-day-1024.webp 1024w, /textures/earth/earth-day.webp 2048w';
 export const HERO_EARTH_IMAGE_SIZES = '(max-width: 640px) 92vw, 62vw';
 export const HERO_EARTH_IMAGE_WIDTH = 1024;
 export const HERO_EARTH_IMAGE_HEIGHT = 512;
@@ -34,17 +34,24 @@ export const PosterEarth = memo(function PosterEarth({ className = '' }: { class
           WebkitMaskImage: 'radial-gradient(circle at 50% 50%, black 58%, transparent 72%)'
         }}
       >
-        <img
-          src="/textures/earth/earth-day-1024.jpg"
-          srcSet="/textures/earth/earth-day-1024.jpg 1024w, /textures/earth/earth-day.jpg 2048w"
-          sizes="(max-width: 640px) 92vw, 62vw"
-          width={1024}
-          height={512}
-          fetchPriority="high"
-          decoding="async"
-          alt=""
-          className="h-full w-full object-cover object-center"
-        />
+        <picture>
+          <source
+            srcSet="/textures/earth/earth-day-1024.webp 1024w, /textures/earth/earth-day.webp 2048w"
+            sizes="(max-width: 640px) 92vw, 62vw"
+            type="image/webp"
+          />
+          <img
+            src="/textures/earth/earth-day-1024.webp"
+            srcSet="/textures/earth/earth-day-1024.webp 1024w, /textures/earth/earth-day.webp 2048w"
+            sizes="(max-width: 640px) 92vw, 62vw"
+            width={1024}
+            height={512}
+            fetchPriority="high"
+            decoding="async"
+            alt=""
+            className="h-full w-full object-cover object-center"
+          />
+        </picture>
         <div className="pointer-events-none absolute inset-0 rounded-full shadow-[inset_16px_14px_46px_rgba(125,211,252,0.42),inset_-62px_-44px_110px_rgba(2,6,16,0.92)]" />
       </div>
 

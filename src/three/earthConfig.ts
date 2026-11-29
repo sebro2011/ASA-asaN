@@ -10,13 +10,15 @@
 import type { QualityProfile } from './quality';
 
 export const EARTH_TEXTURES = {
-  dayStandard: '/textures/earth/earth-day.jpg',
-  dayLite: '/textures/earth/earth-day-1024.jpg',
-  day1024: '/textures/earth/earth-day-1024.jpg',
-  night: '/textures/earth/earth-night.jpg',
+  // WebP is ~30-60% smaller than JPEG and universally supported on evergreen browsers (Chrome/Edge/Firefox/Safari 14+)
+  dayStandard: '/textures/earth/earth-day.webp',
+  dayLite: '/textures/earth/earth-day-1024.webp',
+  day1024: '/textures/earth/earth-day-1024.webp',
+  night: '/textures/earth/earth-night.webp',
   clouds: '/textures/earth/earth-clouds.webp',
-  normal: '/textures/earth/earth-normal.jpg',
-  specular: '/textures/earth/earth-specular.jpg',
+  normal: '/textures/earth/earth-normal.webp',
+  specular: '/textures/earth/earth-specular.webp',
+  // JPEG fallbacks retained in public/ for older UA, but not referenced from code
 } as const;
 
 export interface HeroEarthConfig {

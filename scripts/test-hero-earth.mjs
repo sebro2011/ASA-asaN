@@ -161,7 +161,8 @@ test('getHeroEarthConfig scales monotonically across all 4 GPU tiers', () => {
   assert.equal(c1.reliefStrength, 0, 'tier-1 skips extra micro-relief surface taps');
   assert.equal(c1.enableParallax, false, 'tier-1 mobile disables pointer parallax');
 
-  assert.equal(c2.dayTexture, EARTH_TEXTURES.dayStandard);
+  // Perf: tier-2 intentionally uses dayLite (40KB WebP) for LCP — dayStandard (328KB) only on tier-3 desktop ultra
+  assert.equal(c2.dayTexture, EARTH_TEXTURES.dayLite);
   assert.ok(c2.cloudShadowStrength > 0 && c2.reliefStrength > 0);
   assert.equal(c2.enableParallax, true);
 

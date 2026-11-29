@@ -348,7 +348,7 @@ test('QA-4: theme-boot.js injects matching responsive Hero Earth preload only on
   const appSrc = stripComments(readFileSync('src/App.tsx', 'utf8'));
   assert.match(appSrc, /showHeroPoster\s*=\s*tab\s*===\s*'home'/);
   assert.match(appSrc, /<PosterEarth\s*\/>/);
-  assert.match(appSrc, /lazy\(\(\)\s*=>\s*import\('\.\/explore\/ExploreApp'\)\)/);
+  assert.match(appSrc, /(?:lazy|lazyWithRetry)\(\(\)\s*=>\s*import\('\.\/explore\/ExploreApp/);
 });
 
 /* ------------------------------ QA-5: Explicit AR Camera Activation */
