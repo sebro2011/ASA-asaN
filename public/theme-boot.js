@@ -31,10 +31,10 @@
       var preload = document.createElement('link');
       preload.setAttribute('rel', 'preload');
       preload.setAttribute('as', 'image');
-      preload.setAttribute('href', '/textures/earth/earth-day-1024.jpg');
+      preload.setAttribute('href', '/textures/earth/earth-day-1024.webp');
       preload.setAttribute(
         'imagesrcset',
-        '/textures/earth/earth-day-1024.jpg 1024w, /textures/earth/earth-day.jpg 2048w'
+        '/textures/earth/earth-day-1024.webp 1024w, /textures/earth/earth-day.webp 2048w'
       );
       preload.setAttribute('imagesizes', '(max-width: 640px) 92vw, 62vw');
       preload.setAttribute('fetchpriority', 'high');

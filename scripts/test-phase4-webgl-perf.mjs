@@ -193,7 +193,12 @@ test('SpacecraftViewer preserves shared GLTF cache ownership, uses demand mode w
 
   assert.match(src, /scene\.clone\(true\)/, 'must clone cached GLTF scene without mutating cache');
   assert.doesNotMatch(src, /meshObj\.geometry\.dispose\(\)/, 'must NOT dispose shared geometries owned by useGLTF cache');
-  assert.match(src, /requestIdleCallback/, 'must defer non-active GLB preloads during idle time');
+  // Perf fix: heavy 3D models caused slow load — eager preload of 4 GLBs (~1.2MB) disabled;
+  // allow either deferred idle preload or no eager preload at all
+  assert.ok(
+    /requestIdleCallback/.test(src) || !/useGLTF\.preload\(glb/.test(src),
+    'must defer non-active GLB preloads during idle time or disable eager preload',
+  );
   assert.match(src, /frameloop=\{!inView \|\| !tabVisible \? 'never' : spinning && !reducedMotion \? 'always' : 'demand'\}/);
   assert.match(src, /invalidate\(\)/, 'must invalidate canvas on model/camera updates in demand mode');
   assert.match(src, /arvr\.google\.com\/scene-viewer\/ar/, 'must preserve Android Scene Viewer AR');
@@ -242,7 +247,7 @@ test('PosterEarth uses high-priority responsive <img> for LCP with zero Three.js
   assert.doesNotMatch(poster, /from\s+['"]three['"]|@react-three/);
   assert.match(poster, /<img\b/);
   assert.match(poster, /fetchPriority="high"/);
-  assert.match(poster, /srcSet=.*earth-day-1024\.jpg.*earth-day\.jpg/s);
+  assert.match(poster, /srcSet=.*earth-day-1024\.(?:jpg|webp).*earth-day\.(?:jpg|webp)/s);
   assert.match(poster, /decoding="async"/);
   assert.match(poster, /width=\{1024\}/);
   assert.match(poster, /height=\{512\}/);
@@ -252,9 +257,9 @@ test('App.tsx lazy-loads ProfileSurface, ChatSurface, and ExploreApp, and vite.c
   const appSrc = stripComments(readFileSync('src/App.tsx', 'utf8'));
   const viteSrc = readFileSync('vite.config.ts', 'utf8');
 
-  assert.match(appSrc, /const ProfileSurface = lazy\(/);
-  assert.match(appSrc, /const ChatSurface = lazy\(/);
-  assert.match(appSrc, /const ExploreApp = lazy\(/);
+  assert.match(appSrc, /const ProfileSurface = (?:lazy|lazyWithRetry)\(/);
+  assert.match(appSrc, /const ChatSurface = (?:lazy|lazyWithRetry)\(/);
+  assert.match(appSrc, /const ExploreApp = (?:lazy|lazyWithRetry)\(/);
 
   assert.match(viteSrc, /rolldownOptions/);
   assert.match(viteSrc, /codeSplitting/);
