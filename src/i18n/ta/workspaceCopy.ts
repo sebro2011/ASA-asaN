@@ -512,7 +512,7 @@ export const workspaceCopyTa: Copy = {
   wsLogsNote: 'நீங்கள் கண்டது, எந்தக் கருவியால். NOVA உங்களுக்காக seeing மதிப்பை ஒருபோதும் ஊகிக்காது.',
   wsFieldDate: 'தேதி',
   wsFieldInstrument: 'கருவி',
-  wsFieldSeeing: 'Seeing',
+  wsFieldSeeing: 'வளிமண்டலத் தெளிவு',
   wsFieldNotes: 'குறிப்புகள், முடிவுகள்',
 
   wsJournalNote: 'உங்கள் வார்த்தைகளும் நீங்கள் பட்டியலிடும் மூலங்களும்; மேற்கோள் எதுவும் உங்களுக்காக உருவாக்கப்படுவதில்லை.',

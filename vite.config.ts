@@ -10,6 +10,41 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig(({ mode }) => {
   const isProduction = mode === 'production' || process.env.NODE_ENV === 'production';
   return {
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'vendor-react',
+                test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                priority: 30,
+              },
+              {
+                name: 'vendor-supabase',
+                test: /node_modules[\\/]@supabase[\\/]/,
+                priority: 25,
+              },
+              {
+                name: 'vendor-i18n',
+                test: /node_modules[\\/](i18next|react-i18next)[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'vendor-highlight',
+                test: /node_modules[\\/](highlight\.js|lowlight|rehype-highlight)[\\/]/,
+                priority: 20,
+              },
+              {
+                name: 'vendor-markdown',
+                test: /node_modules[\\/](react-markdown|remark-|rehype-|unified|mdast-|hast-|micromark|unist-|vfile|property-information|comma-separated-tokens|space-separated-tokens|decode-named-character-reference|character-entities)/,
+                priority: 15,
+              },
+            ],
+          },
+        },
+      },
+    },
     define: {
       'process.env.NODE_ENV': JSON.stringify(isProduction ? 'production' : (process.env.NODE_ENV || 'production')),
     },
@@ -17,40 +52,107 @@ export default defineConfig(({ mode }) => {
       react(), 
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
+        // Prompt-driven updates (Phase 8B): waiting workers never skipWaiting or
+        // reload silently mid-session; users confirm via PwaStatusBanner so unsaved
+        // Chat, Forge, Earth Lab, and Workspace drafts stay protected.
+        registerType: 'prompt',
         // `auto` injects an inline registration script into index.html, which is
         // the other reason script-src needed 'unsafe-inline'. An external
-        // /registerSW.js keeps the CSP at 'self'.
+        // /registerSW.js keeps the CSP at 'self' and is the single authoritative
+        // Service Worker registrar.
         injectRegister: 'script',
-        includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'manifest.json'],
+        includeAssets: ['favicon.ico', 'manifest.json'],
         manifest: false, // Use public/manifest.json directly
         workbox: {
+          cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           // Navigations fall back to the cached app shell. That must never apply
           // to the API: otherwise opening /api/nova/config in a tab (or curling
           // it from a browser session) returns index.html instead of JSON, which
           // is exactly how a healthy endpoint looks broken.
           navigateFallbackDenylist: [/^\/api\//],
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,json}'],
-          // The social preview is fetched by crawlers, never by the app, so it has
-          // no business in the offline precache (it is also the largest image).
-          globIgnores: ['**/brand/og-image.png'],
+          // Exclude legacy `.woff` (superseded by `.woff2` on all evergreen browsers)
+          // so mobile install does not download duplicate webfonts.
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,json}'],
+          // Keep install-time precache lean (target <= 4.5 MiB):
+          //  - crawler-only og-image, archived legacy brand icons, standalone.html
+          //  - heavyweight on-demand 3D/AR/WebGL chunks (cached immediately on first
+          //    use via the `cosmora-ondemand-assets` runtime CacheFirst route below).
+          globIgnores: [
+            '**/brand/og-image.png',
+            '**/brand/legacy/**',
+            'standalone.html',
+            // Duplicate root icon copies already satisfied by brand/icon-192.png & brand/icon-512.png in manifest.json
+            'logo.png',
+            'pwa-512x512.png',
+            'pwa-192x192.png',
+            // Heavyweight on-demand 3D, AR, mapping, charting & syntax-highlighting chunks
+            // (cached immediately on first use via `cosmora-ondemand-assets` CacheFirst below).
+            'assets/three.module-*.js',
+            'assets/model-viewer-*.js',
+            'assets/Space3DViewer-*.js',
+            'assets/react-three-fiber*.js',
+            'assets/proceduralTextures-*.js',
+            'assets/CelestialLab3D-*.js',
+            'assets/SpaceLab3D-*.js',
+            'assets/ARStarMap-*.js',
+            'assets/ARPlanetViewer-*.js',
+            'assets/ArModelViewer-*.js',
+            'assets/AdvancedMarsGlobe-*.js',
+            'assets/Globe3D-*.js',
+            'assets/BarChart-*.js',
+            'assets/leaflet-src-*.js',
+            'assets/vendor-highlight-*.js',
+            'assets/vendor-markdown-*.js',
+          ],
           runtimeCaching: [
             {
-              // The three home-page tiles keep their own provenance-aware cache
-              // (`withLastKnown` in src/pages/home/homeData.ts) which labels a
-              // saved value CACHED and carries its retrieval time. A second,
-              // silent cache in the worker can only contradict that label — and
-              // when it holds a stale or poisoned entry it turns a working
-              // endpoint into "UNAVAILABLE". NetworkOnly leaves the network as
-              // the single source, so a failure is a real failure and the app —
-              // not the worker — decides what to show. First match wins, so this
-              // must stay above the caching routes below.
+              // First match wins, so this must stay above every caching route.
+              // 1) Home-page tiles (`/api/apod`, `/api/iss`, `/api/asteroids/neows`)
+              //    keep their own provenance-aware cache (`withLastKnown`) that
+              //    explicitly labels cached data and its retrieval time.
+              // 2) Private, authenticated, AI, health, config, and live hotspot
+              //    endpoints must NEVER be stored in Service Worker caches so
+              //    private responses or stale health/hotspot states cannot leak
+              //    or masquerade as live data.
               urlPattern: ({ url }) =>
                 url.pathname === '/api/apod' ||
                 url.pathname === '/api/iss' ||
-                url.pathname === '/api/asteroids/neows',
+                url.pathname === '/api/asteroids/neows' ||
+                url.pathname === '/api/health' ||
+                url.pathname === '/api/translate' ||
+                url.pathname === '/api/gemini-live-token' ||
+                url.pathname === '/api/earth/power' ||
+                url.pathname === '/api/earth/health' ||
+                url.pathname === '/api/earth/analyst' ||
+                url.pathname.startsWith('/api/earth/firms') ||
+                url.pathname.startsWith('/api/nova/') ||
+                url.pathname.startsWith('/api/workspace/') ||
+                url.pathname.startsWith('/api/community/') ||
+                url.pathname.startsWith('/api/guardian/') ||
+                url.pathname.startsWith('/api/forge/') ||
+                url.pathname.startsWith('/api/youtube/'),
               handler: 'NetworkOnly'
+            },
+            {
+              // Hashed on-demand JS/CSS chunks excluded from install-time precache
+              // (3D/AR/WebGL views) are immutable and cached immediately on first use
+              // so returning offline works without bloating initial mobile install.
+              urlPattern: ({ url, request }) =>
+                url.origin === self.location.origin &&
+                url.pathname.startsWith('/assets/') &&
+                (request.destination === 'script' || request.destination === 'style'),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'cosmora-ondemand-assets',
+                expiration: {
+                  maxEntries: 60,
+                  maxAgeSeconds: 60 * 60 * 24 * 30 // 30 days
+                },
+                cacheableResponse: {
+                  statuses: [0, 200]
+                }
+              }
             },
             {
               // POWER responses carry retrieval timestamps and have their own

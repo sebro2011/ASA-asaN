@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { a11yLabel } from '../lib/a11yLabels';
 import { isSafeModelUrl, SPACECRAFT_CATALOG } from '../three/spacecraftCatalog';
+import { GlassModal } from '../ui/GlassModal';
 
 /**
  * Static constants defined OUTSIDE the component render cycle
@@ -169,6 +170,14 @@ export function ArModelViewer({
   const [isRotating, setIsRotating] = useState(autoRotate);
 
   const modelViewerRef = useRef(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return undefined;
@@ -324,10 +333,12 @@ export function ArModelViewer({
       return;
     }
     import('@google/model-viewer')
-      .then(() => setIsScriptLoaded(true))
+      .then(() => {
+        if (isMountedRef.current) setIsScriptLoaded(true);
+      })
       .catch((err) => {
         console.warn('[ArModelViewer] model-viewer retry failed:', err);
-        setViewerLoadError(true);
+        if (isMountedRef.current) setViewerLoadError(true);
       });
   }, []);
 
@@ -668,69 +679,61 @@ export function ArModelViewer({
         </div>
       </div>
 
-      {/* Desktop QR Modal for Instant Mobile Phone Testing */}
-      {showQrModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 glass flex items-center justify-center p-4">
-          <div className="bg-surface/90 border border-cyan-500/40 rounded-3xl p-6 max-w-md w-full space-y-4 shadow-2xl relative text-center">
-            <button
-              type="button"
-              aria-label={a11yLabel('close', lang)}
-              onClick={() => setShowQrModal(false)}
-              className="absolute top-4 right-4 text-ink-3 hover:text-ink font-mono text-sm cursor-pointer"
-            >
-              ✕
-            </button>
+      {/* Desktop QR Modal for Instant Mobile Phone Testing (migrated to centralized GlassModal) */}
+      <GlassModal
+        open={showQrModal}
+        onClose={() => setShowQrModal(false)}
+        size="sm"
+        title="Scan with Smartphone Camera"
+        description="iOS Quick Look · Android Scene Viewer · WebXR"
+        closeLabel={a11yLabel('close', lang)}
+        icon={
+          <div className="grid h-10 w-10 place-items-center rounded-[12px] border border-cyan-400/40 bg-cyan-500/20 text-cyan-300">
+            <Camera className="h-5 w-5" aria-hidden="true" />
+          </div>
+        }
+      >
+        <div className="space-y-4 overflow-y-auto p-5 text-center">
+          <p className="font-mono text-xs leading-relaxed text-ink-3">
+            Point your iPhone (iOS Quick Look) or Android (Scene Viewer / WebXR) camera at this QR code to view the 3D model in your physical room:
+          </p>
 
-            <div className="w-12 h-12 rounded-[14px] bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 flex items-center justify-center mx-auto shadow-lg shadow-cyan-950/50">
-              <Camera className="w-6 h-6" />
-            </div>
-
-            <div className="space-y-1">
-              <h3 className="font-display font-bold text-lg text-white">
-                Scan with Smartphone Camera
-              </h3>
-              <p className="text-xs text-ink-3 font-mono">
-                Point your iPhone (iOS Quick Look) or Android (Scene Viewer / WebXR) camera at this QR code to view the 3D model in your physical room:
+          {qrImageFailed ? (
+            <div className="mx-auto inline-block w-56 rounded-[14px] bg-white p-4 shadow-2xl">
+              <p className="break-all font-mono text-[11px] leading-relaxed text-slate-700">
+                {mobileArUrl}
+              </p>
+              <p className="mt-2 font-mono text-[10px] text-slate-500">
+                Open this address on your phone to launch the AR viewer.
               </p>
             </div>
-
-            {qrImageFailed ? (
-              <div className="p-4 bg-white rounded-[14px] inline-block shadow-2xl mx-auto w-56">
-                <p className="text-[11px] font-mono text-slate-700 break-all leading-relaxed">
-                  {mobileArUrl}
-                </p>
-                <p className="mt-2 text-[10px] font-mono text-slate-500">
-                  Open this address on your phone to launch the AR viewer.
-                </p>
-              </div>
-            ) : (
-              <div className="p-4 bg-white rounded-[14px] inline-block shadow-2xl mx-auto">
-                <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(mobileArUrl)}`}
-                  alt="Mobile AR Projector QR Code"
-                  className="w-48 h-48 block"
-                  onError={() => setQrImageFailed(true)}
-                />
-              </div>
-            )}
-
-            <div className="flex items-center justify-center">
-              <button
-                type="button"
-                onClick={handleCopyLink}
-                className="inline-flex items-center gap-1.5 rounded-[10px] border border-cyan-500/40 bg-cyan-500/15 px-3 py-1.5 font-mono text-xs text-cyan-200 hover:bg-cyan-500/25 transition cursor-pointer"
-              >
-                {copiedLink ? <Check className="w-3.5 h-3.5 text-signal" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedLink ? 'Copied AR URL' : 'Copy AR Link'}</span>
-              </button>
+          ) : (
+            <div className="mx-auto inline-block rounded-[14px] bg-white p-4 shadow-2xl">
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(mobileArUrl)}`}
+                alt="Mobile AR Projector QR Code"
+                className="block h-48 w-48"
+                onError={() => setQrImageFailed(true)}
+              />
             </div>
+          )}
 
-            <p className="text-[11px] font-mono text-cyan-300">
-              No app download required • Uses native browser WebXR
-            </p>
+          <div className="flex items-center justify-center">
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="lg-btn inline-flex min-h-10 items-center gap-1.5 rounded-[10px] border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2 font-mono text-xs text-cyan-200 hover:bg-cyan-500/25 cursor-pointer"
+            >
+              {copiedLink ? <Check className="h-3.5 w-3.5 text-signal" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+              <span>{copiedLink ? 'Copied AR URL' : 'Copy AR Link'}</span>
+            </button>
           </div>
+
+          <p className="font-mono text-[11px] text-cyan-300">
+            No app download required • Uses native browser WebXR
+          </p>
         </div>
-      )}
+      </GlassModal>
     </div>
   );
 }

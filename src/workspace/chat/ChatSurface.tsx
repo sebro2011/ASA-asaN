@@ -17,7 +17,7 @@
  *  - a message that could not be persisted is marked "not saved";
  *  - the model and provider that actually answered are recorded on the bubble.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Aperture,
@@ -46,17 +46,23 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthProvider';
 import { knowledgeRepo } from '../../data/repositories';
-import { Link, navigate, useRoute } from '../../app/router';
+import { Link, navigate, readForgeReturnPath, useRoute } from '../../app/router';
 import { useProviderConfig } from '../useProviderConfig';
 import {
   chatErrorKey,
+  classifyProviderStatus,
+  compactHistoryWindow,
   describeChatFailure,
   describeFallbackChain,
-  historyWindow,
   sendChat,
   type ChatProvider,
   type ChatTurn,
+  type ProviderChipKind,
 } from './chatClient';
+import {
+  formatCachedNasaCitationBlock,
+  groundQueryWithCachedNasa,
+} from './offlineGrounding';
 import { useConversations, useThread } from './useChatData';
 import { citedSources, withCitationReferences } from './citations';
 import { isChatLocalOnly } from './chatStorage';
@@ -76,7 +82,24 @@ import {
 import { DEEP_SCIENCE_PROMPT, SCIENCE_PROMPTS, type SciencePromptId } from './sciencePrompts';
 import { displayModelName } from '../../lib/modelLabels';
 import NovaOrb from '../home/NovaOrb';
-import ForgeSurface from '../../features/hypothesis-forge/ForgeSurface';
+import {
+  clearUnsavedDraft,
+  registerUnsavedDraft,
+} from '../../lib/pwaUpdate';
+const ForgeSurface = lazy(() => import('../../features/hypothesis-forge/ForgeSurfaceRoute'));
+
+function providerStatusChipKey(kind: ProviderChipKind): string {
+  switch (kind) {
+    case 'local-loopback':
+      return 'novaChipLocalLoopback';
+    case 'offline-bundled':
+      return 'novaChipOfflineEngine';
+    case 'fallback':
+      return 'novaChipFallbackActive';
+    default:
+      return 'novaChipLiveProvider';
+  }
+}
 
 /** Literal keys, so the shell test can verify all three languages. */
 function providerLabel(provider: ChatProvider, t: (key: string) => string): string {
@@ -175,8 +198,21 @@ export default function ChatSurface() {
 
   // Two modes share one NOVA assistant: the conversational astronomy chat and
   // the evidence-based investigation workspace. Neither replaces the other.
-  const [mode, setMode] = useState<'chat' | 'forge'>('chat');
+  // Deep links to `/forge` open Hypothesis Forge directly and stay in sync with
+  // browser history.
+  const [mode, setMode] = useState<'chat' | 'forge'>(() => (route.mode === 'forge' ? 'forge' : 'chat'));
   const [draft, setDraft] = useState('');
+
+  useEffect(() => {
+    if (draft.trim()) {
+      registerUnsavedDraft('nova-chat');
+    } else {
+      clearUnsavedDraft('nova-chat');
+    }
+    return () => {
+      clearUnsavedDraft('nova-chat');
+    };
+  }, [draft]);
   const [sending, setSending] = useState(false);
   const [includeSavedSources, setIncludeSavedSources] = useState(false);
   const [filter, setFilter] = useState('');
@@ -195,7 +231,13 @@ export default function ChatSurface() {
   const [apodState, setApodState] = useState<'idle' | 'loading' | 'error'>('idle');
   const [apodNotice, setApodNotice] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  // Session-scoped live announcements (QA7-1): opening a saved thread or
+  // switching conversations must keep historical replies/errors visible
+  // without re-announcing them as fresh in-session events.
+  const [liveStatus, setLiveStatus] = useState<{ id: string; text: string } | null>(null);
+  const [liveError, setLiveError] = useState<{ id: string; text: string } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const activeSendTargetRef = useRef<string | null>(null);
   const pendingRef = useRef(false);
   const copyTimer = useRef<number | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
@@ -218,6 +260,28 @@ export default function ChatSurface() {
   );
 
   useEffect(() => {
+    setMode(route.mode === 'forge' ? 'forge' : 'chat');
+  }, [route.mode]);
+
+  const openForge = useCallback(() => {
+    setMode('forge');
+    navigate('/forge');
+  }, []);
+
+  const exitForge = useCallback(() => {
+    setMode('chat');
+    navigate(readForgeReturnPath());
+  }, []);
+
+  useEffect(() => {
+    // Switching between existing threads resets live-region announcements so
+    // previous session events are not replayed on a different conversation.
+    if (conversationId && conversationId === activeSendTargetRef.current) return;
+    setLiveStatus(null);
+    setLiveError(null);
+  }, [conversationId]);
+
+  useEffect(() => {
     if (!available.includes(provider)) setProvider('auto');
   }, [available, provider]);
 
@@ -228,6 +292,13 @@ export default function ChatSurface() {
   useEffect(() => {
     writeThinkingPreference(thinking);
   }, [thinking]);
+
+  // Cancel any in-flight NOVA chat request when leaving the surface.
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const visible = conversations.items.filter((row) =>
     showArchived
@@ -296,62 +367,89 @@ export default function ChatSurface() {
       const controller = new AbortController();
       abortRef.current = controller;
 
-      const evidence = useSavedSources ? await retrieveEvidence(query) : [];
-      const result = await sendChat({
-        messages: history,
-        lang: locale.slice(0, 2),
-        evidence,
-        provider,
-        thinking: level,
-        signal: controller.signal,
-      });
-      abortRef.current = null;
-
-      if (!result.ok && result.code === 'ABORTED') {
-        // Nothing failed, so nothing is reported as an error: the transcript just
-        // records that the answer was stopped.
-        await thread.append({
-          role: 'assistant',
-          content: t('wsChatStopped'),
-          conversationId: targetId ?? undefined,
+      try {
+        const savedEvidence = useSavedSources ? await retrieveEvidence(query) : [];
+        const cachedNasa = groundQueryWithCachedNasa(query, undefined, 2);
+        const evidence = [...savedEvidence, ...cachedNasa.evidence].slice(0, 5);
+        const result = await sendChat({
+          messages: history,
+          lang: locale.slice(0, 2),
+          evidence,
+          provider,
+          thinking: level,
+          signal: controller.signal,
         });
+        abortRef.current = null;
+
+        if (!result.ok && result.code === 'ABORTED') {
+          // Nothing failed, so nothing is reported as an error: the transcript just
+          // records that the answer was stopped.
+          await thread.append({
+            role: 'assistant',
+            content: t('wsChatStopped'),
+            conversationId: targetId ?? undefined,
+          });
+          return;
+        }
+
+        if (result.ok) {
+          // A deterministic fallback must say so in the transcript, and the server
+          // records the safe reason for each failed provider/runtime hop.
+          const chain = describeFallbackChain(result.reply.fallbackChain);
+          const offlineNote = result.reply.fallback
+            ? [t('wsChatOfflineNote'), chain].filter(Boolean).join(' — ')
+            : '';
+          const cachedNasaCitations =
+            result.reply.fallback && cachedNasa.records.length > 0
+              ? formatCachedNasaCitationBlock(
+                  cachedNasa.records,
+                  t('novaCachedNasaHeading', 'Cached NASA observations on this device (UTC):'),
+                )
+              : '';
+          const citedReply = withCitationReferences(result.reply.text, citedSources(result.reply.text, result.reply.sources), {
+            heading: t('wsChatSourcesLabel'),
+            device: t('wsChatSourceDevice'),
+            private: t('wsChatSourcePrivate'),
+          });
+          const bodyParts = [citedReply, cachedNasaCitations, offlineNote].filter(Boolean);
+          const saved = await thread.append({
+            role: 'assistant',
+            content: bodyParts.join(`${String.fromCharCode(10)}${String.fromCharCode(10)}`),
+            provider: result.reply.provider,
+            model: result.reply.model,
+            conversationId: targetId ?? undefined,
+          });
+          setRevealingId(saved.row.id);
+          setLiveError(null);
+          setLiveStatus({
+            id: saved.row.id,
+            text:
+              result.reply.provider === 'local'
+                ? t('novaReplyLocalFallback', 'NOVA replied using the local space knowledge engine.')
+                : t('novaReplyArrived', 'NOVA replied.'),
+          });
+        } else {
+          // Keep the cause on the bubble: provider, code and HTTP status, no secrets.
+          const detail = describeChatFailure(result);
+          const errorContent = detail ? `${t(chatErrorKey(result.code))}\n${detail}` : t(chatErrorKey(result.code));
+          const saved = await thread.append({
+            role: 'assistant',
+            content: errorContent,
+            isError: true,
+            conversationId: targetId ?? undefined,
+          });
+          thread.markUnsaved(saved.row.id);
+          setLiveStatus(null);
+          setLiveError({ id: saved.row.id, text: errorContent });
+        }
+        void conversations.reload();
+      } catch {
+        // Never leave the composer deadlocked if storage or evidence retrieval throws.
+      } finally {
+        if (abortRef.current === controller) abortRef.current = null;
+        activeSendTargetRef.current = null;
         setSending(false);
-        return;
       }
-
-      if (result.ok) {
-        // A deterministic fallback must say so in the transcript, and the server
-        // records the safe reason for each failed provider/runtime hop.
-        const chain = describeFallbackChain(result.reply.fallbackChain);
-        const offlineNote = result.reply.fallback
-          ? [t('wsChatOfflineNote'), chain].filter(Boolean).join(' — ')
-          : '';
-        const citedReply = withCitationReferences(result.reply.text, citedSources(result.reply.text, result.reply.sources), {
-          heading: t('wsChatSourcesLabel'),
-          device: t('wsChatSourceDevice'),
-          private: t('wsChatSourcePrivate'),
-        });
-        const saved = await thread.append({
-          role: 'assistant',
-          content: offlineNote ? [citedReply, offlineNote].join(`${String.fromCharCode(10)}${String.fromCharCode(10)}`) : citedReply,
-          provider: result.reply.provider,
-          model: result.reply.model,
-          conversationId: targetId ?? undefined,
-        });
-        setRevealingId(saved.row.id);
-      } else {
-        // Keep the cause on the bubble: provider, code and HTTP status, no secrets.
-        const detail = describeChatFailure(result);
-        const saved = await thread.append({
-          role: 'assistant',
-          content: detail ? `${t(chatErrorKey(result.code))}\n${detail}` : t(chatErrorKey(result.code)),
-          isError: true,
-          conversationId: targetId ?? undefined,
-        });
-        thread.markUnsaved(saved.row.id);
-      }
-      void conversations.reload();
-      setSending(false);
     },
     [locale, provider, t, thread, conversations, retrieveEvidence],
   );
@@ -364,6 +462,8 @@ export default function ChatSurface() {
       const level: ThinkingLevel = unavailable.includes(requested) ? 'auto' : requested;
       if (levelOverride && level !== thinking) setThinking(level);
       setSending(true);
+      setLiveStatus(null);
+      setLiveError(null);
       setDraft('');
       setShowList(false);
 
@@ -373,16 +473,20 @@ export default function ChatSurface() {
           const title = text.replace(/\s+/g, ' ').slice(0, 60);
           const created = await conversations.create(title);
           targetId = created.id;
+          activeSendTargetRef.current = targetId;
           navigate(`/chat/${created.id}`);
+        } else {
+          activeSendTargetRef.current = targetId;
         }
+
+        await thread.append({ role: 'user', content: text, conversationId: targetId });
       } catch {
+        activeSendTargetRef.current = null;
         setSending(false);
         return;
       }
 
-      await thread.append({ role: 'user', content: text, conversationId: targetId });
-
-      const history: ChatTurn[] = historyWindow(
+      const { messages: history } = compactHistoryWindow(
         [
           ...thread.messages.map((row) => ({ role: row.role, content: row.content })),
           { role: 'user' as const, content: text },
@@ -407,7 +511,10 @@ export default function ChatSurface() {
     const lastReply = [...rows].reverse().find((row) => row.role === 'assistant');
     if (lastReply) await thread.remove(lastReply.id);
     setSending(true);
-    const history: ChatTurn[] = historyWindow(
+    setLiveStatus(null);
+    setLiveError(null);
+    activeSendTargetRef.current = conversationId;
+    const { messages: history } = compactHistoryWindow(
       rows
         .filter((row) => row.id !== lastReply?.id)
         .map((row) => ({ role: row.role, content: row.content })),
@@ -516,7 +623,15 @@ export default function ChatSurface() {
     return (
       <div className="nova-chat-shell nova-chat-shell--forge">
         <section className="nova-chat-main" aria-label={t('hfTitle')}>
-          <ForgeSurface onExitToChat={() => setMode('chat')} />
+          <Suspense
+            fallback={
+              <div className="nova-card m-auto p-5 text-[12.5px] text-ws-text-3" role="status">
+                {t('hfLoadingSurface', 'Loading Hypothesis Forge…')}
+              </div>
+            }
+          >
+            <ForgeSurface onExitToChat={exitForge} />
+          </Suspense>
         </section>
       </div>
     );
@@ -641,16 +756,16 @@ export default function ChatSurface() {
                           aria-label={t('wsChatRename')}
                           className="nova-field h-7 flex-1 text-[12px]"
                         />
-                        <button type="submit" aria-label={t('wsChatSave')} className="nova-icon-btn h-6 w-6">
-                          <Check size={13} aria-hidden="true" />
+                        <button type="submit" aria-label={t('wsChatSave')} className="nova-icon-btn h-9 w-9 shrink-0 sm:h-7 sm:w-7">
+                          <Check size={14} aria-hidden="true" />
                         </button>
                         <button
                           type="button"
                           aria-label={t('wsChatCancel')}
                           onClick={() => setRenaming(null)}
-                          className="nova-icon-btn h-6 w-6"
+                          className="nova-icon-btn h-9 w-9 shrink-0 sm:h-7 sm:w-7"
                         >
-                          <X size={13} aria-hidden="true" />
+                          <X size={14} aria-hidden="true" />
                         </button>
                       </form>
                     ) : (
@@ -674,45 +789,45 @@ export default function ChatSurface() {
                         <span className="nova-chat-rail__actions">
                           <button
                             type="button"
-                            className="nova-icon-btn h-6 w-6"
+                            className="nova-icon-btn h-9 w-9 sm:h-7 sm:w-7"
                             aria-label={row.pinned ? t('wsChatUnpin') : t('wsChatPin')}
                             onClick={() => void conversations.setPinned(row.id, !row.pinned)}
                           >
-                            {row.pinned ? <PinOff size={12} aria-hidden="true" /> : <Pin size={12} aria-hidden="true" />}
+                            {row.pinned ? <PinOff size={13} aria-hidden="true" /> : <Pin size={13} aria-hidden="true" />}
                           </button>
                           <button
                             type="button"
-                            className="nova-icon-btn h-6 w-6"
+                            className="nova-icon-btn h-9 w-9 sm:h-7 sm:w-7"
                             aria-label={t('wsChatRename')}
                             onClick={() => {
                               setRenaming(row.id);
                               setRenameDraft(row.title);
                             }}
                           >
-                            <Pencil size={12} aria-hidden="true" />
+                            <Pencil size={13} aria-hidden="true" />
                           </button>
                           <button
                             type="button"
-                            className="nova-icon-btn h-6 w-6"
+                            className="nova-icon-btn h-9 w-9 sm:h-7 sm:w-7"
                             aria-label={showArchived ? t('wsChatUnarchive') : t('wsChatArchive')}
                             onClick={() => void conversations.setArchived(row.id, !row.archived)}
                           >
                             {showArchived ? (
-                              <ArchiveRestore size={12} aria-hidden="true" />
+                              <ArchiveRestore size={13} aria-hidden="true" />
                             ) : (
-                              <Archive size={12} aria-hidden="true" />
+                              <Archive size={13} aria-hidden="true" />
                             )}
                           </button>
                           <button
                             type="button"
-                            className="nova-icon-btn h-6 w-6"
+                            className="nova-icon-btn h-9 w-9 sm:h-7 sm:w-7"
                             aria-label={t('wsChatDelete')}
                             onClick={() => {
                               void conversations.remove(row.id);
                               if (row.id === conversationId) navigate('/chat');
                             }}
                           >
-                            <Trash2 size={12} aria-hidden="true" />
+                            <Trash2 size={13} aria-hidden="true" />
                           </button>
                         </span>
                       </>
@@ -758,7 +873,7 @@ export default function ChatSurface() {
             <button
               type="button"
               className="nova-chat-mode"
-              onClick={() => setMode('forge')}
+              onClick={openForge}
               title={t('hfModeHint')}
               aria-label={t('hfModeHint')}
             >
@@ -921,7 +1036,17 @@ export default function ChatSurface() {
                       </div>
 
                       <div className="nova-msg__meta">
-                        {!isUser && row.provider ? <span>{row.provider}</span> : null}
+                        {!isUser && row.provider ? (
+                          <>
+                            <span
+                              className="nova-chip text-[10px]"
+                              data-provider-status={classifyProviderStatus(row.provider)}
+                            >
+                              {t(providerStatusChipKey(classifyProviderStatus(row.provider)))}
+                            </span>
+                            <span>{row.provider}</span>
+                          </>
+                        ) : null}
                         {!isUser && displayModelName(row.model) ? <span>· {displayModelName(row.model)}</span> : null}
                         {thread.unsaved.includes(row.id) ? (
                           <span className="text-[color:var(--color-ws-danger)]">· {t('wsChatNotSaved')}</span>
@@ -930,22 +1055,22 @@ export default function ChatSurface() {
                           <span className="nova-msg__actions">
                             <button
                               type="button"
-                              className="nova-icon-btn h-6 w-6"
+                              className="nova-icon-btn h-9 w-9 sm:h-7 sm:w-7"
                               aria-label={t('wsChatCopy')}
                               title={t('wsChatCopy')}
                               onClick={() => void copyMessage(row)}
                             >
-                              {copiedId === row.id ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                              {copiedId === row.id ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
                             </button>
                             {row.id === lastAssistant?.id && !sending ? (
                               <button
                                 type="button"
-                                className="nova-icon-btn h-6 w-6"
+                                className="nova-icon-btn h-9 w-9 sm:h-7 sm:w-7"
                                 aria-label={t('wsChatRegenerate')}
                                 title={t('wsChatRegenerate')}
                                 onClick={() => void regenerate()}
                               >
-                                <RefreshCw size={12} aria-hidden="true" />
+                                <RefreshCw size={13} aria-hidden="true" />
                               </button>
                             ) : null}
                             <span className="sr-only" aria-live="polite">
@@ -978,6 +1103,12 @@ export default function ChatSurface() {
               ) : null}
             </ul>
           )}
+          <div className="sr-only" role="status" aria-atomic="true">
+            {!sending && liveStatus ? liveStatus.text : ''}
+          </div>
+          <div className="sr-only" role="alert" aria-atomic="true">
+            {!sending && liveError ? liveError.text : ''}
+          </div>
         </div>
 
         <form

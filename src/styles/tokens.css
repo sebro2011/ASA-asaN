@@ -114,15 +114,13 @@
   --hairline-strong: rgba(148, 178, 214, 0.22);
   --glass-fill: rgba(10, 19, 34, 0.66);
   --glass-fill-solid: rgba(8, 16, 29, 0.94);
-  /* Three blur strengths, not six. Components used to pick from Tailwind's
-     backdrop-blur scale independently, so the same kind of panel was 4 px on one
-     page and 40 px on another. `.glass*` in the components layer is now the only
-     place these are read from. */
-  --glass-blur-inset: 8px;
-  --glass-blur: 16px;
-  --glass-blur-strong: 26px;
-  --glass-saturate: 140%;
-  --glass-edge: rgba(148, 178, 214, 0.14);
+  /* Three blur strengths, delegated to the centralized Liquid Glass engine
+     (`src/styles/liquid-glass.css`) so one token scale governs every surface. */
+  --glass-blur-inset: var(--lg-blur-sm, 10px);
+  --glass-blur: var(--lg-blur-md, 16px);
+  --glass-blur-strong: var(--lg-blur-lg, 22px);
+  --glass-saturate: var(--lg-saturate-md, 140%);
+  --glass-edge: var(--lg-border, rgba(148, 178, 214, 0.14));
   --glass-edge-quiet: rgba(148, 178, 214, 0.09);
   --glass-specular: rgba(255, 255, 255, 0.16);
   /* Motion: three durations, two curves. Anything longer than --duration-slow is
@@ -251,8 +249,8 @@
     border: 1px solid var(--hairline);
     border-radius: var(--radius-panel);
     box-shadow: var(--shadow-panel);
-    backdrop-filter: blur(14px) saturate(115%);
-    -webkit-backdrop-filter: blur(14px) saturate(115%);
+    -webkit-backdrop-filter: blur(var(--lg-blur-md)) saturate(var(--lg-saturate-sm));
+    backdrop-filter: blur(var(--lg-blur-md)) saturate(var(--lg-saturate-sm));
   }
 
   .surface-quiet {
@@ -473,6 +471,71 @@
   }
 }
 
+@media (prefers-reduced-transparency: reduce) {
+  /* Honour OS-level Reduce Transparency: drop blur passes and promote every
+     translucent surface to an opaque, high-legibility fill. */
+  .surface,
+  .glass,
+  .glass-strong,
+  .glass-inset {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .surface {
+    background: var(--color-surface);
+    border-color: var(--color-line-strong);
+  }
+  .glass,
+  .glass-strong {
+    background-color: var(--glass-fill-solid);
+    border-color: var(--color-line-strong);
+  }
+  .glass-inset {
+    background-color: var(--color-surface-2);
+    border-color: var(--color-line-strong);
+  }
+}
+
+/* High-contrast support: both OS-level `prefers-contrast: more` and the in-app
+   Settings toggle (`data-nova-contrast="high"`) raise hairlines, borders, and
+   glass opacity across COSMORA Explore without altering the default palette. */
+@media (prefers-contrast: more) {
+  :root,
+  .explore-space {
+    --hairline: rgba(186, 212, 242, 0.34);
+    --hairline-strong: rgba(206, 228, 252, 0.54);
+    --glass-edge: rgba(186, 212, 242, 0.4);
+    --glass-fill: rgba(8, 16, 29, 0.94);
+    --color-line: #3b5375;
+    --color-line-strong: #5c7ba6;
+    --focus: rgba(167, 232, 250, 0.95);
+  }
+  .surface,
+  .glass,
+  .glass-strong,
+  .glass-inset {
+    border-color: var(--hairline-strong);
+  }
+}
+
+:root[data-nova-contrast='high'],
+:root[data-nova-contrast='high'] .explore-space {
+  --hairline: rgba(186, 212, 242, 0.34);
+  --hairline-strong: rgba(206, 228, 252, 0.54);
+  --glass-edge: rgba(186, 212, 242, 0.4);
+  --glass-fill: rgba(8, 16, 29, 0.94);
+  --color-line: #3b5375;
+  --color-line-strong: #5c7ba6;
+  --focus: rgba(167, 232, 250, 0.95);
+}
+
+:root[data-nova-contrast='high'] .surface,
+:root[data-nova-contrast='high'] .glass,
+:root[data-nova-contrast='high'] .glass-strong,
+:root[data-nova-contrast='high'] .glass-inset {
+  border-color: var(--hairline-strong);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -484,4 +547,15 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+:root[data-nova-motion='reduced'] {
+  scroll-behavior: auto;
+}
+:root[data-nova-motion='reduced'] *,
+:root[data-nova-motion='reduced'] *::before,
+:root[data-nova-motion='reduced'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
 }

@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { clearUnsavedDraft, registerUnsavedDraft } from '../../lib/pwaUpdate';
 import {
   Activity,
   AlertTriangle,
@@ -247,6 +248,35 @@ function ResultGrid({ analysis }: { analysis: AnalysisResult }) {
   );
 }
 
+export const FORGE_DRAFT_KEY = 'cosmora.forge.draft';
+export const FORGE_DRAFT_MAX_LENGTH = 1200;
+
+/**
+ * Normalises and clamps a Hypothesis Forge draft to match the textarea's
+ * `maxLength={1200}` UTF-16 code-unit limit without splitting a surrogate pair
+ * at the truncation boundary (QA7-3).
+ */
+export function clampForgeDraft(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const cleaned = raw.replace(/\u0000/g, '').replace(/\r\n?/g, '\n');
+  if (cleaned.length <= FORGE_DRAFT_MAX_LENGTH) return cleaned;
+  let end = FORGE_DRAFT_MAX_LENGTH;
+  const lastCode = cleaned.charCodeAt(end - 1);
+  if (lastCode >= 0xd800 && lastCode <= 0xdbff) {
+    end -= 1;
+  }
+  return cleaned.slice(0, end);
+}
+
+function readForgeDraft(): string {
+  try {
+    if (typeof window === 'undefined') return '';
+    return clampForgeDraft(window.sessionStorage.getItem(FORGE_DRAFT_KEY));
+  } catch {
+    return '';
+  }
+}
+
 export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => void }) {
   const { t, i18n } = useTranslation();
   const language = (i18n.language || 'en').slice(0, 2) as 'en' | 'si' | 'ta';
@@ -254,7 +284,29 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
   const [section, setSection] = useState<ForgeSectionId>('workspace');
   const regionRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Partial<Record<ForgeSectionId, HTMLButtonElement | null>>>({});
-  const [question, setQuestion] = useState('');
+  const [question, setQuestion] = useState<string>(readForgeDraft);
+
+  useEffect(() => {
+    const clamped = clampForgeDraft(question);
+    if (clamped.trim()) {
+      registerUnsavedDraft('hypothesis-forge');
+    } else {
+      clearUnsavedDraft('hypothesis-forge');
+    }
+    try {
+      if (typeof window === 'undefined') return;
+      if (clamped.trim()) {
+        window.sessionStorage.setItem(FORGE_DRAFT_KEY, clamped);
+      } else {
+        window.sessionStorage.removeItem(FORGE_DRAFT_KEY);
+      }
+    } catch {
+      /* sessionStorage unavailable — draft stays in memory */
+    }
+    return () => {
+      clearUnsavedDraft('hypothesis-forge');
+    };
+  }, [question]);
   const [followUp, setFollowUp] = useState('');
   const [interpretedQuestion, setInterpretedQuestion] = useState('');
   const [interpreted, setInterpreted] = useState<InterpretPayload | null>(null);
@@ -502,11 +554,20 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
 
   const printPassport = useCallback(() => {
     if (!passport) return;
-    const win = window.open('', '_blank', 'noopener,noreferrer');
+    // Do NOT pass 'noopener'/'noreferrer' in windowFeatures: per the HTML spec
+    // that forces window.open() to return null, breaking document.write/print.
+    // Instead open blank, sever window.opener immediately, then write escaped HTML.
+    const win = window.open('', '_blank');
     if (!win) {
       setNotice(t('hfErrorGeneric'));
       return;
     }
+    try {
+      win.opener = null;
+    } catch {
+      /* read-only in some environments */
+    }
+    win.document.open();
     win.document.write(passportToHtml(passport));
     win.document.close();
     win.focus();
@@ -584,6 +645,9 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
           <span>{notice}</span>
         </div>
       ) : null}
+      <div className="sr-only" role="status" aria-atomic="true">
+        {busy === 'interpreting' ? t('hfInterpreting') : busy === 'running' ? t('hfRunning') : ''}
+      </div>
 
       <div
         id={`forge-panel-${section}`}
@@ -640,9 +704,9 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
                   id="forge-question"
                   className="forge-textarea"
                   rows={3}
-                  maxLength={1200}
+                  maxLength={FORGE_DRAFT_MAX_LENGTH}
                   value={question}
-                  onChange={(event) => setQuestion(event.target.value)}
+                  onChange={(event) => setQuestion(clampForgeDraft(event.target.value))}
                   placeholder={t('hfPlaceholder')}
                 />
                 <div className="forge-question__actions">

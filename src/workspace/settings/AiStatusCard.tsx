@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { Brain, CheckCircle2, CircleSlash, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useProviderConfig } from '../useProviderConfig';
 import { THINKING_ORDER, thinkingMeta } from '../chat/thinking';
+import { LOCAL_MODEL_HARDWARE_TIERS } from '../../lib/localModelAdvisories';
 
 type ProviderKey = 'local' | 'openrouter' | 'gemini' | 'arena';
 
@@ -51,7 +52,7 @@ interface DiagnosticsReport {
   providers: Record<ProviderKey, ProviderReport>;
 }
 
-const ORDER: ProviderKey[] = ['openrouter', 'gemini', 'arena', 'local'];
+const ORDER: ProviderKey[] = ['arena', 'openrouter', 'gemini', 'local'];
 
 function StatusIcon({ status }: { status: ProviderReport['status'] }) {
   if (status === 'ok') {
@@ -235,6 +236,29 @@ export default function AiStatusCard() {
               </li>
             );
           })}
+        </ul>
+      </div>
+
+      {/* Phase 8E: honest hardware/VRAM & loopback advisory for optional local models */}
+      <div className="mt-3 rounded-lg border border-ws-line p-2.5">
+        <p className="text-[11.5px] font-medium text-ws-text">
+          {t('novaLocalAdvisoryTitle', 'Optional local model hardware guide (loopback only)')}
+        </p>
+        <p className="mt-1 text-[10.5px] leading-relaxed text-ws-text-3">
+          {t(
+            'novaLocalAdvisoryBody',
+            'Auto routing always checks Arena, OpenRouter, and Gemini first, then optional local loopback runtimes (127.0.0.1 / ::1, no-store), and finally COSMORA offline knowledge.',
+          )}
+        </p>
+        <ul className="mt-2 grid list-none grid-cols-1 gap-1.5 p-0 sm:grid-cols-2">
+          {LOCAL_MODEL_HARDWARE_TIERS.map((tier) => (
+            <li key={tier.id} className="rounded border border-ws-line/60 px-2 py-1.5 text-[10.5px]">
+              <p className="font-medium text-ws-text-2">{tier.hardwareLabel}</p>
+              <p className="font-mono text-[9.5px] text-ws-text-3">
+                {tier.recommendedParams} · {tier.quantization} · {tier.contextCapTokens} ctx
+              </p>
+            </li>
+          ))}
         </ul>
       </div>
     </section>

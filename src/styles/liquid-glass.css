@@ -1,0 +1,564 @@
+/* =============================================================================
+   COSMORA — CENTRALIZED LIQUID GLASS MAXIMUM CORE ENGINE (Phase 2)
+   -----------------------------------------------------------------------------
+   Single source of truth for COSMORA's Apple-inspired Liquid Glass optical
+   surfaces across both COSMORA Explore (Deep Space dark) and NOVA Workspace
+   (adaptive Light / Dark).
+
+   Design invariants
+   1. Controlled blur scale (10 px / 16 px / 22 px) — never excessive blur.
+   2. Every `backdrop-filter` pairs with `-webkit-backdrop-filter` for Safari.
+   3. Nested glass automatically drops inner blur (`backdrop-filter: none`) so
+      browsers never stack costly compositor passes or trigger Safari glitches.
+   4. Accessible by construction:
+        - `@supports not (backdrop-filter)` opaque fallback
+        - `@media (max-width: 768px)` mobile GPU blur reduction
+        - `@media (prefers-reduced-transparency: reduce)` opaque solid surfaces
+        - `@media (prefers-contrast: more)` & `[data-nova-contrast='high']`
+        - `@media (prefers-reduced-motion: reduce)` & `[data-nova-motion='reduced']`
+        - `@media (forced-colors: active)` system borders
+   5. Zero duplicated base rules: legacy glass dialects in `tokens.css`,
+      `globals.css`, `workspace.css`, `earth-lab.css`, `hypothesis-forge.css`,
+      and `cosmovisionPlayer.css` consume these `--lg-*` tokens directly.
+   ========================================================================== */
+
+:root {
+  /* ---- optical blur & saturation scale (3 disciplined tiers) ---- */
+  --lg-blur-sm: 10px;
+  --lg-blur-md: 16px;
+  --lg-blur-lg: 22px;
+  --lg-saturate-sm: 125%;
+  --lg-saturate-md: 140%;
+  --lg-saturate-lg: 155%;
+
+  /* ---- corner radius & spacing scale ---- */
+  --lg-radius-sm: 10px;
+  --lg-radius-md: 14px;
+  --lg-radius-lg: 18px;
+  --lg-radius-xl: 22px;
+  --lg-radius-pill: 9999px;
+  --lg-space-sm: 0.75rem;
+  --lg-space-md: 1.125rem;
+  --lg-space-lg: 1.5rem;
+
+  /* ---- semantic stacking scale (eliminates ad-hoc z-index collisions) ---- */
+  --lg-z-nav: 40;
+  --lg-z-sheet: 50;
+  --lg-z-modal: 60;
+  --lg-z-command: 70;
+  --lg-z-toast: 80;
+
+  /* ---- motion ---- */
+  --lg-transition: 200ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+
+  /* ---- Deep Space Dark Liquid Glass (default & Explore) ---- */
+  --lg-bg-inset: rgba(7, 14, 26, 0.62);
+  --lg-bg-panel: rgba(11, 21, 38, 0.70);
+  --lg-bg-elevated: rgba(13, 24, 43, 0.84);
+  --lg-bg-floating: rgba(9, 18, 33, 0.78);
+  --lg-bg-solid: rgba(8, 16, 29, 0.96);
+  --lg-bg-backdrop: rgba(3, 6, 14, 0.74);
+
+  --lg-tint-top: rgba(18, 33, 56, 0.74);
+  --lg-tint-bottom: rgba(7, 14, 27, 0.88);
+  --lg-tint-elevated-top: rgba(20, 36, 62, 0.84);
+  --lg-tint-elevated-bottom: rgba(8, 16, 30, 0.94);
+
+  --lg-border: rgba(148, 178, 214, 0.14);
+  --lg-border-strong: rgba(167, 206, 244, 0.26);
+  --lg-border-focus: rgba(94, 211, 242, 0.65);
+
+  --lg-specular-inset: rgba(255, 255, 255, 0.08);
+  --lg-specular-rim: linear-gradient(
+    90deg,
+    transparent 6%,
+    rgba(167, 232, 250, 0.24) 32%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(79, 141, 255, 0.2) 68%,
+    transparent 94%
+  );
+
+  --lg-shadow-sm:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.05),
+    0 10px 28px -18px rgba(0, 0, 0, 0.82);
+  --lg-shadow-md:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 0 rgba(148, 178, 214, 0.05),
+    0 22px 54px -30px rgba(0, 0, 0, 0.90);
+  --lg-shadow-lg:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 0 rgba(94, 211, 242, 0.08),
+    0 32px 80px -36px rgba(0, 0, 0, 0.95);
+  --lg-shadow-floating:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.10),
+    0 18px 46px -22px rgba(0, 0, 0, 0.88);
+
+  --lg-text: var(--color-ink, #eef3fb);
+  --lg-text-muted: var(--color-ink-2, #b9c6da);
+  --lg-accent: var(--color-atmo, #5ed3f2);
+  --lg-accent-bg: rgba(94, 211, 242, 0.14);
+  --lg-btn-primary-bg: #5ed3f2;
+  --lg-btn-primary-ink: #04202b;
+  --lg-input-bg: rgba(5, 11, 22, 0.72);
+}
+
+/* ---- NOVA Porcelain Daylight Liquid Glass ---- */
+:root[data-nova-theme='light'] {
+  --lg-bg-inset: rgba(241, 244, 250, 0.76);
+  --lg-bg-panel: rgba(255, 255, 255, 0.74);
+  --lg-bg-elevated: rgba(255, 255, 255, 0.90);
+  --lg-bg-floating: rgba(255, 255, 255, 0.82);
+  --lg-bg-solid: rgba(255, 255, 255, 0.98);
+  --lg-bg-backdrop: rgba(12, 16, 32, 0.36);
+
+  --lg-tint-top: rgba(255, 255, 255, 0.86);
+  --lg-tint-bottom: rgba(247, 249, 253, 0.78);
+  --lg-tint-elevated-top: rgba(255, 255, 255, 0.95);
+  --lg-tint-elevated-bottom: rgba(245, 248, 253, 0.90);
+
+  --lg-border: rgba(12, 16, 32, 0.10);
+  --lg-border-strong: rgba(12, 16, 32, 0.20);
+  --lg-border-focus: rgba(55, 92, 234, 0.58);
+
+  --lg-specular-inset: rgba(255, 255, 255, 0.85);
+  --lg-specular-rim: linear-gradient(
+    90deg,
+    transparent 8%,
+    rgba(255, 255, 255, 0.95) 35%,
+    rgba(255, 255, 255, 0.95) 65%,
+    transparent 92%
+  );
+
+  --lg-shadow-sm:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.85),
+    0 6px 20px -14px rgba(16, 24, 40, 0.16);
+  --lg-shadow-md:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 0 rgba(12, 16, 32, 0.04),
+    0 14px 36px -22px rgba(16, 24, 40, 0.22);
+  --lg-shadow-lg:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.95),
+    0 24px 58px -26px rgba(16, 24, 40, 0.28);
+  --lg-shadow-floating:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.92),
+    0 16px 40px -20px rgba(16, 24, 40, 0.22);
+
+  --lg-text: var(--color-ws-text, #0c1020);
+  --lg-text-muted: var(--color-ws-text-2, #5a6376);
+  --lg-accent: var(--color-ws-accent, #375cea);
+  --lg-accent-bg: rgba(55, 92, 234, 0.10);
+  --lg-btn-primary-bg: var(--color-ws-accent-solid, #375cea);
+  --lg-btn-primary-ink: #ffffff;
+  --lg-input-bg: rgba(255, 255, 255, 0.86);
+}
+
+/* COSMORA Explore keeps its NASA deep-space dark optical palette even when the
+   workspace theme is set to daylight. */
+.explore-space {
+  --lg-bg-inset: rgba(7, 14, 26, 0.62);
+  --lg-bg-panel: rgba(11, 21, 38, 0.70);
+  --lg-bg-elevated: rgba(13, 24, 43, 0.84);
+  --lg-bg-floating: rgba(9, 18, 33, 0.78);
+  --lg-bg-solid: rgba(8, 16, 29, 0.96);
+  --lg-bg-backdrop: rgba(3, 6, 14, 0.74);
+  --lg-tint-top: rgba(18, 33, 56, 0.74);
+  --lg-tint-bottom: rgba(7, 14, 27, 0.88);
+  --lg-tint-elevated-top: rgba(20, 36, 62, 0.84);
+  --lg-tint-elevated-bottom: rgba(8, 16, 30, 0.94);
+  --lg-border: rgba(148, 178, 214, 0.14);
+  --lg-border-strong: rgba(167, 206, 244, 0.26);
+  --lg-border-focus: rgba(94, 211, 242, 0.65);
+  --lg-specular-inset: rgba(255, 255, 255, 0.08);
+  --lg-specular-rim: linear-gradient(
+    90deg,
+    transparent 6%,
+    rgba(167, 232, 250, 0.24) 32%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(79, 141, 255, 0.2) 68%,
+    transparent 94%
+  );
+  --lg-shadow-sm:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.05),
+    0 10px 28px -18px rgba(0, 0, 0, 0.82);
+  --lg-shadow-md:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 0 rgba(148, 178, 214, 0.05),
+    0 22px 54px -30px rgba(0, 0, 0, 0.90);
+  --lg-shadow-lg:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 0 rgba(94, 211, 242, 0.08),
+    0 32px 80px -36px rgba(0, 0, 0, 0.95);
+  --lg-shadow-floating:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.10),
+    0 18px 46px -22px rgba(0, 0, 0, 0.88);
+  --lg-text: var(--color-ink, #eef3fb);
+  --lg-text-muted: var(--color-ink-2, #b9c6da);
+  --lg-accent: var(--color-atmo, #5ed3f2);
+  --lg-accent-bg: rgba(94, 211, 242, 0.14);
+  --lg-btn-primary-bg: #5ed3f2;
+  --lg-btn-primary-ink: #04202b;
+  --lg-input-bg: rgba(5, 11, 22, 0.72);
+}
+
+@layer components {
+  /* ---------------- Base & Elevation Variants ---------------- */
+  .lg-surface {
+    position: relative;
+    border: 1px solid var(--lg-border);
+    color: var(--lg-text);
+    transition:
+      border-color var(--lg-transition),
+      background-color var(--lg-transition),
+      box-shadow var(--lg-transition),
+      transform var(--lg-transition);
+  }
+
+  .lg-inset {
+    background: var(--lg-bg-inset);
+    border: 1px solid var(--lg-border);
+    box-shadow: var(--lg-shadow-sm);
+  }
+
+  .lg-panel {
+    background: linear-gradient(180deg, var(--lg-tint-top), var(--lg-tint-bottom));
+    border: 1px solid var(--lg-border);
+    box-shadow: var(--lg-shadow-md);
+    -webkit-backdrop-filter: blur(var(--lg-blur-md)) saturate(var(--lg-saturate-md));
+    backdrop-filter: blur(var(--lg-blur-md)) saturate(var(--lg-saturate-md));
+  }
+
+  .lg-elevated {
+    background: linear-gradient(180deg, var(--lg-tint-elevated-top), var(--lg-tint-elevated-bottom));
+    border: 1px solid var(--lg-border-strong);
+    box-shadow: var(--lg-shadow-lg);
+    -webkit-backdrop-filter: blur(var(--lg-blur-lg)) saturate(var(--lg-saturate-lg));
+    backdrop-filter: blur(var(--lg-blur-lg)) saturate(var(--lg-saturate-lg));
+  }
+
+  .lg-floating {
+    background: var(--lg-bg-floating);
+    border: 1px solid var(--lg-border-strong);
+    box-shadow: var(--lg-shadow-floating);
+    -webkit-backdrop-filter: blur(var(--lg-blur-md)) saturate(var(--lg-saturate-md));
+    backdrop-filter: blur(var(--lg-blur-md)) saturate(var(--lg-saturate-md));
+  }
+
+  /* ---------------- Semantic Surface Presets ---------------- */
+  .lg-nav {
+    background: var(--lg-bg-floating);
+    border-color: var(--lg-border);
+    box-shadow: var(--lg-shadow-sm);
+    -webkit-backdrop-filter: blur(var(--lg-blur-md)) saturate(var(--lg-saturate-md));
+    backdrop-filter: blur(var(--lg-blur-md)) saturate(var(--lg-saturate-md));
+  }
+
+  .lg-toolbar {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.375rem;
+    border-radius: var(--lg-radius-md);
+    background: var(--lg-bg-floating);
+    border: 1px solid var(--lg-border);
+    box-shadow: var(--lg-shadow-sm);
+    -webkit-backdrop-filter: blur(var(--lg-blur-sm)) saturate(var(--lg-saturate-sm));
+    backdrop-filter: blur(var(--lg-blur-sm)) saturate(var(--lg-saturate-sm));
+  }
+
+  .lg-menu {
+    border-radius: var(--lg-radius-md);
+    background: linear-gradient(180deg, var(--lg-tint-elevated-top), var(--lg-tint-elevated-bottom));
+    border: 1px solid var(--lg-border-strong);
+    box-shadow: var(--lg-shadow-lg);
+    -webkit-backdrop-filter: blur(var(--lg-blur-lg)) saturate(var(--lg-saturate-lg));
+    backdrop-filter: blur(var(--lg-blur-lg)) saturate(var(--lg-saturate-lg));
+  }
+
+  .lg-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--lg-z-modal);
+    background: var(--lg-bg-backdrop);
+    -webkit-backdrop-filter: blur(var(--lg-blur-sm));
+    backdrop-filter: blur(var(--lg-blur-sm));
+  }
+
+  .lg-modal {
+    position: relative;
+    border-radius: var(--lg-radius-xl);
+    background: linear-gradient(180deg, var(--lg-tint-elevated-top), var(--lg-tint-elevated-bottom));
+    border: 1px solid var(--lg-border-strong);
+    box-shadow: var(--lg-shadow-lg);
+    color: var(--lg-text);
+    -webkit-backdrop-filter: blur(var(--lg-blur-lg)) saturate(var(--lg-saturate-lg));
+    backdrop-filter: blur(var(--lg-blur-lg)) saturate(var(--lg-saturate-lg));
+  }
+
+  /* ---------------- Specular Optical Top Edge ---------------- */
+  .lg-specular {
+    position: relative;
+  }
+  .lg-specular::after {
+    content: "";
+    position: absolute;
+    inset: 0 12% auto 12%;
+    height: 1px;
+    background: var(--lg-specular-rim);
+    pointer-events: none;
+  }
+
+  /* ---------------- Interactive Lift (Restrained) ---------------- */
+  .lg-interactive {
+    cursor: pointer;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .lg-interactive:hover {
+      border-color: var(--lg-border-strong);
+      transform: translateY(-1px);
+    }
+  }
+  .lg-interactive:active {
+    transform: translateY(0);
+  }
+
+  /* ---------------- Glass Controls: Buttons & Inputs ---------------- */
+  .lg-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.25rem;
+    padding: 0 0.9rem;
+    border-radius: var(--lg-radius-sm);
+    border: 1px solid var(--lg-border-strong);
+    background: var(--lg-bg-panel);
+    color: var(--lg-text);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    box-shadow: var(--lg-shadow-sm);
+    cursor: pointer;
+    transition:
+      border-color var(--lg-transition),
+      background-color var(--lg-transition),
+      box-shadow var(--lg-transition),
+      transform var(--lg-transition);
+  }
+  .lg-btn:hover:not(:disabled) {
+    border-color: var(--lg-border-focus);
+  }
+  .lg-btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .lg-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .lg-btn--primary {
+    border-color: transparent;
+    background: var(--lg-btn-primary-bg);
+    color: var(--lg-btn-primary-ink);
+    font-weight: 600;
+  }
+  .lg-btn--ghost {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: var(--lg-text-muted);
+  }
+  .lg-btn--ghost:hover:not(:disabled) {
+    border-color: var(--lg-border);
+    background: var(--lg-bg-inset);
+    color: var(--lg-text);
+  }
+
+  .lg-input {
+    width: 100%;
+    min-height: 2.375rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--lg-radius-sm);
+    border: 1px solid var(--lg-border);
+    background: var(--lg-input-bg);
+    color: var(--lg-text);
+    font-size: 0.875rem;
+    transition: border-color var(--lg-transition), box-shadow var(--lg-transition);
+  }
+  .lg-input::placeholder {
+    color: var(--lg-text-muted);
+    opacity: 0.78;
+  }
+  .lg-input:hover:not(:disabled) {
+    border-color: var(--lg-border-strong);
+  }
+  .lg-input:focus-visible {
+    outline: none;
+    border-color: var(--lg-border-focus);
+    box-shadow: 0 0 0 3px var(--lg-accent-bg);
+  }
+
+  /* ---------------- Nested Glass Anti-Double-Blur Guard ---------------- */
+  :where(.lg-panel, .lg-elevated, .lg-floating, .lg-nav, .lg-modal)
+    :where(.lg-panel, .lg-elevated, .lg-floating, .lg-toolbar) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--lg-bg-inset);
+  }
+}
+
+/* ---------------- Browser Fallback (No backdrop-filter) ---------------- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lg-panel,
+  .lg-elevated,
+  .lg-floating,
+  .lg-nav,
+  .lg-toolbar,
+  .lg-menu,
+  .lg-modal {
+    background: var(--lg-bg-solid);
+  }
+}
+
+/* ---------------- Mobile GPU Budget Protection ---------------- */
+@media (max-width: 768px) {
+  .lg-panel,
+  .lg-elevated,
+  .lg-floating,
+  .lg-nav,
+  .lg-toolbar,
+  .lg-menu,
+  .lg-modal,
+  .lg-backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .lg-panel,
+  .lg-elevated,
+  .lg-floating,
+  .lg-nav,
+  .lg-toolbar,
+  .lg-menu,
+  .lg-modal {
+    background: var(--lg-bg-solid);
+  }
+}
+
+/* ---------------- Reduced Transparency (OS Preference) ---------------- */
+@media (prefers-reduced-transparency: reduce) {
+  .lg-panel,
+  .lg-elevated,
+  .lg-floating,
+  .lg-nav,
+  .lg-toolbar,
+  .lg-menu,
+  .lg-modal,
+  .lg-backdrop,
+  .lg-inset,
+  .lg-btn,
+  .lg-input {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .lg-panel,
+  .lg-elevated,
+  .lg-floating,
+  .lg-nav,
+  .lg-toolbar,
+  .lg-menu,
+  .lg-modal,
+  .lg-inset,
+  .lg-btn {
+    background: var(--lg-bg-solid);
+    border-color: var(--lg-border-strong);
+  }
+}
+
+/* ---------------- High Contrast (OS + In-App Setting) ---------------- */
+@media (prefers-contrast: more) {
+  :root,
+  .explore-space {
+    --lg-border: rgba(186, 212, 242, 0.36);
+    --lg-border-strong: rgba(206, 228, 252, 0.58);
+    --lg-bg-panel: var(--lg-bg-solid);
+    --lg-bg-elevated: var(--lg-bg-solid);
+    --lg-bg-floating: var(--lg-bg-solid);
+  }
+  :root[data-nova-theme='light'] {
+    --lg-border: rgba(12, 16, 32, 0.32);
+    --lg-border-strong: rgba(12, 16, 32, 0.52);
+    --lg-bg-panel: var(--lg-bg-solid);
+    --lg-bg-elevated: var(--lg-bg-solid);
+    --lg-bg-floating: var(--lg-bg-solid);
+  }
+  .lg-panel,
+  .lg-elevated,
+  .lg-floating,
+  .lg-nav,
+  .lg-toolbar,
+  .lg-menu,
+  .lg-modal,
+  .lg-inset {
+    background: var(--lg-bg-solid);
+    border-color: var(--lg-border-strong);
+  }
+}
+
+:root[data-nova-contrast='high'],
+:root[data-nova-contrast='high'] .explore-space {
+  --lg-border: rgba(186, 212, 242, 0.36);
+  --lg-border-strong: rgba(206, 228, 252, 0.58);
+  --lg-bg-panel: var(--lg-bg-solid);
+  --lg-bg-elevated: var(--lg-bg-solid);
+  --lg-bg-floating: var(--lg-bg-solid);
+}
+
+:root[data-nova-theme='light'][data-nova-contrast='high'] {
+  --lg-border: rgba(12, 16, 32, 0.32);
+  --lg-border-strong: rgba(12, 16, 32, 0.52);
+  --lg-bg-panel: var(--lg-bg-solid);
+  --lg-bg-elevated: var(--lg-bg-solid);
+  --lg-bg-floating: var(--lg-bg-solid);
+}
+
+:root[data-nova-contrast='high'] .lg-panel,
+:root[data-nova-contrast='high'] .lg-elevated,
+:root[data-nova-contrast='high'] .lg-floating,
+:root[data-nova-contrast='high'] .lg-nav,
+:root[data-nova-contrast='high'] .lg-toolbar,
+:root[data-nova-contrast='high'] .lg-menu,
+:root[data-nova-contrast='high'] .lg-modal,
+:root[data-nova-contrast='high'] .lg-inset {
+  background: var(--lg-bg-solid);
+  border-color: var(--lg-border-strong);
+}
+
+/* ---------------- Reduced Motion (OS + In-App Setting) ---------------- */
+@media (prefers-reduced-motion: reduce) {
+  .lg-interactive:hover,
+  .lg-btn:active {
+    transform: none;
+  }
+}
+
+:root[data-nova-motion='reduced'] .lg-interactive:hover,
+:root[data-nova-motion='reduced'] .lg-btn:active {
+  transform: none;
+}
+
+/* ---------------- Forced Colors (Windows High Contrast) ---------------- */
+@media (forced-colors: active) {
+  .lg-panel,
+  .lg-elevated,
+  .lg-floating,
+  .lg-nav,
+  .lg-toolbar,
+  .lg-menu,
+  .lg-modal,
+  .lg-inset,
+  .lg-btn,
+  .lg-input {
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .lg-specular::after {
+    display: none;
+  }
+}

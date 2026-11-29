@@ -164,6 +164,10 @@ export const interfaceCopyEn: Copy = {
   apodArchiveJumps: 'Archive jumps',
   destinationErrorTitle: 'This destination failed to load',
   destinationErrorBody: 'A module inside this view could not start — often a WebGL, map or network limitation on this device. The rest of the explorer is unaffected. Move to another destination or return home.',
+  errorRetryLimitBody: 'This view failed after multiple retry attempts. Reload the page or switch to another destination.',
+  errorReloadPage: 'Reload page',
+  errorReferenceLabel: 'Reference',
+  errorOfflineHint: 'Your device appears to be offline. Reconnect and try again, or switch to an available view.',
   apodReadNasa: 'NASA publishes one image per day with an astronomer-written caption. Translation is machine-generated unless stated.',
 
   /* welcome screen & version management */
@@ -175,4 +179,70 @@ export const interfaceCopyEn: Copy = {
   welcomeSkip: 'Skip',
   welcomeShowOnStartup: 'Show welcome screen on startup',
   welcomeReplay: 'Replay welcome screen',
+
+  /* Phase 7 localized loading, Earth Lab, and live-status labels */
+  loadingExplore: 'Loading explore',
+  loadingChat: 'Loading chat…',
+  loadingSearch: 'Loading search…',
+  loadingSpaceNews: 'Loading space news…',
+  loadingSettings: 'Loading settings…',
+  loadingProfile: 'Loading profile…',
+  loadingModule: 'Loading module…',
+  sparklineInsufficientYears: 'Not enough complete years to plot a series',
+  earthClimateViewsLabel: 'Climate analysis views',
+  earthAddCustomCoords: 'Add custom coordinates',
+  earthCustomLabel: 'Label',
+  earthCustomLabelAria: 'Custom location label',
+  earthCustomLat: 'Lat',
+  earthCustomLatAria: 'Custom latitude',
+  earthCustomLon: 'Lon',
+  earthCustomLonAria: 'Custom longitude',
+  earthAddLocationBtn: 'Add',
+  novaReplyArrived: 'NOVA replied.',
+  novaReplyLocalFallback: 'NOVA replied using the local space knowledge engine.',
+
+  /* Phase 7.1 validation & chart accessibility labels */
+  earthInvalidCoordsError: 'Enter valid coordinates: latitude −90…90, longitude −180…180.',
+  chartFallbackTitle: 'Chart',
+  earthSpi12ChartLabel: 'SPI-12 standardized precipitation index',
+  earthExternalSeriesChartLabel: 'External archive time series',
+
+  /* Phase 8B PWA lifecycle & offline status */
+  pwaStatusRegionLabel: 'Application status notifications',
+  pwaOfflineNotice: 'You are offline. Cached app surfaces and previously loaded NASA data remain available.',
+  pwaBackOnlineNotice: 'Connection restored. Live NASA feeds can refresh now.',
+  pwaDismissNotice: 'Dismiss notification',
+  pwaUpdateAvailableTitle: 'A new version of COSMORA is ready.',
+  pwaUpdateDraftProtected: 'Unsaved drafts detected — COSMORA will not reload automatically until you save or choose Reload.',
+  pwaUpdateReloadAction: 'Reload to update',
+  pwaUpdateReloading: 'Reloading…',
+  pwaUpdateLaterAction: 'Later',
+
+  /* Phase 8C accessibility & trilingual polish (HIST-2, HIST-3) */
+  navBreadcrumb: 'Breadcrumb',
+  sparklineAriaBase: '{{label}} — annual means {{firstYear}} to {{lastYear}}, in {{unit}}',
+  sparklineAriaPartialSuffix: '; {{partialLabel}} is still in progress and excluded from the trend',
+  sparklineCaptionBase: 'Annual mean · dashed line = period mean',
+  sparklineCaptionPartialSuffix: ' · {{partialLabel}} in progress, not in {{trendYears}}',
+  sparklineTableCaption: '{{label}} annual means',
+  sparklineYearHeader: 'Year',
+  sparklineIncompleteFootnote: '* incomplete year',
+
+  /* Phase 8D lazy Forge loader & WebGL context recovery */
+  hfLoadingSurface: 'Loading Hypothesis Forge…',
+  webglContextLostTitle: '3D graphics context was paused by the GPU driver',
+  webglContextLostBody: 'You can restore the 3D scene immediately or switch to Eco 2D mode for lighter battery and memory usage.',
+  webglUnavailableTitle: 'WebGL 3D rendering is unavailable on this browser',
+  webglUnavailableBody: 'Your browser or hardware acceleration policy blocked WebGL. COSMORA keeps scientific telemetry and 2D views active.',
+  webglRestoreAction: 'Restore 3D Viewport',
+  webglEcoModeAction: 'Use Eco 2D Mode',
+
+  /* Phase 8E grounded NOVA AI resilience, status chips & local-model advisory */
+  novaChipLiveProvider: 'Live AI',
+  novaChipLocalLoopback: 'Local Loopback',
+  novaChipOfflineEngine: 'Offline Engine',
+  novaChipFallbackActive: 'Fallback',
+  novaCachedNasaHeading: 'Cached NASA observations on this device (UTC):',
+  novaLocalAdvisoryTitle: 'Optional local model hardware guide (loopback only)',
+  novaLocalAdvisoryBody: 'Auto routing always checks Arena, OpenRouter, and Gemini first, then optional local loopback runtimes (127.0.0.1 / ::1, no-store), and finally COSMORA offline knowledge.',
 };

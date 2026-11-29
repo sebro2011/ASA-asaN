@@ -252,7 +252,7 @@ function NasaNewsFeed() {
                 <a
                   href={apod.hdurl || apod.url}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="px-4 py-2 rounded-[10px] text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white transition flex items-center gap-2 shadow-lg shadow-cyan-600/30"
                 >
                   <span>Open APOD media</span>
@@ -420,7 +420,7 @@ function NasaNewsFeed() {
                     <a
                       href={article.link}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-400 hover:text-cyan-300 transition group-hover:translate-x-0.5 duration-200"
                     >
                       <span>Read Release</span>

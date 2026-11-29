@@ -155,14 +155,18 @@ export function useTheme(): ThemeContextValue {
     const fallbackTheme = (typeof document !== 'undefined'
       ? (document.documentElement.getAttribute('data-nova-theme') as ResolvedTheme | null)
       : null) || 'dark';
+    const fallbackReducedMotion =
+      typeof document !== 'undefined' && document.documentElement.getAttribute('data-nova-motion') === 'reduced';
+    const fallbackHighContrast =
+      typeof document !== 'undefined' && document.documentElement.getAttribute('data-nova-contrast') === 'high';
     return {
       preference: 'system',
       theme: fallbackTheme,
       setPreference: () => {},
       toggleTheme: () => {},
-      reducedMotion: false,
+      reducedMotion: fallbackReducedMotion,
       setReducedMotion: () => {},
-      highContrast: false,
+      highContrast: fallbackHighContrast,
       setHighContrast: () => {},
     };
   }

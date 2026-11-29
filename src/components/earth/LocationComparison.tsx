@@ -7,8 +7,9 @@
  * comparison series into AI Earth Analyst 2.0 and research exports.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { clearUnsavedDraft, registerUnsavedDraft } from '../../lib/pwaUpdate';
 import {
   CartesianGrid,
   ComposedChart,
@@ -119,12 +120,40 @@ function fmtSigned(val: number | null | undefined, digits = 2): string {
   return `${val >= 0 ? '+' : ''}${val.toFixed(digits)}`;
 }
 
+/**
+ * Validates custom latitude/longitude text inputs for LocationComparison.
+ * Explicitly rejects blank/whitespace strings so empty inputs cannot coerce via
+ * `Number("") === 0` (pre-existing HIST-5).
+ */
+export function validateCustomCoordinates(rawLat: string, rawLon: string): {
+  valid: boolean;
+  lat: number;
+  lon: number;
+  latInvalid: boolean;
+  lonInvalid: boolean;
+} {
+  const trimmedLat = rawLat.trim();
+  const trimmedLon = rawLon.trim();
+  const lat = trimmedLat === '' ? Number.NaN : Number(trimmedLat);
+  const lon = trimmedLon === '' ? Number.NaN : Number(trimmedLon);
+  const latInvalid = !Number.isFinite(lat) || lat < -90 || lat > 90;
+  const lonInvalid = !Number.isFinite(lon) || lon < -180 || lon > 180;
+  return {
+    valid: !latInvalid && !lonInvalid,
+    lat,
+    lon,
+    latInvalid,
+    lonInvalid
+  };
+}
+
 export default function LocationComparison({
   primaryArea,
   onComparisonsResolved,
   reducedMotion
 }: LocationComparisonProps) {
   const { t } = useTranslation();
+  const customCoordsErrId = `${useId()}-custom-coords-error`;
   const [secondaryTargets, setSecondaryTargets] = useState<CompareTarget[]>([
     { id: 'nuwara-eliya', label: 'Nuwara Eliya', latitude: 6.9497, longitude: 80.7891 },
     { id: 'trincomalee', label: 'Trincomalee', latitude: 8.5874, longitude: 81.2152 }
@@ -135,7 +164,25 @@ export default function LocationComparison({
   const [customName, setCustomName] = useState('');
   const [customLat, setCustomLat] = useState('');
   const [customLon, setCustomLon] = useState('');
-  const [inputErr, setInputErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (customName.trim() || customLat.trim() || customLon.trim()) {
+      registerUnsavedDraft('earth-lab');
+    } else {
+      clearUnsavedDraft('earth-lab');
+    }
+    return () => {
+      clearUnsavedDraft('earth-lab');
+    };
+  }, [customName, customLat, customLon]);
+  const [hasInputErr, setHasInputErr] = useState(false);
+  const [invalidFields, setInvalidFields] = useState<{ lat: boolean; lon: boolean }>({
+    lat: false,
+    lon: false
+  });
+  const inputErr = hasInputErr
+    ? t('earthInvalidCoordsError', 'Enter valid coordinates: latitude −90…90, longitude −180…180.')
+    : null;
 
   const [results, setResults] = useState<Record<string, Sourced<PowerDataset>>>({});
   const [loading, setLoading] = useState(true);
@@ -264,13 +311,15 @@ export default function LocationComparison({
 
   const addCustomTarget = () => {
     if (allTargets.length >= 4) return;
-    const lat = Number(customLat);
-    const lon = Number(customLon);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
-      setInputErr('Enter valid coordinates: latitude −90…90, longitude −180…180.');
+    const validation = validateCustomCoordinates(customLat, customLon);
+    if (!validation.valid) {
+      setInvalidFields({ lat: validation.latInvalid, lon: validation.lonInvalid });
+      setHasInputErr(true);
       return;
     }
-    setInputErr(null);
+    setHasInputErr(false);
+    setInvalidFields({ lat: false, lon: false });
+    const { lat, lon } = validation;
     const label = customName.trim() || `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`;
     setSecondaryTargets((prev) => [
       ...prev.slice(0, 2),
@@ -373,15 +422,15 @@ export default function LocationComparison({
                 ))}
               </select>
               <Button variant="secondary" size="sm" onClick={addGazetteerTarget} disabled={allTargets.length >= 4} icon={Plus}>
-                Add
+                {t('earthAddLocationBtn', 'Add')}
               </Button>
             </div>
 
             <div className="grid grid-cols-3 gap-1.5 pt-1">
               <input
                 type="text"
-                placeholder="Label"
-                aria-label="Custom location label"
+                placeholder={t('earthCustomLabel', 'Label')}
+                aria-label={t('earthCustomLabelAria', 'Custom location label')}
                 value={customName}
                 onChange={(e) => setCustomName(e.target.value)}
                 className="h-8 rounded-[7px] border border-line bg-void/70 px-2 text-[11px] text-ink placeholder:text-ink-4"
@@ -389,8 +438,10 @@ export default function LocationComparison({
               <input
                 type="number"
                 step="0.01"
-                placeholder="Lat"
-                aria-label="Custom latitude"
+                placeholder={t('earthCustomLat', 'Lat')}
+                aria-label={t('earthCustomLatAria', 'Custom latitude')}
+                aria-invalid={invalidFields.lat}
+                aria-describedby={hasInputErr ? customCoordsErrId : undefined}
                 value={customLat}
                 onChange={(e) => setCustomLat(e.target.value)}
                 className="h-8 rounded-[7px] border border-line bg-void/70 px-2 font-mono text-[11px] text-ink placeholder:text-ink-4"
@@ -399,8 +450,10 @@ export default function LocationComparison({
                 <input
                   type="number"
                   step="0.01"
-                  placeholder="Lon"
-                  aria-label="Custom longitude"
+                  placeholder={t('earthCustomLon', 'Lon')}
+                  aria-label={t('earthCustomLonAria', 'Custom longitude')}
+                  aria-invalid={invalidFields.lon}
+                  aria-describedby={hasInputErr ? customCoordsErrId : undefined}
                   value={customLon}
                   onChange={(e) => setCustomLon(e.target.value)}
                   className="h-8 min-w-0 flex-1 rounded-[7px] border border-line bg-void/70 px-2 font-mono text-[11px] text-ink placeholder:text-ink-4"
@@ -409,14 +462,14 @@ export default function LocationComparison({
                   type="button"
                   onClick={addCustomTarget}
                   disabled={allTargets.length >= 4}
-                  aria-label="Add custom coordinates"
+                  aria-label={t('earthAddCustomCoords', 'Add custom coordinates')}
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] border border-line bg-surface text-ink-2 hover:border-atmo/50 hover:text-ink disabled:opacity-40"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>
             </div>
-            {inputErr ? <p className="text-[10.5px] text-caution">{inputErr}</p> : null}
+            {inputErr ? <p id={customCoordsErrId} className="text-[10.5px] text-caution" role="alert">{inputErr}</p> : null}
           </div>
         </div>
 

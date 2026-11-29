@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import type { SupportedLanguage } from '../i18n/translations';
@@ -8,7 +8,7 @@ import MobileTabBar from '../ui/MobileTabBar';
 import { PageHeader, DataStateBadge, Button } from '../ui/primitives';
 import ErrorBoundary from '../ui/ErrorBoundary';
 import type { TabId } from '../ui/navigation';
-import { NAV_ENTRIES } from '../ui/navigation';
+import { NAV_ENTRIES, NAV_GROUPS } from '../ui/navigation';
 import HomePage from '../pages/home/HomePage';
 import { ApodViewer } from '../components/ApodViewer';
 import { NewsSection } from '../components/NewsSection';
@@ -21,6 +21,7 @@ import { ExportHtmlModal } from '../components/ExportHtmlModal';
 import WelcomeScreen from '../components/WelcomeScreen';
 import { persistWelcomePreference, shouldShowWelcome } from '../lib/welcome';
 import { useFavorites } from '../utils/favorites';
+import { useTheme } from '../app/theme';
 import { ArrowLeft, Download } from 'lucide-react';
 
 /* ------------------------------------------------------------------ chunks
@@ -30,7 +31,7 @@ import { ArrowLeft, Download } from 'lucide-react';
  * Each destination still renders its real component — this is transport only.
  */
 const SpaceShortsPage = lazy(() => import('../features/space-shorts/SpaceShortsPage'));
-const EarthIntelligenceLab = lazy(() => import('../components/EarthIntelligenceLab.jsx'));
+const EarthIntelligenceLab = lazy(() => import('../components/EarthIntelligenceLabRoute'));
 const Space3DViewer = lazy(() =>
   import('../components/Space3DViewer').then((m) => ({ default: m.Space3DViewer }))
 );
@@ -39,7 +40,7 @@ const ARPlanetViewer = lazy(() =>
 );
 const RocketLaunchSimulator = lazy(() => import('../components/RocketLaunchSimulator'));
 const AsteroidRadar = lazy(() => import('../components/AsteroidRadar.jsx'));
-const ISSTracker = lazy(() => import('../components/ISSTracker.jsx'));
+const ISSTracker = lazy(() => import('../components/ISSTrackerRoute'));
 const ExoplanetLab = lazy(() => import('../components/ExoplanetLab.jsx'));
 const EPICViewer = lazy(() => import('../components/EPICViewer.jsx'));
 const MissionsTimeline = lazy(() =>
@@ -94,6 +95,7 @@ export interface ExploreAppProps {
 
 export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpenChat }: ExploreAppProps) {
   const { t, i18n } = useTranslation();
+  const { reducedMotion } = useTheme();
   const lang = ((i18n.language || 'en').slice(0, 2) as SupportedLanguage) || 'en';
 
   // The router owns the URL; the science suite keeps its original component
@@ -110,6 +112,8 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
   // remount of a failed lazy destination (e.g. a chunk that failed to load).
   const [destinationRetry, setDestinationRetry] = useState<number>(0);
   const { totalCount } = useFavorites();
+  const mainRef = useRef<HTMLElement>(null);
+  const previousTabRef = useRef<TabKey>(activeTab);
 
   /* Keep the document language and title in sync for the active destination. */
   useEffect(() => {
@@ -122,6 +126,13 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
         : `${label} · COSMORA`;
   }, [lang, activeTab]);
 
+  /* Move keyboard focus into the main region when switching Explore destinations. */
+  useEffect(() => {
+    if (previousTabRef.current === activeTab) return;
+    previousTabRef.current = activeTab;
+    mainRef.current?.focus({ preventScroll: true });
+  }, [activeTab]);
+
   /* First-visit welcome screen: storage rules live in lib/welcome. */
   useEffect(() => {
     setWelcomeVisible(shouldShowWelcome());
@@ -132,30 +143,56 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
     setWelcomeVisible(false);
     // Return keyboard focus to the app shell instead of closing the dialog
     // into nothing.
-    const main = document.getElementById('main-content');
+    const main = mainRef.current ?? document.getElementById('main-content');
     if (main) {
-      main.setAttribute('tabindex', '-1');
       main.focus({ preventScroll: true });
     }
   }, []);
 
   const replayWelcome = useCallback(() => setWelcomeVisible(true), []);
 
+  const pendingTabTransitionRef = useRef<TabId | null>(null);
+
   const handleTabSwitch = useCallback(
     (next: TabId) => {
+      pendingTabTransitionRef.current = next;
       onSelectTab(next);
-      if (next === 'home') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-      }
-      const target = document.getElementById('page-top');
-      if (target) {
-        const top = target.getBoundingClientRect().top + window.scrollY - 80;
-        window.scrollTo({ top, behavior: 'smooth' });
-      }
     },
     [onSelectTab],
   );
+
+  // HIST-1: perform post-commit scroll & focus management after React finishes
+  // mounting the active Explore tab, preventing stale `#page-top` lookups or
+  // unnecessary focus jumps on initial page load.
+  useEffect(() => {
+    const requested = pendingTabTransitionRef.current;
+    if (!requested || requested !== activeTab) return;
+    pendingTabTransitionRef.current = null;
+
+    const scrollBehavior: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
+    if (activeTab === 'home') {
+      window.scrollTo({ top: 0, behavior: scrollBehavior });
+      return;
+    }
+
+    let rafId = 0;
+    const alignToPageTop = () => {
+      const target = document.getElementById('page-top');
+      if (!target) return;
+      const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - 80);
+      window.scrollTo({ top, behavior: scrollBehavior });
+      target.focus({ preventScroll: true });
+    };
+
+    if (typeof window.requestAnimationFrame === 'function') {
+      rafId = window.requestAnimationFrame(alignToPageTop);
+      return () => {
+        if (rafId) window.cancelAnimationFrame(rafId);
+      };
+    }
+    alignToPageTop();
+    return undefined;
+  }, [activeTab, reducedMotion]);
 
   /* Voice navigation dispatcher (kept from the original build). */
   const handleVoiceNavigate = (target: string) => {
@@ -356,7 +393,7 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
           (page transitions, floating widgets, modals): transform/layout
           animations become instant while opacity cross-fades remain. The
           CSS media query in styles/tokens.css covers non-motion CSS. */}
-      <MotionConfig reducedMotion="user">
+      <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
       <a href="#main-content" className="skip-link">
         {t('skipToContent')}
       </a>
@@ -380,7 +417,7 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
         }
       />
 
-      <main id="main-content" className="flex-1 pb-28 lg:pb-0">
+      <main id="main-content" ref={mainRef} tabIndex={-1} className="flex-1 pb-28 outline-none lg:pb-0">
         <AnimatePresence mode="wait">
           {activeTab === 'home' ? (
             <motion.div
@@ -396,20 +433,50 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
             <motion.div
               key={activeTab}
               id="page-top"
+              tabIndex={-1}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-              className="mx-auto max-w-[1400px] scroll-mt-24 px-4 pt-7 sm:px-6 sm:pt-9 lg:px-8"
+              className="mx-auto max-w-[1400px] scroll-mt-24 px-4 pt-7 outline-none sm:px-6 sm:pt-9 lg:px-8"
             >
-              <button
-                type="button"
-                onClick={() => handleTabSwitch('home')}
-                className="mb-5 inline-flex items-center gap-1.5 text-[11.5px] text-ink-4 transition-colors hover:text-ink-2"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.8} />
-                {t('navHome')}
-              </button>
+              {(() => {
+                const activeEntry = NAV_ENTRIES.find((entry) => entry.id === activeTab);
+                const activeGroup = activeEntry
+                  ? NAV_GROUPS.find((group) => group.id === activeEntry.group)
+                  : undefined;
+                return (
+                  <nav
+                    aria-label={t('navBreadcrumb', 'Breadcrumb')}
+                    className="mb-5 flex flex-wrap items-center gap-2 text-[11.5px] text-ink-4"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleTabSwitch('home')}
+                      className="inline-flex min-h-8 items-center gap-1.5 rounded-md transition-colors hover:text-ink"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+                      {t('navHome')}
+                    </button>
+                    {activeGroup ? (
+                      <>
+                        <span aria-hidden="true" className="text-ink-4/60">/</span>
+                        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-3">
+                          {activeGroup.labels[lang] || activeGroup.labels.en}
+                        </span>
+                      </>
+                    ) : null}
+                    {activeEntry ? (
+                      <>
+                        <span aria-hidden="true" className="text-ink-4/60">/</span>
+                        <span aria-current="page" className="font-medium text-ink-2">
+                          {activeEntry.labels[lang] || activeEntry.labels.en}
+                        </span>
+                      </>
+                    ) : null}
+                  </nav>
+                );
+              })()}
 
               <PageHeader
                 eyebrow={meta[activeTab].eyebrow}

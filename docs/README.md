@@ -26,6 +26,49 @@ older phase reports are kept for provenance and are marked at the top of the fil
 | [`BRAND_ASSETS.md`](BRAND_ASSETS.md) | Icons, social preview, asset pipeline |
 | [`audits/COSMORA_GUARDIAN.md`](audits/COSMORA_GUARDIAN.md) | Guardian: storage, breakers, rate limits, monitoring |
 | [`audits/COSMORA_GUARDIAN_TEST_RESULTS.md`](audits/COSMORA_GUARDIAN_TEST_RESULTS.md) | Guardian verification |
+| [`reports/PHASE_4_BASELINE.md`](reports/PHASE_4_BASELINE.md) | Phase 4 preflight & baseline bundle/test snapshot |
+| [`reports/PHASE_4_WEBGL_AUDIT.md`](reports/PHASE_4_WEBGL_AUDIT.md) | Phase 4 evidence-based WebGL, 3D rendering & lifecycle audit |
+| [`reports/PHASE_4_FINAL_REPORT.md`](reports/PHASE_4_FINAL_REPORT.md) | Phase 4 optimization report, measured deltas & verification |
+| [`reports/PHASE_4_1_REAL_DEVICE_QA.md`](reports/PHASE_4_1_REAL_DEVICE_QA.md) | Phase 4.1 read-only real-device & QA audit findings (`QA-1`–`QA-6`) |
+| [`reports/PHASE_4_2_FINAL_REPORT.md`](reports/PHASE_4_2_FINAL_REPORT.md) | Phase 4.2 critical performance, WebGL & AR remediation report |
+| [`reports/PHASE_5_BASELINE.md`](reports/PHASE_5_BASELINE.md) | Phase 5 preflight baseline snapshot (`c939dff`) & sandbox boundaries |
+| [`reports/PHASE_5_INTEGRATION_AUDIT.md`](reports/PHASE_5_INTEGRATION_AUDIT.md) | Phase 5 end-to-end integration, API, NOVA AI, Community, AR/3D, Mobile/A11y & i18n audit |
+| [`reports/PHASE_5_EARTH_LAB_AUDIT.md`](reports/PHASE_5_EARTH_LAB_AUDIT.md) | Phase 5 Earth Intelligence Lab scientific math, POWER/GIBS & reliability audit |
+| [`reports/PHASE_5_SECURITY_AUDIT.md`](reports/PHASE_5_SECURITY_AUDIT.md) | Phase 5 security headers, CORS, secrets, XSS/SSRF, auth & Supabase RLS audit |
+| [`reports/PHASE_5_FINAL_REPORT.md`](reports/PHASE_5_FINAL_REPORT.md) | Phase 5 final integration, reliability & security verification report |
+| [`reports/PHASE_5_INDEPENDENT_QA.md`](reports/PHASE_5_INDEPENDENT_QA.md) | Independent QA re-verification of Phase 5 (`7ab5954`) — PASS gate verdict |
+| [`reports/PHASE_6_BASELINE.md`](reports/PHASE_6_BASELINE.md) | Phase 6 preflight baseline (`7ab5954`) & evidence-backed gap register |
+| [`reports/PHASE_6_OBSERVABILITY_REPORT.md`](reports/PHASE_6_OBSERVABILITY_REPORT.md) | Phase 6 structured logging, correlation IDs, redaction & diagnostics report |
+| [`reports/PHASE_6_RELIABILITY_REPORT.md`](reports/PHASE_6_RELIABILITY_REPORT.md) | Phase 6 error boundaries, bounded retries, deduplication & freshness report |
+| [`reports/PHASE_6_PWA_REPORT.md`](reports/PHASE_6_PWA_REPORT.md) | Phase 6 PWA cache lifecycle, private route exclusion & update guard report |
+| [`reports/PHASE_6_SECURITY_REPORT.md`](reports/PHASE_6_SECURITY_REPORT.md) | Phase 6 deployment header parity, secret hygiene & dependency health report |
+| [`reports/PHASE_6_FINAL_REPORT.md`](reports/PHASE_6_FINAL_REPORT.md) | Phase 6 final production readiness, observability & platform maturity report |
+| [`reports/PHASE_6_INDEPENDENT_QA.md`](reports/PHASE_6_INDEPENDENT_QA.md) | Independent QA re-verification of Phase 6 (`4d26509`) — PASS gate verdict & 3 non-blocking findings |
+| [`reports/PHASE_6_STAGING_SETUP_GUIDE.md`](reports/PHASE_6_STAGING_SETUP_GUIDE.md) | Controlled Vercel Preview & isolated non-production Supabase staging setup & verification guide |
+| [`reports/PHASE_6_STAGING_VERIFICATION.md`](reports/PHASE_6_STAGING_VERIFICATION.md) | Stage 2 controlled staging verification report (local prod Express PASS; live staging BLOCKED) |
+| [`reports/PHASE_7_BASELINE.md`](reports/PHASE_7_BASELINE.md) | Phase 7 pre-change Experience Excellence audit & finding register (`QA6-1`, `QA6-2`, `P7-1`–`P7-8`) |
+| [`reports/PHASE_7_UX_REPORT.md`](reports/PHASE_7_UX_REPORT.md) | Phase 7 UX, navigation, `/forge` deep-link, NOVA chat & Liquid Glass consistency report |
+| [`reports/PHASE_7_SCIENCE_UX_REPORT.md`](reports/PHASE_7_SCIENCE_UX_REPORT.md) | Phase 7 scientific discovery, Earth Intelligence Lab & Hypothesis Forge UX report |
+| [`reports/PHASE_7_ACCESSIBILITY_REPORT.md`](reports/PHASE_7_ACCESSIBILITY_REPORT.md) | Phase 7 accessibility improvements, automated checks & unmeasured manual scope |
+| [`reports/PHASE_7_I18N_REPORT.md`](reports/PHASE_7_I18N_REPORT.md) | Phase 7 trilingual (`en`/`si`/`ta`) key parity & hardcoded English leak remediation report |
+| [`reports/PHASE_7_FINAL_REPORT.md`](reports/PHASE_7_FINAL_REPORT.md) | Phase 7 final Experience Excellence verification report & guardrail summary |
+| [`reports/PHASE_7_INDEPENDENT_QA.md`](reports/PHASE_7_INDEPENDENT_QA.md) | Independent adversarial QA audit of Phase 7 (`1bc1051`) — CONDITIONAL PASS verdict & 6 non-critical findings |
+| [`reports/PHASE_7_1_BASELINE.md`](reports/PHASE_7_1_BASELINE.md) | Phase 7.1 targeted remediation baseline (`384996a`) and scope register |
+| [`reports/PHASE_7_1_REMEDIATION_REPORT.md`](reports/PHASE_7_1_REMEDIATION_REPORT.md) | Phase 7.1 per-finding remediation report (`QA7-1`–`QA7-6`, `QA7-P1`, `QA7-P2`) |
+| [`reports/PHASE_7_1_FINAL_REPORT.md`](reports/PHASE_7_1_FINAL_REPORT.md) | Phase 7.1 final verification summary, guardrail checks & Phase 8 readiness |
+| [`reports/PHASE_7_2_QA_PLAN.md`](reports/PHASE_7_2_QA_PLAN.md) | Phase 7.2 real-world QA test plan, capability inventory & external runbook |
+| [`reports/PHASE_7_2_REAL_WORLD_QA_REPORT.md`](reports/PHASE_7_2_REAL_WORLD_QA_REPORT.md) | Phase 7.2 evidence-based QA report (HTTP runtime, A2–A6 status matrix, `HIST-1`–`HIST-5`) |
+| [`reports/PHASE_7_2_RELEASE_READINESS.md`](reports/PHASE_7_2_RELEASE_READINESS.md) | Phase 7.2 release readiness verdict, blocker register & sign-off prerequisites |
+| [`reports/PHASE_8_ARCHITECTURE_REVIEW.md`](reports/PHASE_8_ARCHITECTURE_REVIEW.md) | Phase 8 13-domain architecture audit, tiered performance, NOVA AI, science & Liquid Glass strategy |
+| [`reports/PHASE_8_MASTER_ROADMAP.md`](reports/PHASE_8_MASTER_ROADMAP.md) | Phase 8 master implementation roadmap (`8A`–`8H`) with scope, tests & rollback plans |
+| [`reports/PHASE_8_RISK_REGISTER.md`](reports/PHASE_8_RISK_REGISTER.md) | Phase 8 risk register (`R8-01`–`R8-18`) with mitigations & contingencies |
+| [`reports/PHASE_8_ACCEPTANCE_CRITERIA.md`](reports/PHASE_8_ACCEPTANCE_CRITERIA.md) | Phase 8 measurable acceptance criteria across all 10 quality dimensions |
+| [`reports/PHASE_8_DEPENDENCY_MAP.md`](reports/PHASE_8_DEPENDENCY_MAP.md) | Phase 8 dependency DAG, critical path, module coupling matrix & PR slicing order |
+| [`reports/PHASE_8A_IMPLEMENTATION_REPORT.md`](reports/PHASE_8A_IMPLEMENTATION_REPORT.md) | Phase 8A security edge CSP parity, `/explore/ar` camera policy, voice fallback & E2E foundation |
+| [`reports/PHASE_8B_IMPLEMENTATION_REPORT.md`](reports/PHASE_8B_IMPLEMENTATION_REPORT.md) | Phase 8B single SW registration, draft-safe updates, offline banner & precache optimization (`4.16 MiB`) |
+| [`reports/PHASE_8C_IMPLEMENTATION_REPORT.md`](reports/PHASE_8C_IMPLEMENTATION_REPORT.md) | Phase 8C accessibility, `HIST-1`–`HIST-4` closure, `ChartFrame` reflow & trilingual polish |
+| [`reports/PHASE_8D_IMPLEMENTATION_REPORT.md`](reports/PHASE_8D_IMPLEMENTATION_REPORT.md) | Phase 8D lazy Forge splitting, CSS budget (`136.8 kB`), Three.js dedupe & adaptive FPS governor |
+| [`reports/PHASE_8E_IMPLEMENTATION_REPORT.md`](reports/PHASE_8E_IMPLEMENTATION_REPORT.md) | Phase 8E grounded NOVA AI, cached-NASA UTC citations, strict Markdown URLs & VRAM advisories |
 
 ## NOVA
 

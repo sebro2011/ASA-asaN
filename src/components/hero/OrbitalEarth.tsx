@@ -26,6 +26,7 @@ import * as THREE from 'three';
 import { PosterEarth } from './PosterEarth';
 import { useDevicePerformance } from '../../hooks/useDevicePerformance';
 import { getHeroEarthConfig, type HeroEarthConfig } from '../../three/earthConfig';
+import AdaptiveFpsMonitor from '../../three/AdaptiveFpsMonitor';
 import {
   createManagedShaderMaterial,
   createUniforms,
@@ -300,10 +301,15 @@ export interface OrbitalEarthProps {
 }
 
 export default function OrbitalEarth({ className = '', still = false }: OrbitalEarthProps) {
-  const { isOptimizedModeActive, supportsWebGL, qualityProfile } = useDevicePerformance();
+  const { isOptimizedModeActive, supportsWebGL, qualityProfile, gpuTier } = useDevicePerformance();
   const config = useMemo(() => getHeroEarthConfig(qualityProfile), [qualityProfile]);
 
+  const [adaptiveDprMax, setAdaptiveDprMax] = useState<number>(() => config.dpr[1]);
   const [contextLost, setContextLost] = useState(false);
+
+  useEffect(() => {
+    setAdaptiveDprMax(config.dpr[1]);
+  }, [config.dpr]);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [inView, setInView] = useState(true);
   const [tabVisible, setTabVisible] = useState(true);
@@ -379,7 +385,7 @@ export default function OrbitalEarth({ className = '', still = false }: OrbitalE
         <Canvas
           className="!absolute inset-0"
           flat
-          dpr={config.dpr}
+          dpr={[config.dpr[0], Math.min(config.dpr[1], adaptiveDprMax)]}
           frameloop={activeFrameloop}
           camera={{ position: [0, 0.05, 2.42], fov: 36 }}
           gl={{
@@ -406,6 +412,11 @@ export default function OrbitalEarth({ className = '', still = false }: OrbitalE
             };
           }}
         >
+          <AdaptiveFpsMonitor
+            initialTier={gpuTier}
+            enabled={activeFrameloop === 'always'}
+            onAdjust={(snap) => setAdaptiveDprMax(snap.budget.maxDpr)}
+          />
           <Suspense fallback={null}>
             <OrbitalStarfield count={config.starCount} reducedMotion={reducedMotion || still} />
             <Planet

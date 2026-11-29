@@ -87,6 +87,7 @@ function SignalTile({
               ? 'border-caution/25 bg-caution/10 text-caution'
               : 'border-line bg-surface-2/70 text-ink-2'
         )}
+        aria-hidden="true"
       >
         <Icon className="h-4 w-4" strokeWidth={1.6} />
       </span>
@@ -97,7 +98,9 @@ function SignalTile({
         </div>
         {/* The failure reason replaces the source line: it is the more useful
             sentence when nothing loaded. */}
-        <p className="mt-1 text-[10.5px] leading-snug text-ink-4">{failure || detail}</p>
+        <p className="mt-1 text-[10.5px] leading-snug text-ink-4" role={failure ? 'alert' : undefined}>
+          {failure || detail}
+        </p>
         {failure && onRetry ? (
           <button
             type="button"
@@ -149,7 +152,7 @@ export default function SignalStrip({
 
   return (
     <section aria-label={t('signalsTitle')} className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
-      <Glass specular className="grid grid-cols-1 overflow-hidden rounded-[16px] border-line bg-surface/40 sm:grid-cols-2 lg:grid-cols-4">
+      <Glass specular className="lg-panel lg-specular grid grid-cols-1 overflow-hidden rounded-[16px] border-line bg-surface/40 sm:grid-cols-2 lg:grid-cols-4">
         <SignalTile icon={Aperture} title={t('signalApod')} detail="NASA APOD / NASA Science" {...apodTile} />
         <SignalTile
           icon={Satellite}

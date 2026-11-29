@@ -24,4 +24,22 @@
   } catch (e) {
     /* storage blocked: the default theme is already on <html> */
   }
+  try {
+    var path = (window.location && window.location.pathname) || '/';
+    var isHomeHeroRoute = /^\/(?:explore(?:\/home)?)?\/?$/i.test(path);
+    if (isHomeHeroRoute && document.head && !document.head.querySelector('link[data-hero-earth-preload="true"]')) {
+      var preload = document.createElement('link');
+      preload.setAttribute('rel', 'preload');
+      preload.setAttribute('as', 'image');
+      preload.setAttribute('href', '/textures/earth/earth-day-1024.jpg');
+      preload.setAttribute(
+        'imagesrcset',
+        '/textures/earth/earth-day-1024.jpg 1024w, /textures/earth/earth-day.jpg 2048w'
+      );
+      preload.setAttribute('imagesizes', '(max-width: 640px) 92vw, 62vw');
+      preload.setAttribute('fetchpriority', 'high');
+      preload.setAttribute('data-hero-earth-preload', 'true');
+      document.head.appendChild(preload);
+    }
+  } catch (_) {}
 })();

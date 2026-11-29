@@ -25,12 +25,24 @@ import {
   SPACECRAFT_CATALOG,
 } from '../../three/spacecraftCatalog';
 
-// Warm the model cache after the viewer mounts so switching craft is instant;
-// total payload is ~300 KB of GLB and no network work happens at import.
-function usePreloadSpacecraft() {
+// Warm remaining models during browser idle time so switching craft is fast
+// without competing with the active spacecraft's initial fetch/decode.
+function usePreloadSpacecraft(activeGlb: string) {
   useEffect(() => {
-    SPACECRAFT_CATALOG.forEach(({ glb }) => useGLTF.preload(glb));
-  }, []);
+    const others = SPACECRAFT_CATALOG.map(({ glb }) => glb).filter((glb) => glb !== activeGlb);
+    if (others.length === 0) return undefined;
+
+    const preloadRemaining = () => {
+      others.forEach((glb) => useGLTF.preload(glb));
+    };
+
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(preloadRemaining, { timeout: 2000 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const timer = setTimeout(preloadRemaining, 600);
+    return () => clearTimeout(timer);
+  }, [activeGlb]);
 }
 
 function SpacecraftModel({
@@ -45,9 +57,12 @@ function SpacecraftModel({
   enableShadows: boolean;
 }) {
   const { scene } = useGLTF(url);
+  const { invalidate } = useThree();
   const root = useRef<THREE.Group>(null);
 
-  // Clone so auto-rotation and shadow flags never mutate the shared GLTF cache.
+  // Clone the scene graph so auto-rotation and shadow flags never mutate the
+  // shared `useGLTF` cache. Shared GPU geometries/materials belong to the cache
+  // and must NOT be disposed per instance.
   const model = useMemo(() => {
     const cloned = scene.clone(true);
     cloned.traverse((obj) => {
@@ -59,6 +74,10 @@ function SpacecraftModel({
     });
     return cloned;
   }, [scene, enableShadows]);
+
+  useEffect(() => {
+    invalidate();
+  }, [model, invalidate]);
 
   useFrame((_, rawDelta) => {
     if (spinning && !reducedMotion && root.current) {
@@ -76,13 +95,15 @@ function SpacecraftModel({
 function CameraFramingController({
   position,
   resetToken,
+  spinning,
   controlsRef,
 }: {
   position: readonly [number, number, number];
   resetToken: number;
+  spinning: boolean;
   controlsRef: React.RefObject<React.ComponentRef<typeof OrbitControls> | null>;
 }) {
-  const { camera } = useThree();
+  const { camera, invalidate } = useThree();
 
   useEffect(() => {
     camera.position.set(position[0], position[1], position[2]);
@@ -90,7 +111,8 @@ function CameraFramingController({
       controlsRef.current.target.set(0, 0, 0);
       controlsRef.current.update();
     }
-  }, [camera, controlsRef, position, resetToken]);
+    invalidate();
+  }, [camera, controlsRef, position, resetToken, spinning, invalidate]);
 
   return null;
 }
@@ -121,7 +143,6 @@ const copy = {
 } as const;
 
 export default function SpacecraftViewer({ lang = 'en' }: { lang?: SupportedLanguage }) {
-  usePreloadSpacecraft();
   const [selectedId, setSelectedId] = useState(SPACECRAFT_CATALOG[0].id);
   const [spinning, setSpinning] = useState(true);
   const [resetToken, setResetToken] = useState(0);
@@ -137,6 +158,7 @@ export default function SpacecraftViewer({ lang = 'en' }: { lang?: SupportedLang
   const { isOptimizedModeActive, supportsWebGL, qualityProfile, gpuTier } = useDevicePerformance();
   const viewerConfig = useMemo(() => getSpacecraftViewerConfig(qualityProfile), [qualityProfile]);
   const selected = SPACECRAFT_CATALOG.find((c) => c.id === selectedId) ?? SPACECRAFT_CATALOG[0];
+  usePreloadSpacecraft(selected.glb);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return undefined;
@@ -223,7 +245,7 @@ export default function SpacecraftViewer({ lang = 'en' }: { lang?: SupportedLang
       <div className="relative h-[420px] sm:h-[520px] bg-[radial-gradient(ellipse_at_50%_45%,rgba(14,44,86,0.34),rgba(3,6,14,0.98)_72%)]">
         {showCanvas ? (
           <Canvas
-            frameloop={inView && tabVisible ? 'always' : 'demand'}
+            frameloop={!inView || !tabVisible ? 'never' : spinning && !reducedMotion ? 'always' : 'demand'}
             dpr={viewerConfig.dpr}
             shadows={viewerConfig.enableShadows}
             camera={{
@@ -235,7 +257,7 @@ export default function SpacecraftViewer({ lang = 'en' }: { lang?: SupportedLang
               fov: 40,
             }}
             gl={{
-              antialias: true,
+              antialias: viewerConfig.dpr[1] > 1.25,
               alpha: true,
               powerPreference: 'high-performance',
               toneMapping: THREE.ACESFilmicToneMapping,
@@ -261,6 +283,7 @@ export default function SpacecraftViewer({ lang = 'en' }: { lang?: SupportedLang
             <CameraFramingController
               position={selected.cameraPosition}
               resetToken={resetToken}
+              spinning={spinning}
               controlsRef={controlsRef}
             />
 

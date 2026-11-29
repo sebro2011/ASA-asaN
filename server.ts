@@ -20,10 +20,15 @@ import { forgeRouter } from './server/forgeRoutes.ts';
 import { createLifeRouter } from './server/life/router.js';
 import { mountGuardian } from './server/guardian/routes.ts';
 import { createFatalErrorHandler } from './server/processGuards.ts';
-import { securityHeaders } from './server/securityHeaders.ts';
+import { buildPermissionsPolicy, securityHeaders } from './server/securityHeaders.ts';
 import { parseTrustProxy } from './server/trustProxy.ts';
+import { classifyServerError, createLogger, resolveRequestId } from './server/observability.ts';
+import pkg from './package.json' with { type: 'json' };
 
 dotenv.config();
+
+const serverLogger = createLogger('server');
+const serverStartedAt = Date.now();
 
 // Process failure policy — see server/processGuards.ts for why an uncaught
 // exception exits instead of being logged and ignored.
@@ -37,6 +42,17 @@ const __dirname = path.dirname(__filename);
 // Exported so serverless hosts (Vercel — see api/index.ts) can invoke the same
 // Express application that runs standalone via `npm run dev` / `npm start`.
 export const app = express();
+
+// Request correlation ID — accepts a strictly validated client X-Request-Id or
+// mints a compact server ID so logs and error responses can be correlated
+// without recording sensitive client data.
+app.use((req, res, next) => {
+  const requestId = resolveRequestId(req.headers['x-request-id']);
+  res.locals.requestId = requestId;
+  res.setHeader('X-Request-Id', requestId);
+  next();
+});
+
 // A malformed or oversized body is a client mistake the API must describe in
 // JSON — Express would otherwise answer with its own HTML error page.
 app.use(express.json({ limit: '256kb' }));
@@ -63,8 +79,9 @@ app.use((req, res, next) => {
     res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
     res.header(
       'Access-Control-Allow-Headers',
-      'Origin, X-Requested-With, Content-Type, Accept, Authorization',
+      'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Request-Id',
     );
+    res.header('Access-Control-Expose-Headers', 'X-Request-Id');
     res.header('Access-Control-Allow-Credentials', 'true');
     res.header('Access-Control-Max-Age', '600');
   }
@@ -92,6 +109,7 @@ app.use((req, res, next) => {
   for (const [name, value] of Object.entries(securityHeaders({ isSecure }))) {
     res.header(name, value);
   }
+  res.header('Permissions-Policy', buildPermissionsPolicy(req.path));
   next();
 });
 
@@ -144,13 +162,24 @@ app.use((req, res, next) => {
 // Cache headers for API responses (performance).
 // ====================================================
 const CACHEABLE_GET = new Set([
-  '/api/health', '/api/nova/config', '/api/gemini-live-token',
+  '/api/health', '/api/nova/config',
+]);
+// Defense-in-depth (QA7-P2): token endpoints must never be cached by browsers,
+// service workers (Workbox NetworkOnly), or intermediate proxies.
+const NEVER_CACHE_PATHS = new Set([
+  '/api/gemini-live-token',
 ]);
 
 app.use((req, res, next) => {
+  // Set immediately so even 404/finalhandler or res.end() responses carry no-store.
+  if (NEVER_CACHE_PATHS.has(req.path)) {
+    res.setHeader('Cache-Control', 'no-store');
+  }
   const originalSend = res.send;
   res.send = function (body) {
-    if (req.method === 'GET' && CACHEABLE_GET.has(req.path)) {
+    if (NEVER_CACHE_PATHS.has(req.path)) {
+      res.setHeader('Cache-Control', 'no-store');
+    } else if (req.method === 'GET' && CACHEABLE_GET.has(req.path)) {
       res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
     } else if (req.method === 'GET' && req.path.startsWith('/api/') && !res.getHeader('Cache-Control')) {
       // A route that knows its own freshness sets the header itself (the cached
@@ -164,9 +193,16 @@ app.use((req, res, next) => {
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
-// Health check endpoint for Cloud Run container lifecycle probes
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+// Health check endpoint for Cloud Run / Vercel lifecycle probes.
+// Exposes only non-sensitive runtime status metadata (never secrets or env vars).
+app.get('/api/health', (_req, res) => {
+  res.json({
+    status: 'ok',
+    version: pkg.version,
+    uptimeSeconds: Math.max(0, Math.floor((Date.now() - serverStartedAt) / 1000)),
+    timestamp: new Date().toISOString(),
+    requestId: typeof res.locals.requestId === 'string' ? res.locals.requestId : undefined,
+  });
 });
 
 // Initialize Google Gemini API client
@@ -368,7 +404,8 @@ app.use(
 // Unknown API paths answer JSON, so a typo never arrives at the client as an
 // HTML page it cannot parse.
 app.use('/api', (_req, res) => {
-  res.status(404).json({ error: 'Not found', code: 'NOT_FOUND' });
+  const requestId = typeof res.locals.requestId === 'string' ? res.locals.requestId : undefined;
+  res.status(404).json({ error: 'Not found', code: 'NOT_FOUND', requestId });
 });
 
 // Last line of defence for the API: any thrown error (bad JSON, oversized body,
@@ -377,31 +414,25 @@ app.use((error: unknown, req: ExpressRequest, res: ExpressResponse, next: NextFu
   if (res.headersSent) return next(error);
   if (!String(req.path || '').startsWith('/api')) return next(error);
 
-  // Express attaches the status to the thrown object (body-parser does), so it is
-  // read structurally — nothing else from the error is used or echoed.
-  const failure = (error ?? {}) as { status?: unknown; statusCode?: unknown };
-  const status = Number(failure.status || failure.statusCode) || 500;
-  const code =
-    status === 413
-      ? 'PAYLOAD_TOO_LARGE'
-      : status === 400
-        ? 'INVALID_JSON'
-        : status === 429
-          ? 'UPSTREAM_RATE_LIMITED'
-          : 'INTERNAL_ERROR';
-  const message =
-    status === 413
-      ? 'The request body is too large.'
-      : status === 400
-        ? 'The request body is not valid JSON.'
-        : 'NOVA could not process this request. Please retry.';
+  const requestId = typeof res.locals.requestId === 'string' ? res.locals.requestId : undefined;
+  const classified = classifyServerError(error);
 
-  if (status >= 500) {
-    // Never echo the error object: it can carry provider URLs or headers.
-    console.error(`[api] ${req.method} ${req.path} failed with ${status}`);
+  if (classified.status >= 500) {
+    // Never echo raw error objects: they can carry provider URLs or headers.
+    serverLogger.error('api.request_failed', {
+      requestId,
+      method: req.method,
+      path: req.path,
+      status: classified.status,
+      code: classified.code,
+    });
   }
   res.setHeader('Cache-Control', 'no-store');
-  return res.status(status).json({ error: message, code });
+  return res.status(classified.status).json({
+    error: classified.message,
+    code: classified.code,
+    requestId,
+  });
 });
 
 // Setup Vite middleware in dev or static files in production

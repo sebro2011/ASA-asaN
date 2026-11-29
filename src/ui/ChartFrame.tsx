@@ -21,6 +21,7 @@
  */
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { ResponsiveContainer } from 'recharts';
 import { Table2 } from 'lucide-react';
 
@@ -59,6 +60,7 @@ export function ChartFrame({
   yLabel,
   eyebrow,
   title,
+  ariaLabel,
   children,
   table,
   footnote,
@@ -70,11 +72,15 @@ export function ChartFrame({
   yLabel: string;
   eyebrow?: string;
   title?: string;
+  /** Accessible chart name when the surrounding panel already renders a visible heading. */
+  ariaLabel?: string;
   children: React.ReactNode;
   table?: React.ReactNode;
   footnote?: React.ReactNode;
   empty?: React.ReactNode;
 }) {
+  const { t } = useTranslation();
+
   if (empty) {
     return (
       <div
@@ -85,6 +91,10 @@ export function ChartFrame({
       </div>
     );
   }
+
+  const seriesNames = series.map((item) => item.label).join(', ');
+  const headingLabel = ariaLabel || title || eyebrow || t('chartFallbackTitle', 'Chart');
+  const chartSummary = `${headingLabel} — ${yLabel} (${xLabel})${seriesNames ? `: ${seriesNames}` : ''}`;
 
   return (
     <figure className="m-0 min-w-0">
@@ -103,15 +113,22 @@ export function ChartFrame({
         <span className="font-mono text-[10px] text-ink-4">{yLabel}</span>
       </div>
 
-      <div className="min-w-0" style={{ height }}>
-        <ResponsiveContainer
-          width="100%"
-          height={height}
-          minWidth={280}
-          initialDimension={{ width: 720, height }}
-        >
-          {children as React.ReactElement}
-        </ResponsiveContainer>
+      <div
+        className="w-full min-w-0 overflow-x-auto overscroll-x-contain"
+        style={{ height }}
+        role="img"
+        aria-label={chartSummary}
+      >
+        <div className="h-full w-full min-w-[240px]">
+          <ResponsiveContainer
+            width="100%"
+            height={height}
+            minWidth={240}
+            initialDimension={{ width: 720, height }}
+          >
+            {children as React.ReactElement}
+          </ResponsiveContainer>
+        </div>
       </div>
 
       <figcaption className="mt-2 flex flex-wrap items-center justify-between gap-2">
@@ -119,10 +136,10 @@ export function ChartFrame({
         {table ? (
           <details className="group relative">
             <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[10.5px] text-ink-3 underline decoration-dotted underline-offset-2 hover:text-ink">
-              <Table2 className="h-3 w-3" strokeWidth={1.8} />
-              data table
+              <Table2 className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+              {t('hfDataTable', 'data table')}
             </summary>
-            <div className="absolute bottom-full right-0 z-20 mb-2 max-h-72 w-[min(22rem,80vw)] overflow-auto rounded-[10px] border border-line bg-abyss p-2 shadow-2xl">
+            <div className="absolute bottom-full right-0 z-20 mb-2 max-h-72 w-[min(22rem,calc(100vw-2rem))] overflow-auto rounded-[10px] border border-line bg-abyss p-2 shadow-2xl">
               {table}
             </div>
           </details>

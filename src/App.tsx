@@ -12,18 +12,22 @@
  * with the URL now owned by the router.
  */
 import { lazy, Suspense, useEffect, type LazyExoticComponent, type ReactElement } from 'react';
+import { useTranslation } from 'react-i18next';
 import { navigate, normalisePath, useNavigate, useRoute, type AppRoute } from './app/router';
 import AppShell from './app/AppShell';
 import { navItemForRoute } from './app/navConfig';
 import HomeSurface from './workspace/home/HomeSurface';
-import ProfileSurface from './workspace/profile/ProfileSurface';
 import RequireAuth from './auth/RequireAuth';
 import NotFound from './workspace/NotFound';
 import type { TabId } from './ui/navigation';
 import { NovaMark } from './app/Brand';
+import { PosterEarth } from './components/hero/PosterEarth';
+import ErrorBoundary from './ui/ErrorBoundary';
+import SurfaceErrorFallback from './ui/SurfaceErrorFallback';
 
-const ExploreApp = lazy(() => import('./explore/ExploreApp'));
-// Chat carries the markdown + highlighter chunk; it must never enter the entry.
+const ExploreApp = lazy(() => import('./explore/ExploreAppRoute'));
+// Chat carries the markdown chunk; keep account/search/settings/profile lazy too.
+const ProfileSurface = lazy(() => import('./workspace/profile/ProfileSurface'));
 const SearchSurface = lazy(() => import('./workspace/search/SearchSurface'));
 const SettingsSurface = lazy(() => import('./workspace/settings/SettingsSurface'));
 
@@ -43,7 +47,7 @@ const StarLibrarySurface = lazy(() => import('./workspace/modules/StarLibrarySur
 // The L.I.F.E. engine surface (memory, skills, verification, security, benchmarks).
 const IntelligenceSurface = lazy(() => import('./workspace/intelligence/IntelligenceSurface'));
 // COSMORA API Guardian: operational dashboard for dependency diagnostics.
-const GuardianSurface = lazy(() => import('./workspace/guardian/GuardianSurface'));
+const GuardianSurface = lazy(() => import('./workspace/guardian/GuardianSurfaceRoute'));
 
 const MODULE_SURFACES: Partial<Record<AppRoute['name'], LazyExoticComponent<() => ReactElement>>> = {
   projects: MissionsSurface,
@@ -58,18 +62,25 @@ const MODULE_SURFACES: Partial<Record<AppRoute['name'], LazyExoticComponent<() =
 };
 
 /** Branded loading state for the Explore chunk (kept dark: Explore is dark). */
-function ExploreLoading() {
+function ExploreLoading({ tab }: { tab: TabId }) {
+  const { t } = useTranslation();
+  const showHeroPoster = tab === 'home';
   return (
     <div
-      className="grid min-h-dvh place-items-center"
+      className="relative grid min-h-dvh place-items-center overflow-hidden"
       style={{ background: '#03060e', color: '#eef3fb' }}
       role="status"
       aria-live="polite"
     >
-      <div className="flex flex-col items-center gap-3">
+      {showHeroPoster && (
+        <div className="pointer-events-none absolute inset-0">
+          <PosterEarth />
+        </div>
+      )}
+      <div className="relative z-10 flex flex-col items-center gap-3">
         <NovaMark size={30} />
         <p className="font-mono text-[10px] uppercase tracking-[0.2em]" style={{ color: '#8294ad' }}>
-          Loading explore
+          {t('loadingExplore', 'Loading explore')}
         </p>
       </div>
     </div>
@@ -81,33 +92,42 @@ function ExploreSurface({ route }: { route: AppRoute }) {
   const tab: TabId = route.tab ?? 'home';
 
   return (
-    <Suspense fallback={<ExploreLoading />}>
-      <ExploreApp
-        tab={tab}
-        onSelectTab={(next) => {
-          navigate(next === 'home' ? '/explore' : next === 'space-shorts' ? '/cosmovision' : `/explore/${next}`);
-        }}
-        onExitToWorkspace={() => navigate('/workspace')}
-        onOpenChat={() => navigate('/chat')}
-      />
-    </Suspense>
+    <ErrorBoundary
+      name="ExploreSurface"
+      resetKey={route.path}
+      maxRetries={2}
+      fallbackRender={(context) => <SurfaceErrorFallback context={context} tone="explore" />}
+    >
+      <Suspense fallback={<ExploreLoading tab={tab} />}>
+        <ExploreApp
+          tab={tab}
+          onSelectTab={(next) => {
+            navigate(next === 'home' ? '/explore' : next === 'space-shorts' ? '/cosmovision' : `/explore/${next}`);
+          }}
+          onExitToWorkspace={() => navigate('/workspace')}
+          onOpenChat={() => navigate('/chat')}
+        />
+      </Suspense>
+    </ErrorBoundary>
   );
 }
 
 /** Shared Suspense fallback for lazily-loaded surfaces. */
 function SurfaceLoading({ label }: { label: string }) {
   return (
-    <div className="nova-card p-6 text-[12.5px] text-ws-text-3" role="status">
+    <div className="nova-card p-6 text-[12.5px] text-ws-text-3" role="status" aria-live="polite">
       {label}
     </div>
   );
 }
 
 function ChatLoading() {
-  return <SurfaceLoading label="Loading chat…" />;
+  const { t } = useTranslation();
+  return <SurfaceLoading label={t('loadingChat', 'Loading chat…')} />;
 }
 
 function WorkspaceSurface({ route }: { route: AppRoute }) {
+  const { t } = useTranslation();
   if (route.name === 'workspace') return <HomeSurface />;
   if (route.name === 'notFound') return <NotFound />;
 
@@ -125,7 +145,7 @@ function WorkspaceSurface({ route }: { route: AppRoute }) {
   if (route.name === 'search') {
     return (
       <RequireAuth>
-        <Suspense fallback={<SurfaceLoading label="Loading search…" />}>
+        <Suspense fallback={<SurfaceLoading label={t('loadingSearch', 'Loading search…')} />}>
           <SearchSurface />
         </Suspense>
       </RequireAuth>
@@ -134,7 +154,7 @@ function WorkspaceSurface({ route }: { route: AppRoute }) {
 
   if (route.name === 'news') {
     return (
-      <Suspense fallback={<SurfaceLoading label="Loading space news…" />}>
+      <Suspense fallback={<SurfaceLoading label={t('loadingSpaceNews', 'Loading space news…')} />}>
         <NewsSurface />
       </Suspense>
     );
@@ -142,7 +162,7 @@ function WorkspaceSurface({ route }: { route: AppRoute }) {
 
   if (route.name === 'settings') {
     return (
-      <Suspense fallback={<SurfaceLoading label="Loading settings…" />}>
+      <Suspense fallback={<SurfaceLoading label={t('loadingSettings', 'Loading settings…')} />}>
         <SettingsSurface />
       </Suspense>
     );
@@ -151,7 +171,9 @@ function WorkspaceSurface({ route }: { route: AppRoute }) {
   if (route.name === 'profile') {
     return (
       <RequireAuth>
-        <ProfileSurface />
+        <Suspense fallback={<SurfaceLoading label={t('loadingProfile', 'Loading profile…')} />}>
+          <ProfileSurface />
+        </Suspense>
       </RequireAuth>
     );
   }
@@ -159,7 +181,7 @@ function WorkspaceSurface({ route }: { route: AppRoute }) {
   const ModuleSurface = MODULE_SURFACES[route.name];
   if (ModuleSurface) {
     return (
-      <Suspense fallback={<SurfaceLoading label="Loading module…" />}>
+      <Suspense fallback={<SurfaceLoading label={t('loadingModule', 'Loading module…')} />}>
         <ModuleSurface />
       </Suspense>
     );
@@ -194,7 +216,14 @@ export default function App() {
 
   return (
     <AppShell route={route}>
-      <WorkspaceSurface route={route} />
+      <ErrorBoundary
+        name={`WorkspaceSurface:${route.name}`}
+        resetKey={route.path}
+        maxRetries={2}
+        fallbackRender={(context) => <SurfaceErrorFallback context={context} tone="workspace" />}
+      >
+        <WorkspaceSurface route={route} />
+      </ErrorBoundary>
     </AppShell>
   );
 }

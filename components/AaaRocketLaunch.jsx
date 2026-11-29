@@ -29,6 +29,8 @@ import {
   ChevronRight
 } from 'lucide-react';
 import DynamicStarfield from '../src/components/DynamicStarfield.jsx';
+import { useDevicePerformance } from '../src/hooks/useDevicePerformance';
+import ErrorBoundary from '../src/ui/ErrorBoundary';
 
 // =================================================================
 // 1. PROCEDURAL 3D ROCKET MESH COMPONENT
@@ -38,7 +40,10 @@ function ProceduralSpaceVehicle({
   thrustIntensity, 
   altitude, 
   rollAngle,
-  separated = false 
+  separated = false,
+  sparkleCount = 45,
+  enableShadows = false,
+  reducedMotion = false
 }) {
   const rocketGroupRef = useRef();
   const plumeRef = useRef();
@@ -46,7 +51,7 @@ function ProceduralSpaceVehicle({
   const srbLeftPlumeRef = useRef();
   const srbRightPlumeRef = useRef();
 
-  // Engine Bell and Fuselage Materials
+  // Engine Bell and Fuselage Materials (explicitly disposed on unmount)
   const materials = useMemo(() => {
     return {
       coreFoam: new THREE.MeshStandardMaterial({
@@ -88,15 +93,25 @@ function ProceduralSpaceVehicle({
     };
   }, []);
 
+  // Dispose owned Three.js materials on unmount to avoid GPU memory leaks
+  useEffect(() => {
+    return () => {
+      Object.values(materials).forEach((mat) => mat.dispose());
+    };
+  }, [materials]);
+
   // Frame update for engine flame pulsation and vehicle micro-jitter
-  useFrame((state, delta) => {
+  useFrame((state) => {
     const time = state.clock.getElapsedTime();
 
     if (thrustIntensity > 0) {
-      // Dynamic plume expansion & flicker
-      const flicker = 1.0 + Math.sin(time * 45) * 0.15 + (Math.random() - 0.5) * 0.1;
+      // Dynamic plume expansion & flicker (steady under prefers-reduced-motion)
+      const flicker = reducedMotion
+        ? 1.0
+        : 1.0 + Math.sin(time * 45) * 0.15 + (Math.random() - 0.5) * 0.1;
       const plumeScaleY = thrustIntensity * flicker * 2.8;
-      const plumeScaleXZ = (1.0 + (altitude / 400) * 1.5) * (0.8 + Math.random() * 0.2); // Expands in vacuum!
+      const plumeScaleXZ =
+        (1.0 + (altitude / 400) * 1.5) * (reducedMotion ? 0.9 : 0.8 + Math.random() * 0.2);
 
       if (plumeRef.current) {
         plumeRef.current.scale.set(plumeScaleXZ, plumeScaleY, plumeScaleXZ);
@@ -126,7 +141,7 @@ function ProceduralSpaceVehicle({
   return (
     <group ref={rocketGroupRef}>
       {/* 1. Main Core Stage Fuselage (Orange External Tank / Core) */}
-      <mesh position={[0, 1.2, 0]} material={materials.coreFoam} castShadow receiveShadow>
+      <mesh position={[0, 1.2, 0]} material={materials.coreFoam} castShadow={enableShadows} receiveShadow={enableShadows}>
         <cylinderGeometry args={[0.7, 0.7, 4.8, 32]} />
       </mesh>
 
@@ -181,10 +196,10 @@ function ProceduralSpaceVehicle({
             <coneGeometry args={[0.75, 3.2, 24]} />
           </mesh>
 
-          {/* Downward Sparkles Shower */}
-          {thrustIntensity > 0 && (
+          {/* Downward Sparkles Shower (tier-scaled, disabled under reduced motion) */}
+          {thrustIntensity > 0 && sparkleCount > 0 && !reducedMotion && (
             <Sparkles
-              count={70}
+              count={sparkleCount}
               scale={[1.4, 6.0, 1.4]}
               position={[0, -2.5, 0]}
               speed={5}
@@ -334,13 +349,15 @@ function CameraRigController({
   cameraMode, 
   rocketY, 
   shakeIntensity, 
-  controlsRef 
+  controlsRef,
+  reducedMotion = false
 }) {
   const { camera } = useThree();
   const targetPosRef = useRef(new THREE.Vector3(0, 4, 14));
   const lookTargetRef = useRef(new THREE.Vector3(0, 2, 0));
 
-  useFrame((state, delta) => {
+  useFrame((state, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.1);
     const time = state.clock.getElapsedTime();
 
     // 1. Determine base target coordinates by camera mode
@@ -358,11 +375,11 @@ function CameraRigController({
       lookTargetRef.current.set(0, rocketY - 10, 0);
     }
 
-    // 2. Smooth Lerp to Camera Position
-    camera.position.lerp(targetPosRef.current, delta * 3.5);
+    // 2. Smooth Lerp to Camera Position (clamped dt avoids tab-resume overshoot)
+    camera.position.lerp(targetPosRef.current, Math.min(1, dt * 3.5));
 
     // 3. Realistic Dynamic Camera Shake Physics (Peak at Max-Q & Ignition)
-    if (shakeIntensity > 0) {
+    if (shakeIntensity > 0 && !reducedMotion) {
       const shakeX = Math.sin(time * 52) * shakeIntensity * 0.45 + (Math.random() - 0.5) * shakeIntensity * 0.25;
       const shakeY = Math.cos(time * 44) * shakeIntensity * 0.45 + (Math.random() - 0.5) * shakeIntensity * 0.25;
       const shakeZ = Math.sin(time * 36) * shakeIntensity * 0.25;
@@ -373,7 +390,7 @@ function CameraRigController({
 
     // 4. Update OrbitControls Target smoothly
     if (controlsRef.current) {
-      controlsRef.current.target.lerp(lookTargetRef.current, delta * 4.0);
+      controlsRef.current.target.lerp(lookTargetRef.current, Math.min(1, dt * 4.0));
       controlsRef.current.update();
     }
   });
@@ -639,8 +656,60 @@ export function AaaRocketLaunch({
   const flightTimerRef = useRef(null);
   const countdownTimerRef = useRef(null);
   const audioNoticeTimerRef = useRef(null);
+  const cleanupCanvasRef = useRef(null);
   const hasTriggeredSepRef = useRef(false);
   const hasTriggeredAtmoRef = useRef(false);
+
+  const { supportsWebGL, isOptimizedModeActive, qualityProfile, gpuTier } = useDevicePerformance();
+  const [inView, setInView] = useState(true);
+  const [tabVisible, setTabVisible] = useState(true);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [contextLost, setContextLost] = useState(false);
+
+  const rocketStarCount =
+    qualityProfile.tier === 'tier-3' ? 5500 : qualityProfile.tier === 'tier-2' ? 3200 : 1400;
+  const rocketSparkleCount =
+    qualityProfile.tier === 'tier-3' ? 65 : qualityProfile.tier === 'tier-2' ? 40 : 20;
+
+  // Respect prefers-reduced-motion
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener?.('change', sync);
+    return () => mq.removeEventListener?.('change', sync);
+  }, []);
+
+  // Pause 3D render loop when scrolled off-screen
+  useEffect(() => {
+    const node = containerRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => setInView(entries.some((entry) => entry.isIntersecting)),
+      { threshold: 0.05 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  // Pause 3D render loop when tab is hidden
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const onVisibility = () => setTabVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  // Keep fullscreen indicator synced when user presses Escape
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const onFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
 
   // Trigger floating visual audio notification toast in the HUD
   const triggerAudioNotice = useCallback((message, type = 'info') => {
@@ -847,14 +916,31 @@ export function AaaRocketLaunch({
     }, 110);
   };
 
-  // Clean on unmount
+  // Clean all timers, WebGL context listeners & audio on unmount
   useEffect(() => {
     return () => {
       if (countdownTimerRef.current) clearInterval(countdownTimerRef.current);
       if (flightTimerRef.current) clearInterval(flightTimerRef.current);
+      if (audioNoticeTimerRef.current) clearTimeout(audioNoticeTimerRef.current);
+      cleanupCanvasRef.current?.();
+      cleanupCanvasRef.current = null;
       globalRocketAudio?.stop();
     };
   }, []);
+
+  const canRenderCanvas =
+    typeof ResizeObserver !== 'undefined' &&
+    supportsWebGL &&
+    qualityProfile.enableWebGL &&
+    !isOptimizedModeActive &&
+    !contextLost;
+
+  const activeFrameloop =
+    !inView || !tabVisible
+      ? 'never'
+      : flightStage === 'idle' && reducedMotion
+        ? 'demand'
+        : 'always';
 
   return (
     <div 
@@ -862,86 +948,152 @@ export function AaaRocketLaunch({
       className={`relative w-full h-[620px] sm:h-[720px] rounded-[14px] overflow-hidden border border-line bg-abyss/85 shadow-2xl flex flex-col justify-between selection:bg-cyan-500/30 hover:border-cyan-500/40 hover:shadow-[0_0_25px_rgba(34,211,238,0.15)] transition-all duration-300 ${className}`}
     >
       {/* ===================================================== */}
-      {/* 3D WEBGL CANVAS VIEWPORT */}
+      {/* 3D WEBGL CANVAS VIEWPORT (Adaptive & Context-Safe)    */}
       {/* ===================================================== */}
       <div className="absolute inset-0 z-0">
-        <Canvas
-          dpr={[1, 1.2]}
-          camera={{ position: [0, 4, 14], fov: 48 }}
-          gl={{
-            powerPreference: 'high-performance',
-            antialias: false,
-            toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.25
-          }}
-        >
-          {/* Static Rig Controller with Camera Shake */}
-          <CameraRigController
-            flightStage={flightStage}
-            altitude={altitude}
-            cameraMode={cameraMode}
-            rocketY={rocketY}
-            shakeIntensity={shakeIntensity}
-            controlsRef={controlsRef}
-          />
-
-          {/* Realistic Space Lighting */}
-          <ambientLight intensity={altitude > 80 ? 0.2 : 0.4} />
-
-          {/* High-Intensity Sun Directional Light */}
-          <directionalLight
-            position={[18, 32, 16]}
-            intensity={3.2}
-            color="#fffcf5"
-            castShadow
-          />
-
-          {/* Deep Space Blue Point Light */}
-          <pointLight
-            position={[-12, -4, -10]}
-            intensity={1.8}
-            color="#38bdf8"
-          />
-
-          {/* Dynamic Engine Plume Ground Light */}
-          {thrustIntensity > 0 && (
-            <pointLight
-              position={[0, rocketY - 2.5, 0]}
-              intensity={thrustIntensity * 6.5}
-              color="#f97316"
-              distance={35}
-            />
-          )}
-
-          {/* Cosmic Background Starfield Particles */}
-          <DynamicStarfield count={8500} minRadius={90} maxRadius={360} driftSpeed={0.005} />
-
-          {/* Ground Launch Complex 39B Horizon */}
-          <LaunchPadEnvironment altitude={altitude} />
-
-          {/* Procedural 3D Space Vehicle */}
-          <group position={[0, rocketY, 0]}>
-            <ProceduralSpaceVehicle
+        {canRenderCanvas ? (
+          <ErrorBoundary
+            fallback={
+              <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[radial-gradient(ellipse_at_50%_60%,rgba(14,52,102,0.42),rgba(4,8,18,0.98)_75%)] p-6 text-center">
+                <Rocket className="h-10 w-10 text-cyan-300" aria-hidden="true" />
+                <p className="font-display text-sm font-bold text-white">
+                  2D Telemetry Simulation Fallback
+                </p>
+                <p className="max-w-md font-mono text-xs text-ink-3">
+                  3D viewport encountered a rendering error. Flight physics and telemetry remain active.
+                </p>
+              </div>
+            }
+          >
+            <Canvas
+            frameloop={activeFrameloop}
+            dpr={qualityProfile.dpr}
+            shadows={qualityProfile.enableShadows}
+            camera={{ position: [0, 4, 14], fov: 48 }}
+            gl={{
+              powerPreference: 'high-performance',
+              antialias: qualityProfile.tier !== 'tier-1',
+              toneMapping: THREE.ACESFilmicToneMapping,
+              toneMappingExposure: 1.25
+            }}
+            onCreated={({ gl }) => {
+              cleanupCanvasRef.current?.();
+              const dom = gl.domElement;
+              const onLost = (event) => {
+                event.preventDefault();
+                setContextLost(true);
+              };
+              const onRestored = () => setContextLost(false);
+              dom.addEventListener('webglcontextlost', onLost, false);
+              dom.addEventListener('webglcontextrestored', onRestored, false);
+              cleanupCanvasRef.current = () => {
+                dom.removeEventListener('webglcontextlost', onLost, false);
+                dom.removeEventListener('webglcontextrestored', onRestored, false);
+              };
+            }}
+          >
+            {/* Static Rig Controller with Camera Shake */}
+            <CameraRigController
               flightStage={flightStage}
-              thrustIntensity={thrustIntensity}
               altitude={altitude}
-              rollAngle={rollAngle}
-              separated={srbSeparated}
+              cameraMode={cameraMode}
+              rocketY={rocketY}
+              shakeIntensity={shakeIntensity}
+              controlsRef={controlsRef}
+              reducedMotion={reducedMotion}
             />
-          </group>
 
-          {/* Curved Earth Sphere at High Orbit */}
-          <OrbitalEarthGlobe altitude={altitude} />
+            {/* Realistic Space Lighting */}
+            <ambientLight intensity={altitude > 80 ? 0.2 : 0.4} />
 
-          {/* Smooth User Orbit Controls */}
-          <OrbitControls
-            ref={controlsRef}
-            enableDamping
-            dampingFactor={0.06}
-            minDistance={4}
-            maxDistance={45}
-          />
-        </Canvas>
+            {/* High-Intensity Sun Directional Light */}
+            <directionalLight
+              position={[18, 32, 16]}
+              intensity={3.2}
+              color="#fffcf5"
+              castShadow={qualityProfile.enableShadows}
+              shadow-mapSize-width={qualityProfile.shadowMapSize || 1024}
+              shadow-mapSize-height={qualityProfile.shadowMapSize || 1024}
+            />
+
+            {/* Deep Space Blue Point Light */}
+            <pointLight
+              position={[-12, -4, -10]}
+              intensity={1.8}
+              color="#38bdf8"
+            />
+
+            {/* Dynamic Engine Plume Ground Light */}
+            {thrustIntensity > 0 && (
+              <pointLight
+                position={[0, rocketY - 2.5, 0]}
+                intensity={thrustIntensity * 6.5}
+                color="#f97316"
+                distance={35}
+              />
+            )}
+
+            {/* Tier-Adaptive Background Starfield Particles */}
+            <DynamicStarfield
+              count={rocketStarCount}
+              minRadius={90}
+              maxRadius={360}
+              driftSpeed={0.005}
+              reducedMotion={reducedMotion}
+            />
+
+            {/* Ground Launch Complex 39B Horizon */}
+            <LaunchPadEnvironment altitude={altitude} />
+
+            {/* Procedural 3D Space Vehicle */}
+            <group position={[0, rocketY, 0]}>
+              <ProceduralSpaceVehicle
+                flightStage={flightStage}
+                thrustIntensity={thrustIntensity}
+                altitude={altitude}
+                rollAngle={rollAngle}
+                separated={srbSeparated}
+                sparkleCount={rocketSparkleCount}
+                enableShadows={qualityProfile.enableShadows}
+                reducedMotion={reducedMotion}
+              />
+            </group>
+
+            {/* Curved Earth Sphere at High Orbit */}
+            <OrbitalEarthGlobe altitude={altitude} />
+
+            {/* Smooth User Orbit Controls */}
+            <OrbitControls
+              ref={controlsRef}
+              enableDamping
+              dampingFactor={0.06}
+              minDistance={4}
+              maxDistance={45}
+            />
+          </Canvas>
+          </ErrorBoundary>
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[radial-gradient(ellipse_at_50%_60%,rgba(14,52,102,0.42),rgba(4,8,18,0.98)_75%)] p-6 text-center">
+            <Rocket className="h-10 w-10 text-cyan-300" aria-hidden="true" />
+            <p className="font-display text-sm font-bold text-white">
+              {contextLost
+                ? '3D WebGL context paused by GPU driver'
+                : `2D Telemetry Simulation Mode (${gpuTier.toUpperCase()})`}
+            </p>
+            <p className="max-w-md font-mono text-xs text-ink-3">
+              Physics, countdown, Mach/altitude telemetry, and Web Audio remain active.
+            </p>
+            {contextLost && (
+              <button
+                type="button"
+                onClick={() => setContextLost(false)}
+                className="pointer-events-auto rounded-[10px] bg-cyan-600 px-4 py-2 font-mono text-xs font-bold text-white transition hover:bg-cyan-500 cursor-pointer"
+              >
+                Restore 3D Viewport
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ===================================================== */}
@@ -952,7 +1104,7 @@ export function AaaRocketLaunch({
       <div className="relative z-10 p-4 sm:p-6 flex items-start justify-between gap-4 pointer-events-none">
         
         {/* Left Telemetry Stamp Badge */}
-        <div className="pointer-events-auto bg-abyss/70 backdrop-blur-xl border border-cyan-500/40 rounded-[14px] p-3 shadow-2xl flex items-center gap-3">
+        <div className="pointer-events-auto lg-panel bg-abyss/70 border border-cyan-500/40 rounded-[14px] p-3 shadow-2xl flex items-center gap-3">
           <div className="w-10 h-10 rounded-[10px] bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center shrink-0">
             <Rocket className="w-5 h-5 text-cyan-400 animate-pulse" />
           </div>
@@ -977,7 +1129,7 @@ export function AaaRocketLaunch({
         </div>
 
         {/* Right Camera & Audio Mode Toolbar */}
-        <div className="pointer-events-auto flex items-center gap-2 bg-abyss/70 backdrop-blur-xl border border-line rounded-[14px] p-1.5 shadow-2xl">
+        <div className="pointer-events-auto lg-panel flex items-center gap-2 bg-abyss/70 border border-line rounded-[14px] p-1.5 shadow-2xl">
           {/* Camera View Toggles */}
           {(['PAD', 'CHASE', 'ORBIT', 'NOSE']).map((mode) => (
             <button
@@ -1065,7 +1217,7 @@ export function AaaRocketLaunch({
             initial={{ opacity: 0, y: -15, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -15, scale: 0.95 }}
-            className={`absolute top-24 left-1/2 -translate-x-1/2 z-30 px-4 py-2.5 rounded-[14px] backdrop-blur-xl border shadow-2xl flex items-center gap-2.5 font-mono text-xs font-bold pointer-events-none ${
+            className={`lg-panel absolute top-24 left-1/2 -translate-x-1/2 z-30 px-4 py-2.5 rounded-[14px] border shadow-2xl flex items-center gap-2.5 font-mono text-xs font-bold pointer-events-none ${
               audioNotification.type === 'ignition' 
                 ? 'bg-orange-950/90 border-orange-500/70 text-orange-200 shadow-orange-500/25'
                 : audioNotification.type === 'separation'
@@ -1097,7 +1249,7 @@ export function AaaRocketLaunch({
       <div className="relative z-10 p-4 sm:p-6 flex flex-col md:flex-row items-stretch md:items-end justify-between gap-4 pointer-events-none">
         
         {/* Left Flight Metrics Array */}
-        <div className="pointer-events-auto bg-abyss/85 backdrop-blur-xl border border-line rounded-[14px] p-4 sm:p-5 shadow-2xl space-y-4 max-w-lg w-full">
+        <div className="pointer-events-auto lg-panel bg-abyss/85 border border-line rounded-[14px] p-4 sm:p-5 shadow-2xl space-y-4 max-w-lg w-full">
           
           {/* Primary Telemetry Grid */}
           <div className="grid grid-cols-3 gap-3">
@@ -1177,7 +1329,7 @@ export function AaaRocketLaunch({
           )}
 
           {flightStage === 'countdown' && (
-            <div className="px-6 py-3.5 rounded-[14px] bg-amber-950/80 border border-amber-500 text-amber-300 font-mono font-black text-sm flex items-center gap-3 shadow-xl backdrop-blur-xl">
+            <div className="lg-panel px-6 py-3.5 rounded-[14px] bg-amber-950/80 border border-amber-500 text-amber-300 font-mono font-black text-sm flex items-center gap-3 shadow-xl">
               <span className="w-3 h-3 rounded-full bg-amber-400 animate-ping" />
               <span>T-MINUS 00:0{countdown} SECONDS</span>
             </div>
@@ -1187,7 +1339,7 @@ export function AaaRocketLaunch({
             <button
               type="button"
               onClick={handleReset}
-              className="px-5 py-3.5 rounded-[14px] bg-surface/65 hover:bg-surface-2 border border-line text-ink-2 font-mono text-xs font-bold transition flex items-center gap-2 cursor-pointer shadow-xl backdrop-blur-xl"
+              className="lg-panel px-5 py-3.5 rounded-[14px] bg-surface/65 hover:bg-surface-2 border border-line text-ink-2 font-mono text-xs font-bold transition flex items-center gap-2 cursor-pointer shadow-xl"
             >
               <RotateCcw className="w-4 h-4" />
               <span>RESET SIMULATOR</span>

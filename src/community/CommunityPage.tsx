@@ -47,19 +47,24 @@ export default function CommunityPage({ lang }: { lang: SupportedLanguage }) {
   const refresh = useCallback(async () => {
     if (!client) return;
     setLoading(true); setUnavailable(false);
-    const result = await client.from('community_posts').select('id,author_id,body,status,created_at').order('created_at', { ascending: false }).limit(limit);
-    if (result.error) { setUnavailable(true); setLoading(false); return; }
-    const rows = (result.data || []) as Post[];
-    const ids = rows.map(p => p.id);
-    const [cr, lr, pr] = await Promise.all([
-      ids.length ? client.from('community_comments').select('id,post_id,body,status').in('post_id', ids).order('created_at').limit(500) : Promise.resolve({ data: [], error: null }),
-      auth.user && ids.length ? client.from('community_likes').select('post_id').in('post_id', ids) : Promise.resolve({ data: [], error: null }),
-      rows.length ? client.from('community_profiles').select('user_id,display_name,status').in('user_id', [...new Set(rows.map(p => p.author_id))]) : Promise.resolve({ data: [], error: null }),
-    ]);
-    if (cr.error || lr.error || pr.error) { setUnavailable(true); setLoading(false); return; }
-    setNames(Object.fromEntries((pr.data || []).filter(p => p.status === 'approved').map(p => [p.user_id, p.display_name])));
-    setPosts(rows); setComments((cr.data || []) as Comment[]); setLikes((lr.data || []).map((l: { post_id: string }) => l.post_id)); setLoading(false);
-    if (auth.user) { const q = await client.rpc('community_review_queue'); setQueue(q.error ? null : q.data as QueueItem[]); } else setQueue(null);
+    try {
+      const result = await client.from('community_posts').select('id,author_id,body,status,created_at').order('created_at', { ascending: false }).limit(limit);
+      if (result.error) { setUnavailable(true); setLoading(false); return; }
+      const rows = (result.data || []) as Post[];
+      const ids = rows.map(p => p.id);
+      const [cr, lr, pr] = await Promise.all([
+        ids.length ? client.from('community_comments').select('id,post_id,body,status').in('post_id', ids).order('created_at').limit(500) : Promise.resolve({ data: [], error: null }),
+        auth.user && ids.length ? client.from('community_likes').select('post_id').in('post_id', ids) : Promise.resolve({ data: [], error: null }),
+        rows.length ? client.from('community_profiles').select('user_id,display_name,status').in('user_id', [...new Set(rows.map(p => p.author_id))]) : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (cr.error || lr.error || pr.error) { setUnavailable(true); setLoading(false); return; }
+      setNames(Object.fromEntries((pr.data || []).filter(p => p.status === 'approved').map(p => [p.user_id, p.display_name])));
+      setPosts(rows); setComments((cr.data || []) as Comment[]); setLikes((lr.data || []).map((l: { post_id: string }) => l.post_id)); setLoading(false);
+      if (auth.user) { const q = await client.rpc('community_review_queue'); setQueue(q.error ? null : q.data as QueueItem[]); } else setQueue(null);
+    } catch {
+      setUnavailable(true);
+      setLoading(false);
+    }
   }, [client, auth.user?.id, limit]);
   useEffect(() => { void refresh(); }, [refresh]);
   const action = async (fn: () => PromiseLike<{ error: unknown }>, success?: string) => {

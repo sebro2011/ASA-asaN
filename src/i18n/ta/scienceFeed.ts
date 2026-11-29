@@ -12,7 +12,7 @@ export const scienceFeedTa = {
     sfUploadTitle: 'அறிவியல் காணொளியைப் பகிரவும்', sfUploadIntro: 'பொதுவாகக் கிடைக்கும், உட்பொதிக்கக்கூடிய YouTube காணொளியைப் பரிந்துரைக்கவும். வெளியிடும் முன் மதிப்பாய்வு செய்யப்படும்.',
     sfVideoSource: 'காணொளி மூலம்', sfApprovedList: 'அனுமதிக்கப்பட்ட காணொளிகள்', sfNoApproved: 'அனுமதிக்கப்பட்ட சமூகக் காணொளிகள் இல்லை.', sfDismiss: 'புகாரை முடிக்கவும்',
     sfYoutube: 'YouTube இணைப்பு', sfFile: 'காணொளிக் கோப்பு', sfFileUnavailable: 'கோப்புப் பதிவேற்றம் கிடைக்கவில்லை. பாதுகாப்பான சேமிப்பும் செயலாக்கமும் இன்னும் அமைக்கப்படவில்லை.',
-    sfUrl: 'YouTube URL', sfUrlHelp: 'youtube.com/watch, youtube.com/shorts அல்லது youtu.be இணைப்பைப் பயன்படுத்தவும்.', sfInvalidUrl: 'ஆதரிக்கப்படும் HTTPS YouTube இணைப்பை உள்ளிடவும்.',
+    sfUrl: 'YouTube இணைப்பு முகவரி', sfUrlHelp: 'youtube.com/watch, youtube.com/shorts அல்லது youtu.be இணைப்பைப் பயன்படுத்தவும்.', sfInvalidUrl: 'ஆதரிக்கப்படும் HTTPS YouTube இணைப்பை உள்ளிடவும்.',
     sfVideoTitle: 'தலைப்பு', sfDescription: 'விளக்கம்', sfCategory: 'வகை', sfChooseCategory: 'வகையைத் தேர்ந்தெடுக்கவும்', sfPreview: 'இணைப்பு முன்னோட்டம்', sfNoPreview: 'இணைப்பு சரியாக இருந்தால் சிறுபடம் தோன்றும்.',
     sfRights: 'இந்த இணைப்பைப் பகிர எனக்கு உரிமை உள்ளது; இது மதிப்பாய்வு செய்யப்படும் என்பதைப் புரிந்துகொள்கிறேன்.', sfSubmit: 'மதிப்பாய்வுக்குச் சமர்ப்பி', sfSubmitting: 'சமர்ப்பிக்கிறது…',
     sfSubmitted: 'சமர்ப்பிப்பு பெறப்பட்டது. இது மதிப்பாய்வுக்காகக் காத்திருக்கிறது; இன்னும் பொதுவில் இல்லை.', sfDuplicate: 'இந்தக் காணொளி ஏற்கனவே சமர்ப்பிக்கப்பட்டுள்ளது.',

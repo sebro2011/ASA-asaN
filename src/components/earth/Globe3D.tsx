@@ -26,6 +26,7 @@ import { Grid3x3, Loader2, Pause, Play, RotateCcw, Sun } from 'lucide-react';
 import * as THREE from 'three';
 import { GIBS_WMS_BASE } from '../../lib/earth/gibsCatalog';
 import type { GibsLayerMeta } from '../../lib/earth/types';
+import { useDevicePerformance } from '../../hooks/useDevicePerformance';
 
 interface Globe3DProps {
   layer: GibsLayerMeta;
@@ -180,10 +181,23 @@ interface GlobeScene {
   firstTexture: boolean;
   dragging: boolean;
   visible: boolean;
+  contextLost: boolean;
+  requestRender: () => void;
 }
 
 export default function Globe3D({ layer, date, reducedMotion, onFallback, center, quality = 'high' }: Globe3DProps) {
   const { t } = useTranslation();
+  const { qualityProfile } = useDevicePerformance();
+  const effectiveQuality: 'high' | 'low' =
+    quality === 'low' || qualityProfile.tier === 'tier-0' || qualityProfile.tier === 'tier-1'
+      ? 'low'
+      : 'high';
+  const maxDprCap =
+    effectiveQuality === 'low'
+      ? Math.min(1.5, qualityProfile.dpr[1])
+      : Math.min(2, qualityProfile.dpr[1]);
+  const maxTextureWidth = qualityProfile.maxTextureSize;
+  const maxAnisotropyCap = Math.max(1, qualityProfile.anisotropy || 4);
   const mountRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<GlobeScene | null>(null);
   const resetRef = useRef<(() => void) | null>(null);
@@ -216,7 +230,11 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+      renderer = new THREE.WebGLRenderer({
+        antialias: effectiveQuality !== 'low',
+        alpha: false,
+        powerPreference: 'high-performance'
+      });
     } catch {
       setStatus('error');
       fallbackRef.current('webgl');
@@ -226,7 +244,7 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
     const width = mount.clientWidth || 480;
     const height = mount.clientHeight || 320;
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'low' ? 1.5 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDprCap));
     renderer.setSize(width, height, false);
     renderer.setClearColor(0x03060d, 1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -247,10 +265,10 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
     camera.position.set(0, 0, DISTANCE_WIDE);
 
     const disposables: Array<{ dispose: () => void }> = [];
-    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+    const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), maxAnisotropyCap);
 
     /* star field — deterministic, so the view is reproducible */
-    const starCount = quality === 'low' ? 700 : 1500;
+    const starCount = effectiveQuality === 'low' ? 700 : 1500;
     const random = mulberry32(20261011);
     const starPositions = new Float32Array(starCount * 3);
     const starColors = new Float32Array(starCount * 3);
@@ -271,7 +289,7 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
     starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
     starGeometry.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
     const starMaterial = new THREE.PointsMaterial({
-      size: quality === 'low' ? 0.12 : 0.095,
+      size: effectiveQuality === 'low' ? 0.12 : 0.095,
       sizeAttenuation: true,
       vertexColors: true,
       transparent: true,
@@ -292,7 +310,11 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
     const spin = new THREE.Group();
     tilt.add(spin);
 
-    const globeGeometry = new THREE.SphereGeometry(1, quality === 'low' ? 96 : 144, quality === 'low' ? 72 : 108);
+    const globeGeometry = new THREE.SphereGeometry(
+      1,
+      effectiveQuality === 'low' ? 72 : 128,
+      effectiveQuality === 'low' ? 54 : 96
+    );
     // Opaque until the first image arrives: the globe must never be see-through
     // with the star field behind it while the texture is still loading.
     const material = new THREE.MeshStandardMaterial({
@@ -419,6 +441,19 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
     let yaw = initial.yaw;
     let pitch = initial.pitch;
 
+    const zAxis = new THREE.Vector3(0, 0, 1);
+    const tmpQuaternion = new THREE.Quaternion();
+    const sunWorld = new THREE.Vector3();
+    const clock = new THREE.Clock();
+    let frame = 0;
+    let disposed = false;
+
+    const scheduleFrame = () => {
+      if (disposed || frame !== 0 || state.contextLost || !state.visible || document.hidden) return;
+      clock.getDelta();
+      frame = requestAnimationFrame(renderLoop);
+    };
+
     const state: GlobeScene = {
       scene,
       camera,
@@ -444,7 +479,9 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
       textureOpacity: 1,
       firstTexture: true,
       dragging: false,
-      visible: true
+      visible: true,
+      contextLost: false,
+      requestRender: scheduleFrame
     };
     sceneRef.current = state;
 
@@ -454,12 +491,33 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
       state.pitchTarget = target.pitch;
       state.velocity = 0;
       state.distanceTarget = DISTANCE_DEFAULT;
+      state.requestRender();
     };
 
     /* ------------------------------ interaction ------------------------------ */
 
     const pointers = new Map<number, { x: number; y: number }>();
     const element = renderer.domElement;
+
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      state.contextLost = true;
+      if (frame !== 0) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+      setStatus('error');
+      fallbackRef.current('webgl');
+    };
+
+    const onContextRestored = () => {
+      state.contextLost = false;
+      setStatus('ready');
+      scheduleFrame();
+    };
+
+    element.addEventListener('webglcontextlost', onContextLost, false);
+    element.addEventListener('webglcontextrestored', onContextRestored, false);
 
     const onPointerDown = (event: PointerEvent) => {
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -469,6 +527,7 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
       }
       element.setPointerCapture?.(event.pointerId);
       element.focus({ preventScroll: true });
+      scheduleFrame();
     };
 
     const onPointerMove = (event: PointerEvent) => {
@@ -486,6 +545,7 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
           state.distanceTarget = THREE.MathUtils.clamp(state.distanceTarget / ratio, DISTANCE_MIN, DISTANCE_MAX);
         }
         state.pinchDistance = distance;
+        scheduleFrame();
         return;
       }
 
@@ -495,17 +555,20 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
       state.yawTarget += dx * yawSensitivity;
       state.pitchTarget = THREE.MathUtils.clamp(state.pitchTarget + dy * pitchSensitivity, -PITCH_LIMIT, PITCH_LIMIT);
       state.velocity = dx * yawSensitivity * 60;
+      scheduleFrame();
     };
 
     const endPointer = (event: PointerEvent) => {
       pointers.delete(event.pointerId);
       if (pointers.size < 2) state.pinchDistance = null;
       if (pointers.size === 0) state.dragging = false;
+      scheduleFrame();
     };
 
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       state.distanceTarget = THREE.MathUtils.clamp(state.distanceTarget + event.deltaY * 0.0018, DISTANCE_MIN, DISTANCE_MAX);
+      scheduleFrame();
     };
 
     const onDoubleClick = () => resetRef.current?.();
@@ -541,6 +604,7 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
           return;
       }
       state.velocity = 0;
+      scheduleFrame();
       event.preventDefault();
     };
 
@@ -559,6 +623,7 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
       renderer.setSize(nextWidth, nextHeight, false);
       camera.aspect = nextWidth / nextHeight;
       camera.updateProjectionMatrix();
+      scheduleFrame();
     };
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
     observer?.observe(mount);
@@ -570,27 +635,34 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
       typeof IntersectionObserver !== 'undefined'
         ? new IntersectionObserver((entries) => {
             state.visible = entries.some((entry) => entry.isIntersecting);
+            if (state.visible) {
+              scheduleFrame();
+            } else if (frame !== 0) {
+              cancelAnimationFrame(frame);
+              frame = 0;
+            }
           }, { threshold: 0.02 })
         : null;
     intersectionObserver?.observe(mount);
 
-    const clock = new THREE.Clock();
-
     const onVisibility = () => {
-      if (!document.hidden) clock.getDelta();
+      if (!document.hidden) {
+        clock.getDelta();
+        scheduleFrame();
+      } else if (frame !== 0) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
     };
     document.addEventListener('visibilitychange', onVisibility);
 
-    const tmpQuaternion = new THREE.Quaternion();
-    const sunWorld = new THREE.Vector3();
-    let frame = 0;
-
-    const renderLoop = () => {
-      frame = requestAnimationFrame(renderLoop);
+    function renderLoop() {
+      frame = 0;
+      if (disposed || state.contextLost || !state.visible || document.hidden) return;
       const dt = Math.min(clock.getDelta(), 0.05);
-      if (!state.visible || document.hidden) return;
 
-      if (spinRef.current && !state.dragging && !reducedMotionRef.current) {
+      const continuousSpin = spinRef.current && !reducedMotionRef.current;
+      if (continuousSpin && !state.dragging) {
         state.yawTarget += dt * 0.062;
       }
       if (!state.dragging && !reducedMotionRef.current && Math.abs(state.velocity) > 0.0005) {
@@ -600,9 +672,15 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
         state.velocity = 0;
       }
 
-      state.yaw += (state.yawTarget - state.yaw) * Math.min(1, dt * 7);
-      state.pitch += (state.pitchTarget - state.pitch) * Math.min(1, dt * 7);
-      state.distance += (state.distanceTarget - state.distance) * Math.min(1, dt * 5);
+      const lerpAlpha = Math.min(1, dt * 7);
+      const distAlpha = Math.min(1, dt * 5);
+      state.yaw += (state.yawTarget - state.yaw) * lerpAlpha;
+      state.pitch += (state.pitchTarget - state.pitch) * lerpAlpha;
+      state.distance += (state.distanceTarget - state.distance) * distAlpha;
+
+      if (Math.abs(state.yawTarget - state.yaw) < 0.0002) state.yaw = state.yawTarget;
+      if (Math.abs(state.pitchTarget - state.pitch) < 0.0002) state.pitch = state.pitchTarget;
+      if (Math.abs(state.distanceTarget - state.distance) < 0.0005) state.distance = state.distanceTarget;
 
       spin.rotation.y = state.yaw;
       spin.rotation.x = state.pitch;
@@ -626,28 +704,42 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
       }
       sunLight.position.copy(state.sunDirection).multiplyScalar(12);
 
-      /* keep the sub-solar marker locked to the sun direction on the spinning globe */
+      /* keep the sub-solar marker locked to the sun direction without per-frame Vector3 allocations */
       subsolarInvQuat.copy(spin.quaternion).invert();
       subsolarMarker.position
         .copy(state.sunDirection)
         .applyQuaternion(subsolarInvQuat)
         .normalize()
         .multiplyScalar(1.002);
-      subsolarMarker.quaternion.setFromUnitVectors(
-        new THREE.Vector3(0, 0, 1),
-        subsolarMarker.position.clone().normalize()
-      );
+      subsolarMarkerTemp.copy(subsolarMarker.position).normalize();
+      subsolarMarker.quaternion.setFromUnitVectors(zAxis, subsolarMarkerTemp);
 
       renderer.render(scene, camera);
-    };
-    renderLoop();
+
+      const animating =
+        continuousSpin ||
+        state.dragging ||
+        Math.abs(state.velocity) > 0.0005 ||
+        Math.abs(state.yawTarget - state.yaw) > 0.0002 ||
+        Math.abs(state.pitchTarget - state.pitch) > 0.0002 ||
+        Math.abs(state.distanceTarget - state.distance) > 0.0005 ||
+        state.textureOpacity < 1;
+
+      if (animating) {
+        frame = requestAnimationFrame(renderLoop);
+      }
+    }
+    scheduleFrame();
 
     return () => {
-      cancelAnimationFrame(frame);
+      disposed = true;
+      if (frame !== 0) cancelAnimationFrame(frame);
       observer?.disconnect();
       intersectionObserver?.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('resize', resize);
+      element.removeEventListener('webglcontextlost', onContextLost, false);
+      element.removeEventListener('webglcontextrestored', onContextRestored, false);
       element.removeEventListener('pointerdown', onPointerDown);
       element.removeEventListener('pointermove', onPointerMove);
       element.removeEventListener('pointerup', endPointer);
@@ -666,10 +758,10 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
       sceneRef.current = null;
       resetRef.current = null;
     };
-    // The scene is built once; layer/date/reduced-motion changes are handled by
-    // the smaller effects below so the WebGL context is not rebuilt per date.
+    // The scene is built once per quality tier; layer/date/reduced-motion changes
+    // are handled by the smaller effects below so the WebGL context is not rebuilt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quality]);
+  }, [effectiveQuality, maxDprCap, maxAnisotropyCap]);
 
   /* ---------------------------- sun / orientation ---------------------------- */
 
@@ -677,6 +769,7 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
     const state = sceneRef.current;
     if (!state) return;
     state.sunDirection.copy(sun.direction);
+    state.requestRender();
   }, [sun]);
 
   useEffect(() => {
@@ -685,11 +778,17 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
     state.yawTarget = start.yaw;
     state.pitchTarget = start.pitch;
     state.velocity = 0;
+    state.requestRender();
   }, [start]);
 
   useEffect(() => {
     if (reducedMotion) setSpinEnabled(false);
+    sceneRef.current?.requestRender();
   }, [reducedMotion]);
+
+  useEffect(() => {
+    sceneRef.current?.requestRender();
+  }, [showGrid, spinEnabled]);
 
   /* ------------------------------- imagery ---------------------------------- */
 
@@ -698,7 +797,10 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
     if (!state) return undefined;
 
     let cancelled = false;
-    const ladder = quality === 'low' ? [2048, 1024] : [4096, 2048, 1024];
+    const ladder =
+      effectiveQuality === 'low' || maxTextureWidth <= 2048
+        ? [2048, 1024]
+        : [4096, 2048, 1024];
     const loader = new THREE.TextureLoader();
     loader.setCrossOrigin('anonymous');
 
@@ -749,6 +851,7 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
           }
           setTextureWidth(width);
           setStatus('ready');
+          state.requestRender();
         },
         undefined,
         () => attempt(index + 1)
@@ -759,7 +862,7 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
     return () => {
       cancelled = true;
     };
-  }, [layer.id, date, quality]);
+  }, [layer.id, date, effectiveQuality, maxTextureWidth]);
 
   const resolutionLabel = textureWidth ? t('earthGlobeTextureRes', { width: textureWidth, height: textureWidth / 2 }) : null;
   const sunLabel = t('earthGlobeSunReadout', {
@@ -788,7 +891,7 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
           {layer.id} · {date}
         </span>
         {resolutionLabel ? (
-          <span className="rounded-full border border-line bg-abyss/70/75 px-2 py-0.5 font-mono text-[10px] text-ink-2">
+          <span className="rounded-full border border-line bg-abyss/75 px-2 py-0.5 font-mono text-[10px] text-ink-2">
             {resolutionLabel}
           </span>
         ) : null}
@@ -803,7 +906,7 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
             title={t('earthGlobeGrid')}
             onClick={() => setShowGrid((value) => !value)}
             className={`flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] transition ${
-              showGrid ? 'border-cyan-500/60 bg-atmo/10 text-atmo-soft' : 'border-line bg-abyss/70/85 text-ink-2 hover:border-slate-500'
+              showGrid ? 'border-cyan-500/60 bg-atmo/10 text-atmo-soft' : 'border-line bg-abyss/85 text-ink-2 hover:border-slate-500'
             }`}
           >
             <Grid3x3 className="h-3 w-3" />
@@ -816,7 +919,7 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
             title={spinEnabled ? t('earthGlobeSpinPause') : t('earthGlobeSpin')}
             onClick={() => setSpinEnabled((value) => !value)}
             className={`flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] transition ${
-              spinEnabled ? 'border-cyan-500/60 bg-atmo/10 text-atmo-soft' : 'border-line bg-abyss/70/85 text-ink-2 hover:border-slate-500'
+              spinEnabled ? 'border-cyan-500/60 bg-atmo/10 text-atmo-soft' : 'border-line bg-abyss/85 text-ink-2 hover:border-slate-500'
             }`}
           >
             {spinEnabled ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
@@ -827,7 +930,7 @@ export default function Globe3D({ layer, date, reducedMotion, onFallback, center
             onClick={() => resetRef.current?.()}
             aria-label={t('earthResetView')}
             title={t('earthResetView')}
-            className="flex items-center gap-1 rounded-md border border-line bg-abyss/70/85 px-2 py-1 text-[10px] text-ink-2 transition hover:border-cyan-500/60"
+            className="flex items-center gap-1 rounded-md border border-line bg-abyss/85 px-2 py-1 text-[10px] text-ink-2 transition hover:border-cyan-500/60"
           >
             <RotateCcw className="h-3 w-3" />
             <span className="hidden sm:inline">{t('earthResetView')}</span>

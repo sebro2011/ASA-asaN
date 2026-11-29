@@ -4,14 +4,15 @@
  * useApiResource — a tiny request state machine used by the redesigned pages.
  *
  * Every data surface in the product needs the same four states and the same
- * honesty rules: `loading`, `ready`, `error`, and an explicit `state` for
- * whether the payload is live, cached, simulated or unavailable. The hook also
+ * honesty rules: `loading`, `ready`, `error`, and explicit freshness/offline
+ * state for whether the payload is live, fresh, stale or offline. The hook also
  * guarantees cancellation on unmount and on re-fetch so a slow response can
- * never overwrite a newer one.
+ * never overwrite a newer one, with optional in-flight deduplication.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TRANSIENT_RETRY, withRetry } from '../lib/retry';
+import { classifyFreshness, dedupeInFlight, type FreshnessStatus } from '../lib/apiResilience';
 
 export type ResourcePhase = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -33,6 +34,10 @@ export interface ResourceState<T> {
 export interface UseApiResourceResult<T> extends ResourceState<T> {
   reload: () => void;
   setData: (value: T | null) => void;
+  /** Explicit freshness status derived from `loadedAt`, `staleAfterMs`, and online status. */
+  freshness: FreshnessStatus;
+  /** True when the browser currently reports no network connectivity. */
+  isOffline: boolean;
 }
 
 export interface UseApiResourceOptions {
@@ -45,24 +50,53 @@ export interface UseApiResourceOptions {
    * APOD day, for example — should not be requested twice.
    */
   retries?: number;
+  /** Optional key to deduplicate concurrent in-flight requests across components. */
+  dedupeKey?: string;
+  /** Duration (ms) after which a loaded payload is classified as `stale` (default 15 min). */
+  staleAfterMs?: number;
+}
+
+const DEFAULT_STALE_AFTER_MS = 15 * 60 * 1000;
+
+function readOfflineState(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
 
 export function useApiResource<T>(
   loader: (signal: AbortSignal) => Promise<T>,
   deps: unknown[],
-  options: UseApiResourceOptions = {}
+  options: UseApiResourceOptions = {},
 ): UseApiResourceResult<T> {
-  const { enabled = true, manual = false, retries = 0 } = options;
+  const {
+    enabled = true,
+    manual = false,
+    retries = 0,
+    dedupeKey,
+    staleAfterMs = DEFAULT_STALE_AFTER_MS,
+  } = options;
   const [state, setState] = useState<ResourceState<T>>({
     data: null,
     phase: manual ? 'idle' : 'loading',
     error: null,
     errorDetail: null,
-    loadedAt: null
+    loadedAt: null,
   });
   const [nonce, setNonce] = useState(0);
+  const [isOffline, setIsOffline] = useState<boolean>(readOfflineState);
   const loaderRef = useRef(loader);
   loaderRef.current = loader;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
 
   useEffect(() => {
     if (!enabled || manual) return undefined;
@@ -72,13 +106,21 @@ export function useApiResource<T>(
       ...previous,
       phase: previous.data ? previous.phase : 'loading',
       error: null,
-      errorDetail: null
+      errorDetail: null,
     }));
+
+    const invoke = () => {
+      if (dedupeKey) {
+        const sharedController = new AbortController();
+        return dedupeInFlight(dedupeKey, () => loaderRef.current(sharedController.signal), controller.signal);
+      }
+      return loaderRef.current(controller.signal);
+    };
 
     const request = () =>
       retries > 0
-        ? withRetry(() => loaderRef.current(controller.signal), { ...TRANSIENT_RETRY, attempts: retries + 1 }, { signal: controller.signal })
-        : loaderRef.current(controller.signal);
+        ? withRetry(invoke, { ...TRANSIENT_RETRY, attempts: retries + 1 }, { signal: controller.signal })
+        : invoke();
 
     request()
       .then((value) => {
@@ -88,7 +130,7 @@ export function useApiResource<T>(
           phase: 'ready',
           error: null,
           errorDetail: null,
-          loadedAt: new Date().toISOString()
+          loadedAt: new Date().toISOString(),
         });
       })
       .catch((error: unknown) => {
@@ -98,7 +140,7 @@ export function useApiResource<T>(
           phase: 'error',
           error: (error as Error)?.message || 'Request failed',
           errorDetail: (error as { diagnostics?: string })?.diagnostics ?? null,
-          loadedAt: previous.loadedAt
+          loadedAt: previous.loadedAt,
         }));
       });
 
@@ -107,7 +149,7 @@ export function useApiResource<T>(
       controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, manual, nonce, ...deps]);
+  }, [enabled, manual, nonce, dedupeKey, ...deps]);
 
   const reload = useCallback(() => setNonce((value) => value + 1), []);
   const setData = useCallback((value: T | null) => {
@@ -115,11 +157,17 @@ export function useApiResource<T>(
       ...previous,
       data: value,
       phase: value ? 'ready' : previous.phase,
-      loadedAt: value ? new Date().toISOString() : previous.loadedAt
+      loadedAt: value ? new Date().toISOString() : previous.loadedAt,
     }));
   }, []);
 
-  return { ...state, reload, setData };
+  const freshness = useMemo<FreshnessStatus>(() => {
+    if (!state.loadedAt) return isOffline ? 'offline' : 'unknown';
+    const isCached = (state.data as { state?: unknown } | null)?.state === 'cached';
+    return classifyFreshness(state.loadedAt, staleAfterMs, { isCached, isOffline }).status;
+  }, [state.loadedAt, state.data, staleAfterMs, isOffline]);
+
+  return { ...state, reload, setData, freshness, isOffline };
 }
 
 export default useApiResource;

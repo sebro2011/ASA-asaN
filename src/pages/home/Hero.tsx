@@ -46,8 +46,8 @@ export default function HomeHero({ onNavigate }: { onNavigate: (tab: TabId) => v
 
       <div className="mx-auto flex min-h-[590px] max-w-[1400px] flex-col justify-end px-4 pb-16 pt-16 sm:px-6 sm:pb-20 lg:min-h-[calc(100svh-72px)] lg:justify-between lg:px-8 lg:pb-20 lg:pt-20">
         <div className="max-w-[36rem] lg:my-auto">
-          <p className="eyebrow flex items-center gap-2">
-            <span className="h-1 w-1 rounded-full bg-atmo" />
+          <p className="eyebrow lg-surface lg-specular inline-flex items-center gap-2 rounded-full px-3 py-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-atmo" aria-hidden="true" />
             {t('heroEyebrow')}
           </p>
 
@@ -78,7 +78,7 @@ export default function HomeHero({ onNavigate }: { onNavigate: (tab: TabId) => v
             </Button>
             <a
               href="#mission-overview"
-              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-[10px] border border-line-strong/80 bg-void/40 px-5 text-sm font-medium text-ink glass transition-colors hover:border-atmo/40 hover:bg-void/60 sm:w-auto"
+              className="lg-btn lg-specular inline-flex h-12 w-full items-center justify-center gap-2 rounded-[10px] border border-line-strong/80 bg-void/40 px-5 text-sm font-medium text-ink glass transition-colors hover:border-atmo/40 hover:bg-void/60 sm:w-auto"
             >
               {t('heroCtaSecondary')}
             </a>
@@ -87,7 +87,7 @@ export default function HomeHero({ onNavigate }: { onNavigate: (tab: TabId) => v
           <button
             type="button"
             onClick={() => onNavigate('apod')}
-            className="group mt-5 inline-flex items-center gap-2 text-[12.5px] text-ink-3 transition-colors hover:text-ink"
+            className="group mt-5 inline-flex min-h-10 items-center gap-2 text-[12.5px] text-ink-3 transition-colors hover:text-ink"
           >
             <span className="h-px w-6 bg-line-strong transition-colors group-hover:bg-atmo" />
             {t('heroCtaTertiary')}
@@ -98,8 +98,8 @@ export default function HomeHero({ onNavigate }: { onNavigate: (tab: TabId) => v
         {/* Credibility strip: verifiable facts only, no invented counters.
             Kept in normal flow so it aligns with the 1400px grid and can never
             collide with the hero copy or the docked SignalStrip below. */}
-        <div className="mt-10 flex flex-col gap-4 border-t border-line/70 pt-5 sm:mt-14 lg:mt-12 lg:flex-row lg:items-center lg:justify-between lg:border-t-0 lg:pt-0">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-4">
+        <div className="lg-surface lg-specular mt-10 flex flex-col gap-4 rounded-xl px-4 py-3.5 sm:mt-14 lg:mt-12 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-3">
             <span>{t('heroFact1')}</span>
             <span className="h-3 w-px bg-line-strong" aria-hidden="true" />
             <span>{t('heroFact2')}</span>
@@ -112,7 +112,7 @@ export default function HomeHero({ onNavigate }: { onNavigate: (tab: TabId) => v
             <a
               href="#mission-overview"
               aria-label={t('heroScroll')}
-              className="hidden h-9 w-9 shrink-0 place-items-center rounded-full border border-line-strong/70 text-ink-3 transition-colors hover:border-atmo/50 hover:text-ink sm:grid"
+              className="lg-btn hidden h-9 w-9 shrink-0 place-items-center rounded-full border border-line-strong/70 text-ink-3 transition-colors hover:border-atmo/50 hover:text-ink sm:grid"
             >
               <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.8} />
             </a>

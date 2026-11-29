@@ -48,6 +48,8 @@ export interface AppRoute {
   name: RouteName;
   /** Detail id for `/chat/:id`, `/projects/:id`, `/documents/:id` … */
   id?: string;
+  /** Optional surface mode (e.g. `/forge` deep-linking directly into Hypothesis Forge). */
+  mode?: 'forge';
   /** Explore destination when `name === 'explore'`. */
   tab?: TabId;
   /** Canonical pathname this route resolves to. */
@@ -136,6 +138,11 @@ export function parseRoute(pathname: string): AppRoute {
     return { name: 'notFound', path };
   }
 
+  // Direct shareable deep link into Hypothesis Forge inside the chat workspace.
+  if (parts[0] === 'forge' && parts.length === 1) {
+    return { name: 'chat', mode: 'forge', path: '/forge' };
+  }
+
   if (parts.length === 1) {
     const flat = FLAT_SEGMENTS[parts[0]];
     if (flat) return { name: flat, path };
@@ -151,10 +158,14 @@ export function parseRoute(pathname: string): AppRoute {
 }
 
 /** Canonical pathname for a workspace destination. */
-export function routeHref(name: RouteName, options: { id?: string; tab?: TabId } = {}): string {
+export function routeHref(
+  name: RouteName,
+  options: { id?: string; tab?: TabId; mode?: 'forge' } = {},
+): string {
   if (name === 'home') return '/';
   if (name === 'workspace') return '/workspace';
   if (name === 'notFound') return '/404';
+  if (name === 'chat' && options.mode === 'forge') return '/forge';
   if (name === 'explore') {
     const tab = options.tab ?? 'home';
     return tab === 'home' ? '/explore' : tab === 'space-shorts' ? '/cosmovision' : `/explore/${tab}`;
@@ -170,6 +181,32 @@ export interface NavigateOptions {
   state?: Record<string, unknown>;
 }
 
+/**
+ * Validates an internal chat return route recorded when entering `/forge`.
+ * Only accepts canonical same-origin `/chat` or `/chat/:id` paths so untrusted
+ * or malformed history state can never redirect outside chat, loop back into
+ * `/forge`, or invent a conversation ID.
+ */
+export function resolveForgeReturnPath(candidate: unknown): string {
+  if (typeof candidate !== 'string') return '/chat';
+  const trimmed = candidate.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || /[\r\n\0]/.test(trimmed)) {
+    return '/chat';
+  }
+  const parsed = parseRoute(trimmed);
+  if (parsed.name === 'chat' && parsed.mode !== 'forge') {
+    return parsed.id ? routeHref('chat', { id: parsed.id }) : '/chat';
+  }
+  return '/chat';
+}
+
+/** Reads and validates the originating chat return path stored in browser history state. */
+export function readForgeReturnPath(): string {
+  if (typeof window === 'undefined') return '/chat';
+  const state = window.history.state as { forgeReturnTo?: unknown } | null;
+  return resolveForgeReturnPath(state?.forgeReturnTo);
+}
+
 export function navigate(to: string, options: NavigateOptions = {}): void {
   if (typeof window === 'undefined') return;
   const next = normalisePath(to);
@@ -180,8 +217,26 @@ export function navigate(to: string, options: NavigateOptions = {}): void {
     window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: { path: next } }));
     return;
   }
+  const nextState: Record<string, unknown> = { ...(options.state || {}), novaRoute: next };
+  if (next === '/forge') {
+    let returnPath: string | null = null;
+    if (options.state && 'forgeReturnTo' in options.state) {
+      const validated = resolveForgeReturnPath(options.state.forgeReturnTo);
+      if (validated !== '/chat') returnPath = validated;
+    } else {
+      const origin = parseRoute(current);
+      if (origin.name === 'chat' && origin.mode !== 'forge' && origin.id) {
+        returnPath = routeHref('chat', { id: origin.id });
+      }
+    }
+    if (returnPath) {
+      nextState.forgeReturnTo = returnPath;
+    } else {
+      delete nextState.forgeReturnTo;
+    }
+  }
   const method = options.replace ? 'replaceState' : 'pushState';
-  window.history[method]({ ...(options.state || {}), novaRoute: next }, '', next);
+  window.history[method](nextState, '', next);
   window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: { path: next } }));
 }
 

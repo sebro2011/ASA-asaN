@@ -210,7 +210,7 @@ export default function SriLankaWatch({ area, layer, date, compareDate, onSelect
         {!capabilities || !capabilities.firmsHotspots ? (
           <InfoNote tone="amber">
             {t('earthFirmsNotConfigured')}{' '}
-            <a href="https://firms.modaps.eosdis.nasa.gov/api/area/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-atmo underline decoration-dotted">
+            <a href="https://firms.modaps.eosdis.nasa.gov/api/area/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-atmo underline decoration-dotted">
               {t('earthFirmsDocs')} <ExternalLink className="h-3 w-3" />
             </a>
           </InfoNote>

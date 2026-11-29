@@ -89,3 +89,77 @@ test('the primitive is the map from tone to class, and it is actually used', () 
   );
   assert.ok(usages >= 60, `only ${usages} glass class usages remain; the migration should not reduce surface count`);
 });
+
+const GLASS_STYLESHEETS = [
+  'src/styles/liquid-glass.css',
+  'src/styles/tokens.css',
+  'src/globals.css',
+  'src/styles/workspace.css',
+  'src/styles/earth-lab.css',
+  'src/styles/hypothesis-forge.css',
+  'src/features/space-shorts/cosmovisionPlayer.css',
+];
+
+test('all glass stylesheets honour prefers-reduced-transparency and prefers-contrast', () => {
+  for (const file of GLASS_STYLESHEETS) {
+    const css = readFileSync(file, 'utf8');
+    assert.match(css, /@media\s*\(prefers-reduced-transparency:\s*reduce\)/, `${file} is missing prefers-reduced-transparency`);
+    assert.match(css, /@media\s*\(prefers-contrast:\s*more\)/, `${file} is missing prefers-contrast: more`);
+    assert.match(css, /data-nova-contrast='high'/, `${file} is missing data-nova-contrast="high" support`);
+  }
+});
+
+test('every CSS backdrop-filter blur rule pairs with -webkit-backdrop-filter for Safari', () => {
+  for (const file of GLASS_STYLESHEETS) {
+    const css = stripComments(readFileSync(file, 'utf8'));
+    const lines = css.split('\n');
+    for (let i = 0; i < lines.length; i += 1) {
+      if (/^\s*backdrop-filter:\s*blur\(/.test(lines[i])) {
+        const windowText = lines.slice(Math.max(0, i - 3), Math.min(lines.length, i + 4)).join('\n');
+        assert.match(
+          windowText,
+          /-webkit-backdrop-filter:\s*blur\(/,
+          `${file}:${i + 1} uses backdrop-filter without a paired -webkit-backdrop-filter`
+        );
+      }
+    }
+  }
+});
+
+test('every CSS blur rule consumes centralized --lg-blur or --glass-blur tokens (no rogue px blur)', () => {
+  for (const file of GLASS_STYLESHEETS) {
+    const css = stripComments(readFileSync(file, 'utf8'));
+    const lines = css.split('\n');
+    for (let i = 0; i < lines.length; i += 1) {
+      if (/^\s*(-webkit-)?backdrop-filter:\s*blur\(\d+px\)/.test(lines[i])) {
+        assert.fail(`${file}:${i + 1} uses hardcoded pixel blur instead of --lg-blur-* token: ${lines[i].trim()}`);
+      }
+    }
+  }
+});
+
+test('centralized liquid-glass.css defines dual-theme tokens, nested anti-double-blur, and mobile guards', () => {
+  const lg = readFileSync('src/styles/liquid-glass.css', 'utf8');
+  for (const token of [
+    '--lg-blur-sm:',
+    '--lg-blur-md:',
+    '--lg-blur-lg:',
+    '--lg-saturate-sm:',
+    '--lg-saturate-md:',
+    '--lg-saturate-lg:',
+    '--lg-bg-panel:',
+    '--lg-bg-elevated:',
+    '--lg-bg-solid:',
+    '--lg-border:',
+    '--lg-shadow-md:',
+    '--lg-radius-md:',
+    '--lg-z-modal:',
+  ]) {
+    assert.ok(lg.includes(token), `liquid-glass.css is missing ${token}`);
+  }
+  assert.match(lg, /:root\[data-nova-theme='light'\]/, 'liquid-glass.css must define light theme overrides');
+  assert.match(lg, /\.explore-space\s*\{/, 'liquid-glass.css must isolate dark optical tokens for Explore');
+  assert.match(lg, /:where\(\.lg-panel[\s\S]*backdrop-filter:\s*none/, 'nested glass anti-double-blur guard must exist');
+  assert.match(lg, /@media\s*\(max-width:\s*768px\)/, 'mobile blur guard must exist');
+  assert.match(lg, /@media\s*\(forced-colors:\s*active\)/, 'forced-colors guard must exist');
+});

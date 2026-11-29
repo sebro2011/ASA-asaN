@@ -33,6 +33,7 @@ import {
   WifiOff
 } from 'lucide-react';
 import { activateOnKey } from '../app/hooks';
+import { GlassModal } from '../ui/GlassModal';
 import { a11yLabel } from '../lib/a11yLabels';
 
 // App-specific screening thresholds; these are not NASA PHA criteria.
@@ -1180,147 +1181,145 @@ function AsteroidRadar({ lang = 'en' }) {
         </div>
       </div>
 
-      {/* Selected Asteroid Modal Dossier */}
-      <AnimatePresence>
-        {selectedAsteroid && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 glass-strong">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-2xl rounded-3xl apple-liquid-glass p-6 sm:p-8 shadow-2xl space-y-6 text-ink-2 font-sans max-h-[90vh] overflow-y-auto"
+      {/* Selected Asteroid Modal Dossier (migrated to centralized GlassModal) */}
+      <GlassModal
+        open={Boolean(selectedAsteroid)}
+        onClose={() => setSelectedAsteroid(null)}
+        size="lg"
+        closeLabel={a11yLabel('close', lang)}
+        title={selectedAsteroid ? selectedAsteroid.name : ''}
+        description={
+          selectedAsteroid
+            ? `JPL SPK-ID: ${selectedAsteroid.id} • Approach: ${selectedAsteroid.closeApproachDate}`
+            : undefined
+        }
+        icon={
+          selectedAsteroid ? (
+            <div
+              className={`p-2.5 rounded-[14px] ${
+                selectedAsteroid.isHazardous
+                  ? 'bg-rose-500/20 text-critical border border-rose-500/40'
+                  : 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40'
+              }`}
             >
-              <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className={`p-3 rounded-[14px] ${selectedAsteroid.isHazardous ? 'bg-rose-500/20 text-critical border border-rose-500/40' : 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/40'}`}>
-                    <Target className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h3 className="font-display font-bold text-white text-lg sm:text-xl">
-                      {selectedAsteroid.name}
-                    </h3>
-                    <p className="text-xs font-mono text-ink-3">
-                      JPL SPK-ID: {selectedAsteroid.id} • Approach: {selectedAsteroid.closeApproachDate}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  aria-label={a11yLabel('close', lang)}
-                  onClick={() => setSelectedAsteroid(null)}
-                  className="p-2 rounded-[10px] apple-liquid-glass text-ink-3 hover:text-ink transition cursor-pointer"
+              <Target className="w-5 h-5" aria-hidden="true" />
+            </div>
+          ) : null
+        }
+      >
+        {selectedAsteroid ? (
+          <div className="overflow-y-auto p-5 sm:p-6 space-y-6 text-ink-2 font-sans">
+            {/* Planetary Defense Threat Level Assessment Card */}
+            {(() => {
+              const threat = getAsteroidThreatInfo(selectedAsteroid);
+              return (
+                <div
+                  className={`p-4 sm:p-5 rounded-2xl bg-abyss/90 border border-line relative space-y-3 ${
+                    threat.isRedThreat
+                      ? 'ring-1 ring-rose-500/50 shadow-[0_0_25px_rgba(244,63,94,0.22)]'
+                      : 'ring-1 ring-emerald-500/30'
+                  }`}
                 >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* Planetary Defense Threat Level Assessment Card */}
-              {(() => {
-                const threat = getAsteroidThreatInfo(selectedAsteroid);
-                return (
-                  <div className={`p-4 sm:p-5 rounded-3xl bg-abyss/95 glass-strong border border-line relative z-10 shadow-2xl space-y-3 ${threat.isRedThreat ? 'ring-1 ring-rose-500/50 shadow-[0_0_25px_rgba(244,63,94,0.25)]' : 'ring-1 ring-emerald-500/30'}`}>
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <div className={`p-2 rounded-[10px] ${threat.isRedThreat ? 'bg-rose-500/20 text-critical' : 'bg-emerald-500/20 text-signal'}`}>
-                          {threat.isRedThreat ? <AlertOctagon className="w-5 h-5 animate-pulse" /> : <ShieldCheck className="w-5 h-5" />}
-                        </div>
-                        <div>
-                          <span className="text-[10px] font-mono text-ink-3 uppercase tracking-wider block">
-                            {t.threatAssessmentTitle}
-                          </span>
-                          <h4 className={`font-display font-bold text-sm sm:text-base ${threat.isRedThreat ? 'text-critical' : 'text-signal'}`}>
-                            {threat.label[lang] || threat.label.en}
-                          </h4>
-                        </div>
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className={`p-2 rounded-[10px] ${threat.isRedThreat ? 'bg-rose-500/20 text-critical' : 'bg-emerald-500/20 text-signal'}`}>
+                        {threat.isRedThreat ? <AlertOctagon className="w-5 h-5 animate-pulse" aria-hidden="true" /> : <ShieldCheck className="w-5 h-5" aria-hidden="true" />}
                       </div>
-
-                      <span className={`px-3 py-1 rounded-full text-xs font-mono font-black uppercase tracking-wider ${threat.isRedThreat ? 'bg-rose-500 text-white shadow-lg shadow-rose-900/60 animate-pulse' : 'bg-emerald-500/20 text-signal border border-emerald-500/40'}`}>
-                        {threat.level}
-                      </span>
-                    </div>
-
-                    {/* Threat Evaluation Breakdown */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 font-mono text-xs pt-1">
-                      <div className={`p-3 rounded-[14px] border ${threat.isDiameterExceeded ? 'bg-rose-500/10 border-rose-500/50 text-critical' : 'bg-surface/60/40 border-line text-ink-2'}`}>
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-[10px] text-ink-3 uppercase">Diameter Criterion (≥ 140m)</span>
-                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${threat.isDiameterExceeded ? 'bg-rose-500/20 text-critical border border-rose-500/40' : 'bg-emerald-500/10 text-signal'}`}>
-                            {threat.isDiameterExceeded ? 'EXCEEDED' : 'PASS'}
-                          </span>
-                        </div>
-                        <p className="font-bold text-sm">~{selectedAsteroid.avgDiameterMeters} meters</p>
-                        <p className="text-[10px] text-ink-3 mt-0.5">Threshold: 140m (Catastrophic regional impact limit)</p>
-                      </div>
-
-                      <div className={`p-3 rounded-[14px] border ${threat.isCloseApproach ? 'bg-rose-500/10 border-rose-500/50 text-critical' : 'bg-surface/60/40 border-line text-ink-2'}`}>
-                        <div className="flex items-center justify-between mb-1">
-                          <span className="text-[10px] text-ink-3 uppercase">Close Approach Criterion (≤ 10 LD)</span>
-                          <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${threat.isCloseApproach ? 'bg-rose-500/20 text-critical border border-rose-500/40' : 'bg-emerald-500/10 text-signal'}`}>
-                            {threat.isCloseApproach ? 'CLOSE' : 'PASS'}
-                          </span>
-                        </div>
-                        <p className="font-bold text-sm">{selectedAsteroid.lunarDistance} Lunar Distances</p>
-                        <p className="text-[10px] text-ink-3 mt-0.5">Distance: {selectedAsteroid.missDistanceKm} km</p>
+                      <div>
+                        <span className="text-[10px] font-mono text-ink-3 uppercase tracking-wider block">
+                          {t.threatAssessmentTitle}
+                        </span>
+                        <h4 className={`font-display font-bold text-sm sm:text-base ${threat.isRedThreat ? 'text-critical' : 'text-signal'}`}>
+                          {threat.label[lang] || threat.label.en}
+                        </h4>
                       </div>
                     </div>
+
+                    <span className={`px-3 py-1 rounded-full text-xs font-mono font-black uppercase tracking-wider ${threat.isRedThreat ? 'bg-rose-500 text-white shadow-lg shadow-rose-900/60 animate-pulse' : 'bg-emerald-500/20 text-signal border border-emerald-500/40'}`}>
+                      {threat.level}
+                    </span>
                   </div>
-                );
-              })()}
 
-              {/* Integrated Risk Gauge */}
-              <AsteroidRiskGauge asteroid={selectedAsteroid} />
+                  {/* Threat Evaluation Breakdown */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 font-mono text-xs pt-1">
+                    <div className={`p-3 rounded-[14px] border ${threat.isDiameterExceeded ? 'bg-rose-500/10 border-rose-500/50 text-critical' : 'bg-surface/60 border-line text-ink-2'}`}>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] text-ink-3 uppercase">Diameter Criterion (≥ 140m)</span>
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${threat.isDiameterExceeded ? 'bg-rose-500/20 text-critical border border-rose-500/40' : 'bg-emerald-500/10 text-signal'}`}>
+                          {threat.isDiameterExceeded ? 'EXCEEDED' : 'PASS'}
+                        </span>
+                      </div>
+                      <p className="font-bold text-sm">~{selectedAsteroid.avgDiameterMeters} meters</p>
+                      <p className="text-[10px] text-ink-3 mt-0.5">Threshold: 140m (Catastrophic regional impact limit)</p>
+                    </div>
 
-              {/* Detailed Physical Parameters */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
-                <div className="p-3.5 rounded-[14px] apple-liquid-glass space-y-1">
-                  <span className="text-ink-3 block text-[10px] uppercase">Miss Distance Breakdown</span>
-                  <span className="text-white font-bold text-sm">{selectedAsteroid.missDistanceKm} km</span>
-                  <span className="text-cyan-400 block text-[11px]">({selectedAsteroid.lunarDistance}x Lunar Distances)</span>
+                    <div className={`p-3 rounded-[14px] border ${threat.isCloseApproach ? 'bg-rose-500/10 border-rose-500/50 text-critical' : 'bg-surface/60 border-line text-ink-2'}`}>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] text-ink-3 uppercase">Close Approach Criterion (≤ 10 LD)</span>
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${threat.isCloseApproach ? 'bg-rose-500/20 text-critical border border-rose-500/40' : 'bg-emerald-500/10 text-signal'}`}>
+                          {threat.isCloseApproach ? 'CLOSE' : 'PASS'}
+                        </span>
+                      </div>
+                      <p className="font-bold text-sm">{selectedAsteroid.lunarDistance} Lunar Distances</p>
+                      <p className="text-[10px] text-ink-3 mt-0.5">Distance: {selectedAsteroid.missDistanceKm} km</p>
+                    </div>
+                  </div>
                 </div>
+              );
+            })()}
 
-                <div className="p-3.5 rounded-[14px] apple-liquid-glass space-y-1">
-                  <span className="text-ink-3 block text-[10px] uppercase">Orbital Velocity</span>
-                  <span className="text-white font-bold text-sm">{selectedAsteroid.velocityKmh} km/h</span>
-                  <span className="text-caution block text-[11px]">({selectedAsteroid.velocityKms} km/s • ~Mach {Math.round(parseFloat(selectedAsteroid.velocityKms) * 2916)})</span>
-                </div>
+            {/* Integrated Risk Gauge */}
+            <AsteroidRiskGauge asteroid={selectedAsteroid} />
 
-                <div className="p-3.5 rounded-[14px] apple-liquid-glass space-y-1">
-                  <span className="text-ink-3 block text-[10px] uppercase">Size Benchmark</span>
-                  <span className="text-white font-bold text-sm">~{selectedAsteroid.avgDiameterMeters} meters</span>
-                  <span className="text-indigo-400 block text-[11px]">{getSizeComparison(selectedAsteroid.avgDiameterMeters)}</span>
-                </div>
-
-                <div className="p-3.5 rounded-[14px] apple-liquid-glass space-y-1">
-                  <span className="text-ink-3 block text-[10px] uppercase">Primary Orbiting Body</span>
-                  <span className="text-white font-bold text-sm">{selectedAsteroid.orbitingBody}</span>
-                  <span className="text-ink-3 block text-[11px]">Heliocentric / Earth Intersection</span>
-                </div>
+            {/* Detailed Physical Parameters */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
+              <div className="p-3.5 rounded-[14px] border border-line bg-surface/60 space-y-1">
+                <span className="text-ink-3 block text-[10px] uppercase">Miss Distance Breakdown</span>
+                <span className="text-white font-bold text-sm">{selectedAsteroid.missDistanceKm} km</span>
+                <span className="text-cyan-400 block text-[11px]">({selectedAsteroid.lunarDistance}x Lunar Distances)</span>
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-white/10">
-                <a
-                  href={selectedAsteroid.jplUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-4 py-2.5 rounded-[10px] apple-liquid-glass text-cyan-300 font-mono text-xs flex items-center gap-1.5 transition hover:border-cyan-400"
-                >
-                  <span>{t.jplDatabase}</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedAsteroid(null)}
-                  className="px-5 py-2.5 rounded-[10px] bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-mono font-bold text-xs transition cursor-pointer"
-                >
-                  Close Dossier
-                </button>
+              <div className="p-3.5 rounded-[14px] border border-line bg-surface/60 space-y-1">
+                <span className="text-ink-3 block text-[10px] uppercase">Orbital Velocity</span>
+                <span className="text-white font-bold text-sm">{selectedAsteroid.velocityKmh} km/h</span>
+                <span className="text-caution block text-[11px]">({selectedAsteroid.velocityKms} km/s • ~Mach {Math.round(parseFloat(selectedAsteroid.velocityKms) * 2916)})</span>
               </div>
-            </motion.div>
+
+              <div className="p-3.5 rounded-[14px] border border-line bg-surface/60 space-y-1">
+                <span className="text-ink-3 block text-[10px] uppercase">Size Benchmark</span>
+                <span className="text-white font-bold text-sm">~{selectedAsteroid.avgDiameterMeters} meters</span>
+                <span className="text-indigo-400 block text-[11px]">{getSizeComparison(selectedAsteroid.avgDiameterMeters)}</span>
+              </div>
+
+              <div className="p-3.5 rounded-[14px] border border-line bg-surface/60 space-y-1">
+                <span className="text-ink-3 block text-[10px] uppercase">Primary Orbiting Body</span>
+                <span className="text-white font-bold text-sm">{selectedAsteroid.orbitingBody}</span>
+                <span className="text-ink-3 block text-[11px]">Heliocentric / Earth Intersection</span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between flex-wrap gap-3 pt-3 border-t border-white/10">
+              <a
+                href={selectedAsteroid.jplUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="lg-btn min-h-10 px-4 rounded-[10px] text-cyan-300 font-mono text-xs flex items-center gap-1.5"
+              >
+                <span>{t.jplDatabase}</span>
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+              </a>
+
+              <button
+                type="button"
+                onClick={() => setSelectedAsteroid(null)}
+                className="lg-btn lg-btn--primary min-h-10 px-5 rounded-[10px] font-mono font-bold text-xs cursor-pointer"
+              >
+                Close Dossier
+              </button>
+            </div>
           </div>
-        )}
-      </AnimatePresence>
+        ) : null}
+      </GlassModal>
     </div>
   );
 }

@@ -125,20 +125,13 @@ export default function AppHeader({
     setMobileOpen(false);
   };
 
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    document.body.style.overflow = mobileOpen ? 'hidden' : '';
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [mobileOpen]);
-
   return (
     <Glass
       as="header"
       tone="strong"
+      specular
       ref={headerRef}
-      className="sticky top-0 z-50 border-b border-line/80 bg-void/80 supports-[backdrop-filter]:bg-void/60"
+      className="lg-nav lg-specular sticky top-0 z-[var(--lg-z-nav)] border-b border-line/80 bg-void/80 supports-[backdrop-filter]:bg-void/60"
     >
       <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-3 px-4 sm:px-6 lg:h-[72px] lg:gap-5 lg:px-8">
         {/* Brand ------------------------------------------------------------ */}
@@ -212,10 +205,15 @@ export default function AppHeader({
                   aria-haspopup="menu"
                   onClick={() => setOpenGroup(isOpen ? null : group.id)}
                   className={cx(
-                    'flex items-center gap-1 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors',
-                    isActive || isOpen ? 'text-ink' : 'text-ink-2 hover:text-ink'
+                    'flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors',
+                    isActive
+                      ? 'bg-surface-2/85 text-ink'
+                      : isOpen
+                        ? 'bg-surface-2/60 text-ink'
+                        : 'text-ink-2 hover:bg-surface-2/50 hover:text-ink'
                   )}
                 >
+                  {isActive ? <span className="h-1.5 w-1.5 rounded-full bg-atmo" aria-hidden="true" /> : null}
                   {group.labels[lang] || group.labels.en}
                   <ChevronDown
                     className={cx('h-3.5 w-3.5 text-ink-4 transition-transform', isOpen && 'rotate-180')}
@@ -231,7 +229,7 @@ export default function AppHeader({
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 4, scale: 0.99 }}
                       transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                      className="absolute left-0 top-[calc(100%+10px)] w-[340px] overflow-hidden rounded-[14px] border border-line bg-abyss/95 p-1.5 shadow-[0_28px_70px_-30px_rgba(0,0,0,0.95)] glass-strong"
+                      className="lg-menu lg-specular absolute left-0 top-[calc(100%+10px)] w-[340px] overflow-hidden rounded-[14px] border border-line bg-abyss/95 p-1.5 shadow-[0_28px_70px_-30px_rgba(0,0,0,0.95)] glass-strong"
                     >
                       {items.map((item) => {
                         const Icon = item.icon;
@@ -241,6 +239,7 @@ export default function AppHeader({
                             key={item.id}
                             role="menuitem"
                             type="button"
+                            aria-current={active ? 'page' : undefined}
                             onClick={() => go(item.id)}
                             className={cx(
                               'flex w-full items-start gap-3 rounded-[10px] px-3 py-2.5 text-left transition-colors',
@@ -282,7 +281,7 @@ export default function AppHeader({
               aria-expanded={langOpen}
               aria-haspopup="menu"
               aria-label={`Language: ${current.english}`}
-              className="flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface/60 px-2.5 text-[12px] text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
+              className="flex h-10 items-center gap-1.5 rounded-lg border border-line bg-surface/60 px-2.5 text-[12px] text-ink-2 transition-colors hover:border-line-strong hover:text-ink lg:h-9"
             >
               <Globe2 className="h-3.5 w-3.5" strokeWidth={1.7} />
               <span className="font-medium">{current.script}</span>
@@ -296,7 +295,7 @@ export default function AppHeader({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 4 }}
                   transition={{ duration: 0.15 }}
-                  className="absolute right-0 top-[calc(100%+8px)] w-56 overflow-hidden rounded-[12px] border border-line bg-abyss/97 p-1.5 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.95)] glass-strong"
+                  className="lg-menu lg-specular absolute right-0 top-[calc(100%+8px)] w-56 overflow-hidden rounded-[12px] border border-line bg-abyss/97 p-1.5 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.95)] glass-strong"
                 >
                   <p className="px-2.5 pb-1 pt-1.5 font-mono text-[9.5px] uppercase tracking-[0.16em] text-ink-4">
                     Interface language
@@ -340,7 +339,7 @@ export default function AppHeader({
             onClick={() => setMobileOpen(true)}
             aria-label="Open navigation"
             aria-expanded={mobileOpen}
-            className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-surface/60 text-ink-2 transition-colors hover:text-ink lg:hidden"
+            className="grid h-10 w-10 place-items-center rounded-lg border border-line bg-surface/60 text-ink-2 transition-colors hover:text-ink lg:hidden"
           >
             <Menu className="h-4 w-4" strokeWidth={1.8} />
           </button>
@@ -354,7 +353,7 @@ export default function AppHeader({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[60] lg:hidden"
+            className="fixed inset-0 z-[var(--lg-z-modal)] lg:hidden"
             role="dialog"
             aria-modal="true"
             aria-label="Navigation"
@@ -366,7 +365,7 @@ export default function AppHeader({
               exit={{ y: -12, opacity: 0 }}
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
               ref={mobileSheetRef}
-              className="absolute inset-x-0 top-0 max-h-[88vh] overflow-y-auto border-b border-line bg-abyss px-4 pb-6 pt-4"
+              className="lg-elevated lg-specular absolute inset-x-0 top-0 max-h-[88vh] overflow-y-auto border-b border-line bg-abyss px-4 pb-6 pt-4"
             >
               <div className="flex items-center justify-between">
                 <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-4">Navigate</span>
@@ -374,7 +373,7 @@ export default function AppHeader({
                   type="button"
                   onClick={() => setMobileOpen(false)}
                   aria-label="Close navigation"
-                  className="grid h-9 w-9 place-items-center rounded-lg border border-line text-ink-2"
+                  className="grid h-10 w-10 place-items-center rounded-lg border border-line text-ink-2"
                 >
                   <X className="h-4 w-4" strokeWidth={1.8} />
                 </button>
@@ -414,9 +413,10 @@ export default function AppHeader({
                         <button
                           key={entry.id}
                           type="button"
+                          aria-current={active ? 'page' : undefined}
                           onClick={() => go(entry.id)}
                           className={cx(
-                            'flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors',
+                            'flex min-h-[44px] items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors',
                             active ? 'border-atmo/40 bg-atmo/10' : 'border-line/70 bg-surface/40'
                           )}
                         >

@@ -638,7 +638,7 @@ export default function TrendDetective({ area, onAreaChange, onPowerResolved, re
             />
           </div>
 
-          <div className="earth-subtab-bar" role="group" aria-label="Climate analysis views">
+          <div className="earth-subtab-bar" role="group" aria-label={t('earthClimateViewsLabel', 'Climate analysis views')}>
             {[
               { id: 'series' as const, label: t('earthSubtabSeries'), icon: LineChartIcon },
               { id: 'anomalies' as const, label: t('earthSubtabAnomalies'), icon: BarChart3 },
@@ -655,7 +655,7 @@ export default function TrendDetective({ area, onAreaChange, onPowerResolved, re
                   onClick={() => setSubView(item.id)}
                   className="earth-subtab-btn"
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{item.label}</span>
                 </button>
               );
@@ -830,6 +830,7 @@ export default function TrendDetective({ area, onAreaChange, onPowerResolved, re
                 <>
                   <ChartFrame
                     height={340}
+                    ariaLabel={`${t('earthMultiParamChart')} · ${dataset.placeLabel}`}
                     series={[
                       { key: activeParams[0], label: parameterMeta(activeParams[0])?.label || activeParams[0], color: TEMP_COLOR },
                       { key: activeParams[1], label: parameterMeta(activeParams[1])?.label || activeParams[1], color: PRECIP_COLOR },
@@ -1012,6 +1013,7 @@ export default function TrendDetective({ area, onAreaChange, onPowerResolved, re
               ) : (
                 <ChartFrame
                   height={330}
+                  ariaLabel={`${compareMode && activeParams.length > 1 ? t('earthMultiParamChart') : t('earthMonthlyChart')} · ${dataset.placeLabel}`}
                   series={[
                     { key: primaryCode, label: parameterMeta(primaryCode)?.label || primaryCode, color: TEMP_COLOR },
                     { key: 'annualMean', label: t('earthAnnualMean'), color: ANNUAL_COLOR, dashed: true },
@@ -1313,6 +1315,7 @@ export default function TrendDetective({ area, onAreaChange, onPowerResolved, re
 
                       <ChartFrame
                         height={240}
+                        ariaLabel={`${t('earthAnomalyChartTitle')} · ${meta?.label || anom.code}`}
                         series={[
                           { key: `${anom.code}-pos`, label: t('earthAnomalyWarmWet'), color: posColor },
                           { key: `${anom.code}-neg`, label: t('earthAnomalyCoolDry'), color: negColor }
@@ -1426,6 +1429,7 @@ export default function TrendDetective({ area, onAreaChange, onPowerResolved, re
 
                 <ChartFrame
                   height={260}
+                  ariaLabel={`${t('earthClimatologyTitle')} · ${parameterMeta(primaryCode)?.label || primaryCode}`}
                   series={[
                     { key: 'mean', label: `${primaryCode} monthly mean (${primaryUnit})`, color: TEMP_COLOR },
                     { key: 'max', label: 'Observed month max', color: '#f0c274', dashed: true },
@@ -2144,6 +2148,7 @@ export default function TrendDetective({ area, onAreaChange, onPowerResolved, re
                   {hydrology.eligible && hydrology.points.length > 0 ? (
                     <ChartFrame
                       height={260}
+                      ariaLabel={`${t('earthSpi12ChartLabel', 'SPI-12 standardized precipitation index')} · ${dataset.placeLabel}`}
                       series={[{ key: 'spi12', label: 'SPI-12 Standardized Precipitation Index', color: PRECIP_COLOR }]}
                       xLabel="Ending month (12-month rolling total)"
                       yLabel="SPI-12 (standard deviations)"

@@ -1,7 +1,7 @@
 /* Self-hosted type: no CDN round-trip, works offline and in restricted networks. */
 @import "@fontsource-variable/inter/wght.css";
-@import "@fontsource/jetbrains-mono/400.css";
-@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource/jetbrains-mono/latin-400.css";
+@import "@fontsource/jetbrains-mono/latin-500.css";
 @import "@fontsource/noto-sans-sinhala/sinhala-400.css";
 @import "@fontsource/noto-sans-sinhala/sinhala-500.css";
 @import "@fontsource/noto-sans-sinhala/sinhala-600.css";
@@ -11,13 +11,18 @@
 @import "@fontsource/noto-sans-tamil/tamil-600.css";
 @import "@fontsource/noto-sans-tamil/tamil-700.css";
 
-@import "leaflet/dist/leaflet.css";
-@import "tailwindcss";
+@import "tailwindcss" source("../src");
+@source "../index.html";
+@source not "../src/i18n";
+@source not "../src/data";
+@source not "../src/utils";
+@source not "../src/components";
+@source "../src/components/hero/PosterEarth.tsx";
+@source not "../src/explore";
+@source not "../src/pages";
+@source not "../src/features";
 @import "./styles/tokens.css";
 @import "./styles/nova-tokens.css";
+@import "./styles/liquid-glass.css";
 @import "./styles/workspace.css";
-@import "./styles/guardian.css";
-@import "./styles/hypothesis-forge.css";
-@import "./styles/forge-research.css";
-@import "./styles/earth-lab.css";
 @import "./globals.css";

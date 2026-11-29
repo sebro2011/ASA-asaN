@@ -155,6 +155,10 @@ export const interfaceCopyTa: Copy = {
   apodArchiveJumps: 'காப்பகத் தாவல்கள்',
   destinationErrorTitle: 'இந்தப் பகுதி ஏற்றப்படவில்லை',
   destinationErrorBody: 'இந்தக் காட்சியின் ஒரு தொகுதி தொடங்க முடியவில்லை — பெரும்பாலும் இந்தச் சாதனத்தின் WebGL, வரைபடம் அல்லது வலையமைப்பு வரம்பு. மற்ற பகுதிகள் பாதிக்கப்படவில்லை.',
+  errorRetryLimitBody: 'பல முயற்சிகளுக்குப் பிறகும் இந்தக் காட்சி ஏற்றப்படவில்லை. பக்கத்தை மீண்டும் ஏற்றவும் அல்லது வேறு பகுதிக்குச் செல்லவும்.',
+  errorReloadPage: 'பக்கத்தை மீண்டும் ஏற்று',
+  errorReferenceLabel: 'குறிப்பு',
+  errorOfflineHint: 'உங்கள் சாதனம் இணைய இணைப்பில் இல்லாமல் உள்ளது. மீண்டும் இணைந்து முயற்சிக்கவும்.',
   apodReadNasa: 'NASA நாளொன்றுக்கு ஒரு படத்தை வெளியிடுகிறது. வேறுவிதமாகக் குறிப்பிடப்படாவிட்டால் மொழிபெயர்ப்பு இயந்திரத்தால் உருவாக்கப்படுகிறது.',
 
   /* welcome screen & version management */
@@ -166,4 +170,70 @@ export const interfaceCopyTa: Copy = {
   welcomeSkip: 'தவிர்க்க',
   welcomeShowOnStartup: 'தொடக்கத்தில் வரவேற்புத் திரையைக் காட்டு',
   welcomeReplay: 'வரவேற்புத் திரையை மீண்டும் காட்டு',
+
+  /* Phase 7 localized loading, Earth Lab, and live-status labels */
+  loadingExplore: 'ஆய்வு ஏற்றப்படுகிறது…',
+  loadingChat: 'உரையாடல் ஏற்றப்படுகிறது…',
+  loadingSearch: 'தேடல் ஏற்றப்படுகிறது…',
+  loadingSpaceNews: 'விண்வெளிச் செய்திகள் ஏற்றப்படுகின்றன…',
+  loadingSettings: 'அமைப்புகள் ஏற்றப்படுகின்றன…',
+  loadingProfile: 'சுயவிவரம் ஏற்றப்படுகிறது…',
+  loadingModule: 'தொகுதி ஏற்றப்படுகிறது…',
+  sparklineInsufficientYears: 'தொடரை வரைய போதுமான முழு ஆண்டுகள் இல்லை',
+  earthClimateViewsLabel: 'காலநிலை பகுப்பாய்வுக் காட்சிகள்',
+  earthAddCustomCoords: 'தனிப்பயன் ஆயத்தொலைவுகளைச் சேர்',
+  earthCustomLabel: 'பெயர்',
+  earthCustomLabelAria: 'தனிப்பயன் இடப் பெயர்',
+  earthCustomLat: 'அட்சரேகை',
+  earthCustomLatAria: 'தனிப்பயன் அட்சரேகை',
+  earthCustomLon: 'தீர்க்கரேகை',
+  earthCustomLonAria: 'தனிப்பயன் தீர்க்கரேகை',
+  earthAddLocationBtn: 'சேர்',
+  novaReplyArrived: 'NOVA பதிலளித்தது.',
+  novaReplyLocalFallback: 'NOVA உள்ளூர் விண்வெளி அறிவு இயந்திரத்தைப் பயன்படுத்தி பதிலளித்தது.',
+
+  /* Phase 7.1 validation & chart accessibility labels */
+  earthInvalidCoordsError: 'செல்லுபடியாகும் ஆயத்தொலைவுகளை உள்ளிடவும்: அட்சரேகை −90…90, தீர்க்கரேகை −180…180.',
+  chartFallbackTitle: 'வரைபடம்',
+  earthSpi12ChartLabel: 'SPI-12 தரப்படுத்தப்பட்ட மழைப்பொழிவு குறியீடு',
+  earthExternalSeriesChartLabel: 'வெளிப்புற காப்பக காலத் தொடர்',
+
+  /* Phase 8B PWA lifecycle & offline status */
+  pwaStatusRegionLabel: 'செயலி நிலை அறிவிப்புகள்',
+  pwaOfflineNotice: 'நீங்கள் ஆஃப்லைனில் உள்ளீர்கள். சேமிக்கப்பட்ட செயலி பக்கங்களும் முன்பு ஏற்றப்பட்ட NASA தரவுகளும் தொடர்ந்து கிடைக்கும்.',
+  pwaBackOnlineNotice: 'இணைப்பு மீட்டமைக்கப்பட்டது. நேரடி NASA தரவுகளை இப்போது புதுப்பிக்கலாம்.',
+  pwaDismissNotice: 'அறிவிப்பை மூடு',
+  pwaUpdateAvailableTitle: 'COSMORA-இன் புதிய பதிப்பு தயாராக உள்ளது.',
+  pwaUpdateDraftProtected: 'சேமிக்கப்படாத வரைவுகள் உள்ளன — நீங்கள் சேமிக்கும் வரை அல்லது மீண்டும் ஏற்று என்பதைத் தேர்ந்தெடுக்கும் வரை COSMORA தானாக மீண்டும் ஏற்றாது.',
+  pwaUpdateReloadAction: 'புதுப்பிக்க மீண்டும் ஏற்று',
+  pwaUpdateReloading: 'மீண்டும் ஏற்றப்படுகிறது…',
+  pwaUpdateLaterAction: 'பின்னர்',
+
+  /* Phase 8C accessibility & trilingual polish (HIST-2, HIST-3) */
+  navBreadcrumb: 'வழித்தடப் பாதை',
+  sparklineAriaBase: '{{label}} — {{firstYear}} முதல் {{lastYear}} வரையிலான வருடாந்திர சராசரிகள் ({{unit}})',
+  sparklineAriaPartialSuffix: '; {{partialLabel}} இன்னும் நிறைவடையாததால் போக்குக் கணக்கீட்டிலிருந்து விலக்கப்பட்டுள்ளது',
+  sparklineCaptionBase: 'வருடாந்திர சராசரி · கோடிட்ட கோடு = காலச் சராசரி',
+  sparklineCaptionPartialSuffix: ' · {{partialLabel}} நிறைவடைகிறது, {{trendYears}} இல் சேர்க்கப்படவில்லை',
+  sparklineTableCaption: '{{label}} வருடாந்திர சராசரிகள்',
+  sparklineYearHeader: 'ஆண்டு',
+  sparklineIncompleteFootnote: '* முழுமையடையாத ஆண்டு',
+
+  /* Phase 8D lazy Forge loader & WebGL context recovery */
+  hfLoadingSurface: 'கருதுகோள் ஆய்வகம் ஏற்றப்படுகிறது…',
+  webglContextLostTitle: 'GPU இயக்கி 3D கிராபிக்ஸ் சூழலைத் தற்காலிகமாக நிறுத்தியுள்ளது',
+  webglContextLostBody: 'நீங்கள் 3D காட்சியை உடனே மீட்டெடுக்கலாம் அல்லது குறைந்த மின்கலன் மற்றும் நினைவக பயன்பாட்டிற்கு Eco 2D முறைக்கு மாறலாம்.',
+  webglUnavailableTitle: 'இந்த உலாவியில் WebGL 3D காட்சிப்படுத்தல் கிடைக்கவில்லை',
+  webglUnavailableBody: 'உங்கள் உலாவி அல்லது வன்பொருள் கொள்கை WebGL-ஐத் தடுத்துள்ளது. COSMORA அறிவியல் அளவீடுகள் மற்றும் 2D காட்சிகளைத் தொடர்ந்து இயக்கும்.',
+  webglRestoreAction: '3D காட்சியை மீட்டெடு',
+  webglEcoModeAction: 'Eco 2D முறையைப் பயன்படுத்து',
+
+  /* Phase 8E grounded NOVA AI resilience, status chips & local-model advisory */
+  novaChipLiveProvider: 'நேரடி AI',
+  novaChipLocalLoopback: 'உள்ளூர் லூப்பேக்',
+  novaChipOfflineEngine: 'ஆஃப்லைன் இயந்திரம்',
+  novaChipFallbackActive: 'மாற்று நிலை',
+  novaCachedNasaHeading: 'இந்தச் சாதனத்தில் சேமிக்கப்பட்ட NASA தரவுகள் (UTC):',
+  novaLocalAdvisoryTitle: 'விருப்ப உள்ளூர் மாதிரி வன்பொருள் வழிகாட்டி (லூப்பேக் மட்டும்)',
+  novaLocalAdvisoryBody: 'தானியங்கி வழித்தடம் எப்போதும் Arena, OpenRouter மற்றும் Gemini ஆகியவற்றை முதலில் சரிபார்த்து, பின்னர் விருப்ப உள்ளூர் லூப்பேக் இயக்கிகள் (127.0.0.1 / ::1, no-store) மற்றும் இறுதியாக COSMORA ஆஃப்லைன் அறிவைப் பயன்படுத்தும்.',
 };

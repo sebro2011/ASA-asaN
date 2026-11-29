@@ -155,6 +155,10 @@ export const interfaceCopySi: Copy = {
   apodArchiveJumps: 'ලේඛනාගාර පැනීම්',
   destinationErrorTitle: 'මෙම අංශය පූරණය වූයේ නැත',
   destinationErrorBody: 'මෙම දර්ශනයේ මොඩියුලයක් ආරම්භ කළ නොහැකි විය — බොහෝ විට මෙම උපාංගයේ WebGL, සිතියම් හෝ ජාල සීමාවක් විය හැක. අනෙකුත් අංශ සාමාන්‍ය ලෙස ක්‍රියා කරයි.',
+  errorRetryLimitBody: 'කිහිප වතාවක් උත්සාහ කළද මෙම දර්ශනය පූරණය නොවීය. පිටුව නැවත පූරණය කරන්න හෝ වෙනත් අංශයකට මාරු වන්න.',
+  errorReloadPage: 'පිටුව නැවත පූරණය කරන්න',
+  errorReferenceLabel: 'යොමුව',
+  errorOfflineHint: 'ඔබේ උපාංගය අන්තර්ජාලයෙන් විසන්ධි වී ඇති බව පෙනේ. නැවත සම්බන්ධ වී උත්සාහ කරන්න.',
   apodReadNasa: 'NASA දිනකට එක් ඡායාරූපයක් ප්‍රකාශයට පත් කරයි. වෙනත් ආකාරයක් සඳහන් නොවේ නම් පරිවර්තනය යන්ත්‍රගතය.',
 
   /* welcome screen & version management */
@@ -166,4 +170,70 @@ export const interfaceCopySi: Copy = {
   welcomeSkip: 'මඟ හරින්න',
   welcomeShowOnStartup: 'ආරම්භයේදී පිළිගැනීමේ තිරය පෙන්වන්න',
   welcomeReplay: 'පිළිගැනීමේ තිරය නැවත බලන්න',
+
+  /* Phase 7 localized loading, Earth Lab, and live-status labels */
+  loadingExplore: 'ගවේෂණය පූරණය වෙමින්…',
+  loadingChat: 'සංවාදය පූරණය වෙමින්…',
+  loadingSearch: 'සෙවුම පූරණය වෙමින්…',
+  loadingSpaceNews: 'අභ්‍යවකාශ පුවත් පූරණය වෙමින්…',
+  loadingSettings: 'සැකසුම් පූරණය වෙමින්…',
+  loadingProfile: 'පැතිකඩ පූරණය වෙමින්…',
+  loadingModule: 'මොඩියුලය පූරණය වෙමින්…',
+  sparklineInsufficientYears: 'ශ්‍රේණියක් ඇඳීමට සම්පූර්ණ වසර ප්‍රමාණවත් නොවේ',
+  earthClimateViewsLabel: 'දේශගුණ විශ්ලේෂණ දර්ශන',
+  earthAddCustomCoords: 'අභිරුචි ඛණ්ඩාංක එක් කරන්න',
+  earthCustomLabel: 'ලේබලය',
+  earthCustomLabelAria: 'අභිරුචි ස්ථාන ලේබලය',
+  earthCustomLat: 'අක්ෂාංශ',
+  earthCustomLatAria: 'අභිරුචි අක්ෂාංශය',
+  earthCustomLon: 'දේශාංශ',
+  earthCustomLonAria: 'අභිරුචි දේශාංශය',
+  earthAddLocationBtn: 'එක් කරන්න',
+  novaReplyArrived: 'NOVA පිළිතුරු දුන්නේය.',
+  novaReplyLocalFallback: 'NOVA දේශීය අභ්‍යවකාශ දැනුම් යන්ත්‍රය භාවිතයෙන් පිළිතුරු දුන්නේය.',
+
+  /* Phase 7.1 validation & chart accessibility labels */
+  earthInvalidCoordsError: 'වලංගු ඛණ්ඩාංක ඇතුළත් කරන්න: අක්ෂාංශ −90…90, දේශාංශ −180…180.',
+  chartFallbackTitle: 'ප්‍රස්තාරය',
+  earthSpi12ChartLabel: 'SPI-12 ප්‍රමිතිගත වර්ෂාපතන දර්ශකය',
+  earthExternalSeriesChartLabel: 'බාහිර ලේඛනාගාර කාල ශ්‍රේණිය',
+
+  /* Phase 8B PWA lifecycle & offline status */
+  pwaStatusRegionLabel: 'යෙදුම් තත්ත්ව දැනුම්දීම්',
+  pwaOfflineNotice: 'ඔබ නොබැඳි තත්ත්වයේ සිටී. හැඹිලිගත යෙදුම් කොටස් සහ පෙර පූරණය කළ NASA දත්ත තවමත් ලබාගත හැක.',
+  pwaBackOnlineNotice: 'සම්බන්ධතාව යළි ස්ථාපනය විය. සජීවී NASA දත්ත දැන් නැවුම් කළ හැක.',
+  pwaDismissNotice: 'දැනුම්දීම ඉවත් කරන්න',
+  pwaUpdateAvailableTitle: 'COSMORA හි නව අනුවාදයක් සූදානම්ය.',
+  pwaUpdateDraftProtected: 'සුරැකි නැති කෙටුම්පත් හඳුනාගැණිනි — ඔබ සුරකින තෙක් හෝ නැවත පූරණය තෝරන තෙක් COSMORA ස්වයංක්‍රීයව නැවත පූරණය නොවේ.',
+  pwaUpdateReloadAction: 'යාවත්කාලීන කිරීමට නැවත පූරණය කරන්න',
+  pwaUpdateReloading: 'නැවත පූරණය වෙමින්…',
+  pwaUpdateLaterAction: 'පසුව',
+
+  /* Phase 8C accessibility & trilingual polish (HIST-2, HIST-3) */
+  navBreadcrumb: 'මඟපෙන්වීම් පථය',
+  sparklineAriaBase: '{{label}} — {{firstYear}} සිට {{lastYear}} දක්වා වාර්ෂික මධ්‍යන්‍යයන් ({{unit}})',
+  sparklineAriaPartialSuffix: '; {{partialLabel}} තවමත් සම්පූර්ණ නොවන බැවින් ප්‍රවණතාවයෙන් බැහැර කර ඇත',
+  sparklineCaptionBase: 'වාර්ෂික මධ්‍යන්‍යය · කඩ ඉර = කාල සීමාවේ මධ්‍යන්‍යය',
+  sparklineCaptionPartialSuffix: ' · {{partialLabel}} සම්පූර්ණ වෙමින් පවතී, {{trendYears}} ට ඇතුළත් නැත',
+  sparklineTableCaption: '{{label}} වාර්ෂික මධ්‍යන්‍යයන්',
+  sparklineYearHeader: 'වසර',
+  sparklineIncompleteFootnote: '* අසම්පූර්ණ වසර',
+
+  /* Phase 8D lazy Forge loader & WebGL context recovery */
+  hfLoadingSurface: 'කල්පිත පර්යේෂණාගාරය පූරණය වෙමින්…',
+  webglContextLostTitle: 'GPU ධාවකය මඟින් 3D ග්‍රැෆික් සන්දර්භය තාවකාලිකව නවතා ඇත',
+  webglContextLostBody: 'ඔබට 3D දසුන වහාම ප්‍රතිස්ථාපනය කළ හැකිය, නැතහොත් අඩු බැටරි හා මතක භාවිතය සඳහා Eco 2D ප්‍රකාරයට මාරු විය හැකිය.',
+  webglUnavailableTitle: 'මෙම බ්‍රව්සරයේ WebGL 3D විදැහුම්කරණය ලබා ගත නොහැක',
+  webglUnavailableBody: 'ඔබේ බ්‍රව්සරය හෝ දෘඪාංග ප්‍රතිපත්තිය WebGL අවහිර කර ඇත. COSMORA විද්‍යාත්මක දත්ත සහ 2D දසුන් සක්‍රියව තබා ගනී.',
+  webglRestoreAction: '3D දසුන ප්‍රතිස්ථාපනය කරන්න',
+  webglEcoModeAction: 'Eco 2D ප්‍රකාරය භාවිතා කරන්න',
+
+  /* Phase 8E grounded NOVA AI resilience, status chips & local-model advisory */
+  novaChipLiveProvider: 'සජීවී AI',
+  novaChipLocalLoopback: 'දේශීය ලූප්බැක්',
+  novaChipOfflineEngine: 'නොබැඳි එන්ජිම',
+  novaChipFallbackActive: 'විකල්ප ප්‍රතිචාරය',
+  novaCachedNasaHeading: 'මෙම උපාංගයේ හැඹිලිගත කළ NASA නිරීක්ෂණ (UTC):',
+  novaLocalAdvisoryTitle: 'විකල්ප දේශීය ආකෘති දෘඪාංග මාර්ගෝපදේශය (ලූප්බැක් පමණි)',
+  novaLocalAdvisoryBody: 'ස්වයංක්‍රීය මාර්ගගත කිරීම සැමවිටම Arena, OpenRouter සහ Gemini ප්‍රථමයෙන් පරීක්ෂා කර, ඉන්පසු විකල්ප දේශීය ලූප්බැක් ධාවක (127.0.0.1 / ::1, no-store) සහ අවසානයේ COSMORA නොබැඳි දැනුම භාවිතා කරයි.',
 };

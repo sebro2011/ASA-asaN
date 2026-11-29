@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Download, Smartphone, X } from 'lucide-react';
+import { Download, Smartphone } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { GlassModal } from '../ui/GlassModal';
 
 interface PWAInstallButtonProps {
   className?: string;
@@ -99,48 +100,43 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           <span>{copy.installIos}</span>
         </button>
 
-        {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 glass p-4">
-            <div className="w-full max-w-sm rounded-3xl bg-abyss border border-line p-6 shadow-2xl text-ink-2 font-sans space-y-4">
-              <div className="flex items-center justify-between border-b border-line pb-3">
-                <h3 className="text-base font-bold font-display text-white">
-                  {copy.iosHeading}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setShowIOSGuide(false)}
-                  aria-label={copy.iosClose}
-                  className="p-1 rounded-[8px] text-ink-3 hover:text-ink transition cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="space-y-3 text-xs leading-relaxed text-ink-2">
-                <p className="flex items-start gap-2">
-                  <span className="w-5 h-5 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0 font-mono font-bold">1</span>
-                  <span>{copy.step1}</span>
-                </p>
-                <p className="flex items-start gap-2">
-                  <span className="w-5 h-5 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0 font-mono font-bold">2</span>
-                  <span>{copy.step2}</span>
-                </p>
-                <p className="flex items-start gap-2">
-                  <span className="w-5 h-5 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0 font-mono font-bold">3</span>
-                  <span>{copy.step3}</span>
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowIOSGuide(false)}
-                className="w-full rounded-[10px] bg-surface/60 hover:bg-surface-2 border border-line py-2.5 text-xs font-mono font-bold text-white transition cursor-pointer"
-              >
-                {copy.gotIt}
-              </button>
+        <GlassModal
+          open={showIOSGuide}
+          onClose={() => setShowIOSGuide(false)}
+          size="sm"
+          title={copy.iosHeading}
+          closeLabel={copy.iosClose}
+          icon={
+            <div className="rounded-xl border border-line bg-surface-2 p-2 text-atmo">
+              <Smartphone className="h-4 w-4" aria-hidden="true" />
             </div>
+          }
+        >
+          <div className="space-y-4 overflow-y-auto p-5 text-ink-2 font-sans">
+            <div className="space-y-3 text-xs leading-relaxed text-ink-2">
+              <p className="flex items-start gap-2.5">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cyan-500/20 font-mono font-bold text-cyan-400">1</span>
+                <span>{copy.step1}</span>
+              </p>
+              <p className="flex items-start gap-2.5">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cyan-500/20 font-mono font-bold text-cyan-400">2</span>
+                <span>{copy.step2}</span>
+              </p>
+              <p className="flex items-start gap-2.5">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cyan-500/20 font-mono font-bold text-cyan-400">3</span>
+                <span>{copy.step3}</span>
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowIOSGuide(false)}
+              className="lg-btn lg-btn--primary min-h-10 w-full rounded-[10px] font-mono text-xs font-bold"
+            >
+              {copy.gotIt}
+            </button>
           </div>
-        )}
+        </GlassModal>
       </>
     );
   }

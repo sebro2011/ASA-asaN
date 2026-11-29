@@ -19,6 +19,9 @@ import {
   JWST_HONEYCOMB_OFFSETS,
   LAB_SUN_POSITION,
 } from '../three/labConfig';
+import { createCameraTweenController } from '../three/cameraTween';
+import AdaptiveFpsMonitor from '../three/AdaptiveFpsMonitor';
+import WebGLContextRecovery from '../three/WebGLContextRecovery';
 import { EARTH_TEXTURES } from '../three/earthConfig';
 import {
   createFallbackPlanetaryTexture,
@@ -34,7 +37,6 @@ import {
   PLANET_ATMOSPHERE_FRAGMENT_GLSL,
 } from '../three/shaders';
 import * as THREE from 'three';
-import gsap from 'gsap';
 import { motion } from 'framer-motion';
 import {
   RotateCcw,
@@ -675,46 +677,50 @@ const UltraJWST = memo(function UltraJWST({
 });
 
 // ----------------------------------------------------
-// 3. Camera GSAP Controller with Safe Lifecycle
+// 3. Camera GSAP Controller with Owned Tween Lifecycle
 // ----------------------------------------------------
-function CameraGSAPController({ target, controlsRef, reducedMotion }) {
-  const { camera } = useThree();
+function CameraGSAPController({ target, controlsRef, reducedMotion, resetHandlerRef }) {
+  const { camera, invalidate } = useThree();
+  const controllerRef = useRef(null);
 
   useEffect(() => {
-    if (!target) return undefined;
-
-    const [tx, ty, tz] = target.cameraPosition;
-    const duration = reducedMotion ? 0.01 : 1.45;
-
-    const camTween = gsap.to(camera.position, {
-      x: tx,
-      y: ty,
-      z: tz,
-      duration,
-      ease: 'power3.inOut',
-    });
-
-    let targetTween = null;
-    if (controlsRef.current?.target) {
-      targetTween = gsap.to(controlsRef.current.target, {
-        x: 0,
-        y: 0,
-        z: 0,
-        duration,
-        ease: 'power3.inOut',
-        onUpdate: () => {
-          if (controlsRef.current && typeof controlsRef.current.update === 'function') {
-            controlsRef.current.update();
-          }
-        },
-      });
-    }
-
+    const controller = createCameraTweenController(invalidate);
+    controllerRef.current = controller;
     return () => {
-      camTween.kill();
-      if (targetTween) targetTween.kill();
+      controller.killOwned();
+      if (controllerRef.current === controller) {
+        controllerRef.current = null;
+      }
     };
-  }, [target, camera, controlsRef, reducedMotion]);
+  }, [invalidate]);
+
+  // Expose demand-safe camera reset without triggering React re-renders
+  useEffect(() => {
+    if (!resetHandlerRef) return undefined;
+    resetHandlerRef.current = () => {
+      if (!target || !controllerRef.current) return;
+      controllerRef.current.animateTo(camera.position, controlsRef.current, target.cameraPosition, {
+        duration: reducedMotion ? 0.01 : 1.15,
+        ease: 'power2.out',
+        onUpdate: () => invalidate(),
+      });
+    };
+    return () => {
+      resetHandlerRef.current = null;
+    };
+  }, [target, camera, controlsRef, reducedMotion, resetHandlerRef, invalidate]);
+
+  useEffect(() => {
+    if (!target || !controllerRef.current) return undefined;
+    controllerRef.current.animateTo(camera.position, controlsRef.current, target.cameraPosition, {
+      duration: reducedMotion ? 0.01 : 1.45,
+      ease: 'power3.inOut',
+      onUpdate: () => invalidate(),
+    });
+    return () => {
+      controllerRef.current?.killOwned();
+    };
+  }, [target, camera, controlsRef, reducedMotion, invalidate]);
 
   return null;
 }
@@ -723,7 +729,7 @@ function CameraGSAPController({ target, controlsRef, reducedMotion }) {
 // 4. Main CelestialLab3D Component
 // ----------------------------------------------------
 function CelestialLab3D({ lang = 'en' }) {
-  const { qualityProfile, gpuTier } = useDevicePerformance();
+  const { supportsWebGL, qualityProfile, gpuTier, setUserMode } = useDevicePerformance();
   const labConfig = useMemo(() => getLabSceneConfig(qualityProfile), [qualityProfile]);
 
   const [selectedTargetId, setSelectedTargetId] = useState('earth');
@@ -739,10 +745,12 @@ function CelestialLab3D({ lang = 'en' }) {
   const [activeDpr, setActiveDpr] = useState(labConfig.maxDpr);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [contextLost, setContextLost] = useState(false);
+  const [tabVisible, setTabVisible] = useState(true);
 
   const controlsRef = useRef(null);
   const containerRef = useRef(null);
   const cleanupCanvasRef = useRef(null);
+  const resetCameraHandlerRef = useRef(null);
   const [isInView, setIsInView] = useState(true);
 
   useEffect(() => {
@@ -759,6 +767,14 @@ function CelestialLab3D({ lang = 'en' }) {
     sync();
     mq.addEventListener?.('change', sync);
     return () => mq.removeEventListener?.('change', sync);
+  }, []);
+
+  // Pause 3D animation loop when tab is hidden
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const onVisibility = () => setTabVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
   // Pause 3D animation loop when scrolled out of viewport
@@ -785,30 +801,8 @@ function CelestialLab3D({ lang = 'en' }) {
     TARGETS.find((t) => t.id === selectedTargetId) || TARGETS[0];
 
   const handleResetCamera = useCallback(() => {
-    if (controlsRef.current?.object && controlsRef.current?.target) {
-      const [tx, ty, tz] = currentTarget.cameraPosition;
-      const duration = reducedMotion ? 0.01 : 1.15;
-      gsap.to(controlsRef.current.object.position, {
-        x: tx,
-        y: ty,
-        z: tz,
-        duration,
-        ease: 'power2.out',
-      });
-      gsap.to(controlsRef.current.target, {
-        x: 0,
-        y: 0,
-        z: 0,
-        duration,
-        ease: 'power2.out',
-        onUpdate: () => {
-          if (controlsRef.current && typeof controlsRef.current.update === 'function') {
-            controlsRef.current.update();
-          }
-        },
-      });
-    }
-  }, [currentTarget, reducedMotion]);
+    resetCameraHandlerRef.current?.();
+  }, []);
 
   const handleTogglePost = useCallback(() => {
     setPostUserOverridden(true);
@@ -822,20 +816,15 @@ function CelestialLab3D({ lang = 'en' }) {
     >
       {/* 3D WebGL Canvas with Tier-Adaptive Post-Processing */}
       <div className="absolute inset-0 z-0">
-        {contextLost ? (
-          <div className="w-full h-full flex flex-col items-center justify-center gap-3 bg-abyss text-center p-6">
-            <p className="text-sm font-mono text-cyan-300">WebGL context paused by GPU driver</p>
-            <button
-              type="button"
-              onClick={() => setContextLost(false)}
-              className="px-4 py-2 rounded-[10px] bg-cyan-600 text-white text-xs font-semibold hover:bg-cyan-500 transition"
-            >
-              Restore 3D Viewport
-            </button>
-          </div>
+        {contextLost || !supportsWebGL ? (
+          <WebGLContextRecovery
+            reason={contextLost ? 'context-lost' : 'unavailable'}
+            onRestore={contextLost ? () => setContextLost(false) : undefined}
+            onEnableEco={() => setUserMode('optimized')}
+          />
         ) : (
           <Canvas
-            frameloop={isInView ? 'always' : 'never'}
+            frameloop={!isInView || !tabVisible ? 'never' : autoRotate && !reducedMotion ? 'always' : 'demand'}
             dpr={[1, activeDpr]}
             shadows={labConfig.enableShadows}
             camera={{ position: [0, 4, 12], fov: 45 }}
@@ -868,6 +857,16 @@ function CelestialLab3D({ lang = 'en' }) {
                 setPostProcessingEnabled(false);
               }}
             />
+            <AdaptiveFpsMonitor
+              initialTier={gpuTier}
+              enabled={isInView && tabVisible && autoRotate && !reducedMotion}
+              onAdjust={(snap) => {
+                setActiveDpr(snap.budget.maxDpr);
+                if (!snap.budget.allowPostprocessing) {
+                  setPostProcessingEnabled(false);
+                }
+              }}
+            />
 
             <AdaptiveDpr pixelated />
             <AdaptiveEvents />
@@ -876,6 +875,7 @@ function CelestialLab3D({ lang = 'en' }) {
               target={currentTarget}
               controlsRef={controlsRef}
               reducedMotion={reducedMotion}
+              resetHandlerRef={resetCameraHandlerRef}
             />
 
             {/* Calibrated Orbital Space Lighting */}

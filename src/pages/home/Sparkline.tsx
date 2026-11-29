@@ -11,6 +11,7 @@
  */
 
 import React, { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 
 export interface SparklinePoint {
   year: number;
@@ -29,6 +30,7 @@ export function Sparkline({
   label: string;
   height?: number;
 }) {
+  const { t } = useTranslation();
   const geometry = useMemo(() => {
     const valid = points.filter((point): point is SparklinePoint & { mean: number } => typeof point.mean === 'number');
     if (valid.length < 2) return null;
@@ -110,19 +112,30 @@ export function Sparkline({
   if (!geometry) {
     return (
       <div className="flex h-[132px] items-center justify-center rounded-[10px] border border-dashed border-line text-xs text-ink-4">
-        Not enough complete years to plot a series
+        {t('sparklineInsufficientYears', 'Not enough complete years to plot a series')}
       </div>
     );
   }
+
+  const sparklineAria = `${t('sparklineAriaBase', '{{label}} — annual means {{firstYear}} to {{lastYear}}, in {{unit}}', {
+    label,
+    firstYear: geometry.firstYear,
+    lastYear: geometry.lastYear,
+    unit,
+  })}${
+    geometry.hasPartial
+      ? t('sparklineAriaPartialSuffix', '; {{partialLabel}} is still in progress and excluded from the trend', {
+          partialLabel: geometry.partialLabel,
+        })
+      : ''
+  }`;
 
   return (
     <figure className="m-0">
       <svg
         viewBox={`0 0 ${geometry.width} ${height}`}
         role="img"
-        aria-label={`${label} — annual means ${geometry.firstYear} to ${geometry.lastYear}, in ${unit}${
-          geometry.hasPartial ? `; ${geometry.partialLabel} is still in progress and excluded from the trend` : ''
-        }`}
+        aria-label={sparklineAria}
         className="w-full"
         style={{ height }}
         preserveAspectRatio="none"
@@ -207,19 +220,28 @@ export function Sparkline({
 
       <figcaption className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 font-mono text-[10px] leading-relaxed text-ink-4">
         <span>
-          Annual mean · dashed line = period mean
-          {geometry.hasPartial ? ` · ${geometry.partialLabel} in progress, not in ${geometry.trendYears}` : ''}
+          {t('sparklineCaptionBase', 'Annual mean · dashed line = period mean')}
+          {geometry.hasPartial
+            ? t('sparklineCaptionPartialSuffix', ' · {{partialLabel}} in progress, not in {{trendYears}}', {
+                partialLabel: geometry.partialLabel,
+                trendYears: geometry.trendYears,
+              })
+            : ''}
         </span>
         <details className="relative">
           <summary className="cursor-pointer list-none text-ink-3 underline decoration-dotted underline-offset-2 hover:text-ink">
-            data table
+            {t('hfDataTable', 'data table')}
           </summary>
-          <div className="absolute bottom-full right-0 z-10 mb-2 max-h-56 w-44 overflow-auto rounded-lg border border-line bg-abyss p-2 shadow-xl">
+          <div className="absolute bottom-full right-0 z-10 mb-2 max-h-56 w-44 max-w-[calc(100vw-2rem)] overflow-auto rounded-lg border border-line bg-abyss p-2 shadow-xl">
             <table className="w-full text-left text-[10px]">
-              <caption className="sr-only">{label} annual means</caption>
+              <caption className="sr-only">
+                {t('sparklineTableCaption', '{{label}} annual means', { label })}
+              </caption>
               <thead>
                 <tr className="text-ink-4">
-                  <th scope="col" className="pb-1 font-normal">Year</th>
+                  <th scope="col" className="pb-1 font-normal">
+                    {t('sparklineYearHeader', 'Year')}
+                  </th>
                   <th scope="col" className="pb-1 text-right font-normal">{unit}</th>
                 </tr>
               </thead>
@@ -235,7 +257,9 @@ export function Sparkline({
                 ))}
               </tbody>
             </table>
-            <p className="mt-1 text-[9px] leading-snug text-ink-4">* incomplete year</p>
+            <p className="mt-1 text-[9px] leading-snug text-ink-4">
+              {t('sparklineIncompleteFootnote', '* incomplete year')}
+            </p>
           </div>
         </details>
       </figcaption>

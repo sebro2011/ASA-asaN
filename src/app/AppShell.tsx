@@ -15,20 +15,26 @@ import TopBar from './TopBar';
 import MobileDrawer from './MobileDrawer';
 import MobileBar from './MobileBar';
 import CommandPalette from './CommandPalette';
+import PwaStatusBanner from '../ui/PwaStatusBanner';
 import { ROUTE_LABEL_KEYS } from './navConfig';
 import { NAV_ENTRIES } from '../ui/navigation';
+import type { SupportedLanguage } from '../i18n/translations';
 
-function titleFor(route: AppRoute, t: (key: string) => string): string {
+function titleFor(route: AppRoute, t: (key: string) => string, lang: SupportedLanguage): string {
+  if (route.name === 'chat' && route.mode === 'forge') {
+    return t('hfTitle');
+  }
   if (route.name === 'explore') {
     const entry = route.tab ? NAV_ENTRIES.find((item) => item.id === route.tab) : undefined;
-    return entry ? entry.labels.en : t('wsExplore');
+    return entry ? entry.labels[lang] || entry.labels.en : t('wsExplore');
   }
   const key = ROUTE_LABEL_KEYS[route.name];
   return key ? t(key) : t('wsNotFoundTitle');
 }
 
 export default function AppShell({ route, children }: { route: AppRoute; children: ReactNode }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = ((i18n.language || 'en').slice(0, 2) as SupportedLanguage) || 'en';
   const isMobile = !useMediaQuery('(min-width: 768px)');
   /**
    * The fixed mobile bar is hidden from 1024px up (`lg:hidden`), NOT from 768px.
@@ -100,10 +106,16 @@ export default function AppShell({ route, children }: { route: AppRoute; childre
     mainRef.current?.focus({ preventScroll: true });
   }, [route.path]);
 
+  const nextTitle =
+    route.name === 'workspace'
+      ? `COSMORA — ${t('wsHomeEyebrow')}`
+      : `${titleFor(route, t, lang)} · COSMORA`;
+
   useEffect(() => {
-    const label = titleFor(route, t);
-    document.title = route.name === 'home' ? 'COSMORA — AI workspace' : `${label} · COSMORA`;
-  }, [route, t]);
+    if (document.title !== nextTitle) {
+      document.title = nextTitle;
+    }
+  }, [nextTitle]);
 
   return (
     <div className="nova-app">
@@ -115,7 +127,7 @@ export default function AppShell({ route, children }: { route: AppRoute; childre
 
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar
-          title={titleFor(route, t)}
+          title={titleFor(route, t, lang)}
           onOpenMenu={() => setDrawerOpen(true)}
           onOpenSearch={() => setPaletteOpen(true)}
           isMobile={isMobile}
@@ -140,6 +152,7 @@ export default function AppShell({ route, children }: { route: AppRoute; childre
       <MobileBar route={route} onOpenMenu={() => setDrawerOpen(true)} />
       <MobileDrawer open={drawerOpen} route={route} onClose={() => setDrawerOpen(false)} />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <PwaStatusBanner />
     </div>
   );
 }

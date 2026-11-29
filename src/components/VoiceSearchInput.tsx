@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Mic, MicOff, Search, X, Volume2, AlertCircle } from 'lucide-react';
 import { SupportedLanguage } from '../i18n/translations';
 import { a11yLabel } from '../lib/a11yLabels';
+import { getVoiceFallbackMessage } from '../lib/voiceFallback';
 
 /**
  * The Web Speech API is vendor-prefixed and still missing from TypeScript's DOM
@@ -130,15 +131,11 @@ export const VoiceSearchInput: React.FC<VoiceSearchInputProps> = ({
       recognition.onerror = (event) => {
         setIsListening(false);
         setInterimTranscript('');
-        if (event.error === 'not-allowed') {
-          setErrorMessage('Microphone access denied. Please allow microphone permission.');
-        } else if (event.error === 'no-speech') {
+        if (event.error === 'no-speech') {
           // No speech detected, quietly stop
-        } else if (event.error === 'network') {
-          setErrorMessage('Speech recognition network error.');
-        } else {
-          setErrorMessage(`Speech error: ${event.error}`);
+          return;
         }
+        setErrorMessage(getVoiceFallbackMessage(event.error, lang));
       };
 
       recognition.onend = () => {
@@ -160,12 +157,12 @@ export const VoiceSearchInput: React.FC<VoiceSearchInputProps> = ({
         }
       }
     };
-  }, [onChange]);
+  }, [onChange, lang]);
 
   // Toggle Voice Recognition
   const toggleListening = () => {
     if (!speechSupported) {
-      setErrorMessage('Speech recognition is not supported in this browser. Please use Chrome/Edge.');
+      setErrorMessage(getVoiceFallbackMessage('unsupported', lang));
       return;
     }
 
@@ -180,8 +177,10 @@ export const VoiceSearchInput: React.FC<VoiceSearchInputProps> = ({
         try {
           recognitionRef.current.lang = getSpeechLangCode(lang);
           recognitionRef.current.start();
-        } catch {
-          // Already active or starting
+        } catch (err) {
+          const name = err instanceof Error ? err.name : 'unknown';
+          setErrorMessage(getVoiceFallbackMessage(name, lang));
+          setIsListening(false);
         }
       }
     }
@@ -305,7 +304,10 @@ export const VoiceSearchInput: React.FC<VoiceSearchInputProps> = ({
 
       {/* Error Message Toast */}
       {errorMessage && (
-        <div className="mt-1.5 px-3 py-1.5 rounded-[8px] bg-rose-950/80 border border-rose-500/40 text-[11px] text-critical flex items-center gap-1.5">
+        <div
+          role="alert"
+          className="mt-1.5 px-3 py-1.5 rounded-[8px] bg-rose-950/80 border border-rose-500/40 text-[11px] text-critical flex items-center gap-1.5"
+        >
           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
           <span>{errorMessage}</span>
           <button

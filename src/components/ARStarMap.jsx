@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useRef, useMemo, useEffect, useCallback, memo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { GlassModal } from '../ui/GlassModal';
 import { 
   Sparkles, 
   Compass, 
@@ -366,8 +366,9 @@ const CONSTELLATIONS = [
 ];
 
 function ARStarMap({ lang = 'en', onSelectTarget = null }) {
-  // Mode: 'real_ar' (Live Camera + AR overlay) vs 'sky_dome' (Virtual Cosmic Sky Dome)
-  const [arMode, setArMode] = useState('real_ar');
+  // Mode: default to 'sky_dome' (360° Cosmic Sky Dome) so camera permission is
+  // never requested on page load; 'real_ar' requires explicit user activation.
+  const [arMode, setArMode] = useState('sky_dome');
   const [selectedBodyId, setSelectedBodyId] = useState('mars');
   const [filterCategory, setFilterCategory] = useState('ALL');
   const [showConstellations, setShowConstellations] = useState(true);
@@ -382,8 +383,9 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
   const [isAligned, setIsAligned] = useState(false);
   const [targetConstellationId, setTargetConstellationId] = useState('orion');
 
-  // Camera State
+  // Camera State — strictly opt-in via explicit user gesture
   const [isCameraActive, setIsCameraActive] = useState(false);
+  const [cameraStatus, setCameraStatus] = useState('idle'); // 'idle' | 'requesting' | 'active' | 'denied' | 'unsupported' | 'error'
   const [cameraFacing, setCameraFacing] = useState('environment'); // 'environment' (back) | 'user' (front)
   const [cameraError, setCameraError] = useState(null);
   const [isTorchSupported, setIsTorchSupported] = useState(false);
@@ -396,11 +398,13 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
   const [isDragging, setIsDragging] = useState(false);
   const dragStartRef = useRef({ x: 0, y: 0, startHeading: 0, startPitch: 0 });
 
-  // DOM Refs
+  // DOM & Resource Refs
   const videoRef = useRef(null);
   const viewfinderRef = useRef(null);
   const cameraStreamRef = useRef(null);
+  const isMountedRef = useRef(true);
   const prevAlignedRef = useRef(false);
+  const audioCtxRef = useRef(null);
 
   // Field of View (horizontal ~68°, vertical ~50°)
   const FOV_H = 68;
@@ -416,18 +420,43 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
     return CONSTELLATIONS.find(c => c.id === targetConstellationId) || CONSTELLATIONS[0];
   }, [targetConstellationId]);
 
-  // Start Real AR Camera Stream
+  // Stop Camera and release all WebRTC media tracks cleanly
+  const stopCamera = useCallback(() => {
+    if (cameraStreamRef.current) {
+      cameraStreamRef.current.getTracks().forEach(track => track.stop());
+      cameraStreamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setIsCameraActive(false);
+    setIsTorchSupported(false);
+    setIsTorchOn(false);
+  }, []);
+
+  // Start Real AR Camera Stream — called ONLY from explicit user interaction
   const startCamera = useCallback(async (facingMode = 'environment') => {
+    setCameraError(null);
+
+    if (cameraStreamRef.current) {
+      cameraStreamRef.current.getTracks().forEach(track => track.stop());
+      cameraStreamRef.current = null;
+    }
+
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== 'function'
+    ) {
+      setIsCameraActive(false);
+      setCameraStatus('unsupported');
+      setCameraError('unsupported');
+      return;
+    }
+
+    setCameraStatus('requesting');
+
     try {
-      setCameraError(null);
-      if (cameraStreamRef.current) {
-        cameraStreamRef.current.getTracks().forEach(track => track.stop());
-      }
-
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        throw new Error('Camera API not available on this browser');
-      }
-
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: {
@@ -437,10 +466,19 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
         }
       });
 
+      // If the component unmounted while the permission dialog was open, stop tracks immediately.
+      if (!isMountedRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+
       cameraStreamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        videoRef.current.play().catch(() => {});
+        const playResult = videoRef.current.play?.();
+        if (playResult && typeof playResult.catch === 'function') {
+          playResult.catch(() => {});
+        }
       }
 
       // Check for flashlight/torch capability on active video track
@@ -451,25 +489,40 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
       }
 
       setIsCameraActive(true);
+      setCameraStatus('active');
     } catch (err) {
+      if (!isMountedRef.current) return;
       console.warn('Real AR Camera access failed or denied:', err);
-      setCameraError(err.message || 'Camera permission denied');
+      const errName = err && typeof err.name === 'string' ? err.name : '';
+      const isDenied =
+        errName === 'NotAllowedError' ||
+        errName === 'PermissionDeniedError' ||
+        errName === 'SecurityError';
+      const isUnsupported =
+        errName === 'NotFoundError' ||
+        errName === 'DevicesNotFoundError' ||
+        errName === 'OverconstrainedError';
+
       setIsCameraActive(false);
+      setIsTorchSupported(false);
+      setIsTorchOn(false);
+      setCameraStatus(isDenied ? 'denied' : isUnsupported ? 'unsupported' : 'error');
+      setCameraError(isDenied ? 'denied' : isUnsupported ? 'unsupported' : (err?.message || 'error'));
     }
   }, []);
 
-  // Stop Camera
-  const stopCamera = useCallback(() => {
-    if (cameraStreamRef.current) {
-      cameraStreamRef.current.getTracks().forEach(track => track.stop());
-      cameraStreamRef.current = null;
-    }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
-    setIsCameraActive(false);
-    setIsTorchOn(false);
+  // Explicitly enter Live AR setup view (does NOT auto-request camera permission)
+  const handleEnterRealArMode = useCallback(() => {
+    setArMode('real_ar');
   }, []);
+
+  // Explicitly exit Live AR mode: stop all media tracks and return to 360° Sky Dome
+  const handleExitRealArMode = useCallback(() => {
+    stopCamera();
+    setCameraError(null);
+    setCameraStatus('idle');
+    setArMode('sky_dome');
+  }, [stopCamera]);
 
   // Toggle Torch / Flashlight
   const toggleTorch = async () => {
@@ -486,7 +539,7 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
     }
   };
 
-  // Flip Camera Front / Rear
+  // Flip Camera Front / Rear (only switches active stream; never prompts while inactive)
   const flipCamera = () => {
     const nextFacing = cameraFacing === 'environment' ? 'user' : 'environment';
     setCameraFacing(nextFacing);
@@ -495,17 +548,14 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
     }
   };
 
-  // Auto-start camera when in 'real_ar' mode
+  // Cleanup-only lifecycle: NEVER auto-start camera on mount; always release tracks on unmount.
   useEffect(() => {
-    if (arMode === 'real_ar') {
-      startCamera(cameraFacing);
-    } else {
-      stopCamera();
-    }
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       stopCamera();
     };
-  }, [arMode, cameraFacing, startCamera, stopCamera]);
+  }, [stopCamera]);
 
   // Device Orientation Listener (Gyroscope + Compass)
   useEffect(() => {
@@ -516,6 +566,24 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
     }
 
     if (!isGyroActive) return;
+
+    let rafId = 0;
+    let pendingHeading = null;
+    let pendingPitch = null;
+    let lastHeading = null;
+    let lastPitch = null;
+
+    const flushOrientation = () => {
+      rafId = 0;
+      if (pendingHeading !== null && pendingHeading !== lastHeading) {
+        lastHeading = pendingHeading;
+        setHeading(pendingHeading);
+      }
+      if (pendingPitch !== null && pendingPitch !== lastPitch) {
+        lastPitch = pendingPitch;
+        setPitch(pendingPitch);
+      }
+    };
 
     const handleOrientation = (e) => {
       // 1. Compass Azimuth / Heading (0° North, 90° East)
@@ -535,18 +603,34 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
       }
 
       if (currentHeading !== null && !isNaN(currentHeading)) {
-        setHeading(Math.round(currentHeading));
+        pendingHeading = Math.round(currentHeading);
       }
       if (currentPitch !== null && !isNaN(currentPitch)) {
-        setPitch(Math.round(currentPitch));
+        pendingPitch = Math.round(currentPitch);
+      }
+
+      // Coalesce high-frequency (60-120 Hz) sensor events into one rAF update
+      if (rafId === 0) {
+        rafId = requestAnimationFrame(flushOrientation);
       }
     };
 
     window.addEventListener('deviceorientation', handleOrientation, true);
     return () => {
       window.removeEventListener('deviceorientation', handleOrientation, true);
+      if (rafId !== 0) cancelAnimationFrame(rafId);
     };
   }, [isGyroActive]);
+
+  // Ensure lazy AudioContext is cleanly closed on unmount
+  useEffect(() => {
+    return () => {
+      if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
+        audioCtxRef.current.close().catch(() => {});
+      }
+      audioCtxRef.current = null;
+    };
+  }, []);
 
   // Toggle Gyroscope
   const toggleGyro = async () => {
@@ -572,13 +656,19 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
     }
   };
 
-  // Sound Synthesizer for Lock-on feedback
+  // Sound Synthesizer for Lock-on feedback (reuses one lazy AudioContext)
   const playTargetLockChime = useCallback(() => {
     if (!soundEnabled || typeof window === 'undefined') return;
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
-      const ctx = new AudioCtx();
+      if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
+        audioCtxRef.current = new AudioCtx();
+      }
+      const ctx = audioCtxRef.current;
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
       const now = ctx.currentTime;
       [880, 1320, 1760].forEach((freq, i) => {
         const osc = ctx.createOscillator();
@@ -763,6 +853,18 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
       modeSkyDome: '360° Cosmic Sky Dome',
       startCamera: 'Activate AR Camera',
       stopCamera: 'Disable Camera',
+      exitAr: 'Exit AR Mode',
+      returnSkyDome: 'Return to 360° Sky Dome',
+      cameraPromptTitle: 'Camera Access for Live AR Overlay',
+      cameraPromptDesc: 'COSMORA uses your device camera locally on-screen to overlay planets, stars, and satellites onto your night sky. Video stays on your device and is never uploaded.',
+      cameraRequesting: 'Waiting for camera permission…',
+      cameraDeniedTitle: 'Camera Permission Denied',
+      cameraDeniedDesc: 'Live camera access was not granted. You can continue exploring in 360° Cosmic Sky Dome mode, or enable camera permission in your browser settings and try again.',
+      cameraUnsupportedTitle: 'Camera Unavailable on This Device',
+      cameraUnsupportedDesc: 'This browser or device does not expose a compatible camera stream. Use the interactive 360° Cosmic Sky Dome to inspect planets, stars, and satellites.',
+      cameraErrorTitle: 'Could Not Start Camera',
+      cameraErrorDesc: 'Unable to open the camera stream right now. You can return to the 360° Cosmic Sky Dome or retry manually.',
+      retryCamera: 'Try Camera Again',
       cameraFlip: 'Flip Lens',
       torchOn: 'Torch On',
       torchOff: 'Torch Off',
@@ -787,6 +889,18 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
       modeSkyDome: '360° අභ්‍යවකාශ ගෝලය',
       startCamera: 'AR කැමරාව අරඹන්න',
       stopCamera: 'කැමරාව නවතන්න',
+      exitAr: 'AR මාදිලියෙන් ඉවත් වන්න',
+      returnSkyDome: '360° අභ්‍යවකාශ ගෝලයට යන්න',
+      cameraPromptTitle: 'සජීවී AR සඳහා කැමරා අවසරය',
+      cameraPromptDesc: 'රාත්‍රී අහස මත ග්‍රහලෝක, තාරකා සහ චන්ද්‍රිකා පෙන්වීමට පමණක් ඔබේ උපාංගයේ කැමරාව දේශීයව භාවිතා වේ. වීඩියෝ දර්ශන උඩුගත නොකෙරේ.',
+      cameraRequesting: 'කැමරා අවසරය අපේක්ෂාවෙන්…',
+      cameraDeniedTitle: 'කැමරා අවසරය ප්‍රතික්ෂේප විය',
+      cameraDeniedDesc: 'කැමරා ප්‍රවේශය ලබා දී නොමැත. ඔබට 360° අභ්‍යවකාශ ගෝලය මාදිලිය දිගටම භාවිතා කළ හැකිය.',
+      cameraUnsupportedTitle: 'කැමරාව ලබා ගත නොහැක',
+      cameraUnsupportedDesc: 'මෙම බ්‍රව්සරයේ හෝ උපාංගයේ ගැළපෙන කැමරාවක් හමු නොවීය. 360° අභ්‍යවකාශ ගෝලය භාවිතා කරන්න.',
+      cameraErrorTitle: 'කැමරාව ආරම්භ කළ නොහැකි විය',
+      cameraErrorDesc: 'දැනට කැමරා ප්‍රවාහය විවෘත කළ නොහැක. 360° අභ්‍යවකාශ ගෝලයට ආපසු යන්න හෝ නැවත උත්සාහ කරන්න.',
+      retryCamera: 'නැවත උත්සාහ කරන්න',
       cameraFlip: 'කැමරාව මාරු කරන්න',
       torchOn: 'ෆ්ලෑෂ්ලයට් සක්‍රියයි',
       torchOff: 'ෆ්ලෑෂ්ලයට් අක්‍රියයි',
@@ -811,6 +925,18 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
       modeSkyDome: '360° விண்வெளி மண்டலம்',
       startCamera: 'AR கேமராவை இயக்குக',
       stopCamera: 'கேமராவை நிறுத்துக',
+      exitAr: 'AR பயன்முறையிலிருந்து வெளியேறு',
+      returnSkyDome: '360° விண்வெளி மண்டலத்திற்குத் திரும்பு',
+      cameraPromptTitle: 'நேரலை AR காட்சிக்கான கேமரா அணுகல்',
+      cameraPromptDesc: 'உங்கள் இரவு வானில் கோள்கள், விண்மீன்கள் மற்றும் செயற்கைக்கோள்களைக் காட்ட உங்கள் சாதன கேமரா உள்ளூரில் மட்டுமே பயன்படுத்தப்படும். வீடியோ பதிவேற்றப்படாது.',
+      cameraRequesting: 'கேமரா அனுமதிக்காகக் காத்திருக்கிறது…',
+      cameraDeniedTitle: 'கேமரா அனுமதி மறுக்கப்பட்டது',
+      cameraDeniedDesc: 'கேமரா அணுகல் வழங்கப்படவில்லை. 360° விண்வெளி மண்டல பயன்முறையில் தொடர்ந்து ஆராயலாம்.',
+      cameraUnsupportedTitle: 'இந்தச் சாதனத்தில் கேமரா கிடைக்கவில்லை',
+      cameraUnsupportedDesc: 'இந்த உலாவி அல்லது சாதனத்தில் இணக்கமான கேமரா இல்லை. 360° விண்வெளி மண்டலத்தைப் பயன்படுத்தவும்.',
+      cameraErrorTitle: 'கேமராவைத் தொடங்க முடியவில்லை',
+      cameraErrorDesc: 'தற்போது கேமராவைத் திறக்க முடியவில்லை. 360° விண்வெளி மண்டலத்திற்குத் திரும்பலாம் அல்லது மீண்டும் முயற்சிக்கலாம்.',
+      retryCamera: 'மீண்டும் முயற்சிக்கவும்',
       cameraFlip: 'கேமராவை மாற்றுக',
       torchOn: 'விளக்கு ஆன்',
       torchOff: 'விளக்கு ஆஃப்',
@@ -866,7 +992,8 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
             <div className="flex items-center p-1 rounded-[14px] bg-surface/65 border border-line shadow-inner">
               <button
                 type="button"
-                onClick={() => setArMode('real_ar')}
+                data-testid="ar-mode-real-btn"
+                onClick={handleEnterRealArMode}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-[10px] text-xs font-mono font-bold transition-all cursor-pointer ${
                   arMode === 'real_ar'
                     ? 'bg-gradient-to-r from-cyan-600 to-indigo-600 text-white shadow-lg shadow-cyan-950/50'
@@ -879,7 +1006,8 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
 
               <button
                 type="button"
-                onClick={() => setArMode('sky_dome')}
+                data-testid="ar-mode-skydome-btn"
+                onClick={handleExitRealArMode}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-[10px] text-xs font-mono font-bold transition-all cursor-pointer ${
                   arMode === 'sky_dome'
                     ? 'bg-gradient-to-r from-cyan-600 to-indigo-600 text-white shadow-lg shadow-cyan-950/50'
@@ -890,6 +1018,18 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
                 <span>{t.modeSkyDome}</span>
               </button>
             </div>
+
+            {arMode === 'real_ar' && isCameraActive && (
+              <button
+                type="button"
+                data-testid="ar-exit-active-btn"
+                onClick={handleExitRealArMode}
+                className="px-3.5 py-2 rounded-[14px] bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/50 text-rose-200 text-xs font-mono font-bold transition-all cursor-pointer flex items-center gap-1.5"
+              >
+                <CameraOff className="w-4 h-4" />
+                <span>{t.exitAr}</span>
+              </button>
+            )}
 
             {/* Gyroscope toggle */}
             <button
@@ -1167,6 +1307,81 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
           return null;
         })}
 
+        {/* Explicit Camera Activation / Permission Status Overlay (when in Real-AR mode without active stream) */}
+        {arMode === 'real_ar' && !isCameraActive && (
+          <div
+            data-testid="ar-camera-consent-panel"
+            onPointerDown={(e) => e.stopPropagation()}
+            className="absolute inset-0 z-40 flex items-center justify-center p-4 bg-abyss/75 glass"
+          >
+            <div
+              role="region"
+              aria-live="polite"
+              className="w-full max-w-md rounded-3xl bg-abyss/95 border border-line-strong p-6 text-center shadow-2xl space-y-4"
+            >
+              <div className="mx-auto w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300">
+                {cameraStatus === 'denied' || cameraStatus === 'unsupported' || cameraStatus === 'error' ? (
+                  <CameraOff className="w-6 h-6 text-amber-300" />
+                ) : (
+                  <Camera className="w-6 h-6 text-cyan-300" />
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <h3 className="text-base font-bold font-display text-white">
+                  {cameraStatus === 'denied'
+                    ? t.cameraDeniedTitle
+                    : cameraStatus === 'unsupported'
+                      ? t.cameraUnsupportedTitle
+                      : cameraStatus === 'error'
+                        ? t.cameraErrorTitle
+                        : t.cameraPromptTitle}
+                </h3>
+                <p className="text-xs leading-relaxed text-ink-2 font-sans">
+                  {cameraStatus === 'requesting'
+                    ? t.cameraRequesting
+                    : cameraStatus === 'denied'
+                      ? t.cameraDeniedDesc
+                      : cameraStatus === 'unsupported'
+                        ? t.cameraUnsupportedDesc
+                        : cameraStatus === 'error'
+                          ? (cameraError && cameraError !== 'error' ? `${t.cameraErrorDesc} (${cameraError})` : t.cameraErrorDesc)
+                          : t.cameraPromptDesc}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                {cameraStatus !== 'unsupported' && (
+                  <button
+                    type="button"
+                    data-testid="ar-activate-camera-btn"
+                    disabled={cameraStatus === 'requesting'}
+                    onClick={() => startCamera(cameraFacing)}
+                    className="px-4 py-2.5 rounded-[12px] bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 disabled:opacity-60 text-white text-xs font-mono font-bold shadow-lg shadow-cyan-950/50 transition-all cursor-pointer inline-flex items-center gap-2"
+                  >
+                    <Video className="w-4 h-4" />
+                    <span>
+                      {cameraStatus === 'denied' || cameraStatus === 'error'
+                        ? t.retryCamera
+                        : t.startCamera}
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  data-testid="ar-exit-mode-btn"
+                  onClick={handleExitRealArMode}
+                  className="px-4 py-2.5 rounded-[12px] bg-surface-2/80 hover:bg-slate-700 border border-line text-ink text-xs font-mono font-bold transition-colors cursor-pointer inline-flex items-center gap-2"
+                >
+                  <Compass className="w-4 h-4 text-indigo-300" />
+                  <span>{t.returnSkyDome}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Viewfinder Controls Floating Strip (Top-Right) */}
         <div className="absolute top-4 right-4 z-30 flex flex-col gap-2">
           {/* Real Camera Toggle Button */}
@@ -1174,9 +1389,14 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
             <>
               <button
                 type="button"
+                aria-label={isCameraActive ? t.stopCamera : t.startCamera}
                 onClick={() => {
-                  if (isCameraActive) stopCamera();
-                  else startCamera(cameraFacing);
+                  if (isCameraActive) {
+                    stopCamera();
+                    setCameraStatus('idle');
+                  } else {
+                    startCamera(cameraFacing);
+                  }
                 }}
                 className={`p-2.5 rounded-[14px] border glass-strong shadow-xl transition-all cursor-pointer flex items-center justify-center ${
                   isCameraActive
@@ -1189,14 +1409,17 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
               </button>
 
               {/* Camera Flip (Rear / Front) */}
-              <button
-                type="button"
-                onClick={flipCamera}
-                className="p-2.5 rounded-[14px] bg-surface/65 hover:bg-surface-2 border border-line text-ink-2 hover:text-cyan-400 shadow-xl transition-colors cursor-pointer flex items-center justify-center"
-                title={t.cameraFlip}
-              >
-                <SwitchCamera className="w-4 h-4" />
-              </button>
+              {isCameraActive && (
+                <button
+                  type="button"
+                  aria-label={t.cameraFlip}
+                  onClick={flipCamera}
+                  className="p-2.5 rounded-[14px] bg-surface/65 hover:bg-surface-2 border border-line text-ink-2 hover:text-cyan-400 shadow-xl transition-colors cursor-pointer flex items-center justify-center"
+                  title={t.cameraFlip}
+                >
+                  <SwitchCamera className="w-4 h-4" />
+                </button>
+              )}
 
               {/* Torch / Flashlight Toggle */}
               {isTorchSupported && (
@@ -1357,133 +1580,97 @@ function ARStarMap({ lang = 'en', onSelectTarget = null }) {
         </div>
       </div>
 
-      {/* Snapshot Preview & Download Dialog */}
-      <AnimatePresence>
-        {snapshotDataUrl && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-abyss/85 glass">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="relative w-full max-w-2xl rounded-3xl bg-abyss border border-line p-6 shadow-2xl space-y-4"
-            >
-              <div className="flex items-center justify-between border-b border-line pb-3">
-                <div className="flex items-center gap-2 font-mono text-sm font-bold text-cyan-300">
-                  <Camera className="w-4 h-4" />
-                  <span>Real AR Sky Capture Completed</span>
-                </div>
-                <button
-                  type="button"
-                  aria-label={a11yLabel('close', lang)}
-                  onClick={() => setSnapshotDataUrl(null)}
-                  className="text-ink-3 hover:text-ink"
-                >
-                  ✕
-                </button>
-              </div>
+      {/* Snapshot Preview & Download Dialog (migrated to centralized GlassModal) */}
+      <GlassModal
+        open={Boolean(snapshotDataUrl)}
+        onClose={() => setSnapshotDataUrl(null)}
+        size="lg"
+        title="Real AR Sky Capture Completed"
+        closeLabel={a11yLabel('close', lang)}
+        icon={<Camera className="h-4 w-4 text-cyan-300" aria-hidden="true" />}
+      >
+        {snapshotDataUrl ? (
+          <div className="space-y-4 overflow-y-auto p-5">
+            <div className="overflow-hidden rounded-[14px] border border-line bg-surface/60">
+              <img src={snapshotDataUrl} alt="AR Sky Capture" className="h-auto w-full object-cover" />
+            </div>
 
-              <div className="rounded-[14px] overflow-hidden border border-line bg-surface/60">
-                <img src={snapshotDataUrl} alt="AR Sky Capture" className="w-full h-auto object-cover" />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSnapshotDataUrl(null)}
-                  className="px-4 py-2 rounded-[10px] bg-surface-2 text-ink-2 text-xs font-mono"
-                >
-                  Close
-                </button>
-                <a
-                  href={snapshotDataUrl}
-                  download={`NASA_AR_SKY_${Date.now()}.jpg`}
-                  className="px-5 py-2 rounded-[10px] bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold text-xs font-mono flex items-center gap-1.5"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Save AR Photo</span>
-                </a>
-              </div>
-            </motion.div>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setSnapshotDataUrl(null)}
+                className="lg-btn min-h-10 rounded-[10px] px-4 font-mono text-xs text-ink-2"
+              >
+                Close
+              </button>
+              <a
+                href={snapshotDataUrl}
+                download={`NASA_AR_SKY_${Date.now()}.jpg`}
+                className="lg-btn lg-btn--primary flex min-h-10 items-center gap-1.5 rounded-[10px] px-5 font-mono text-xs font-bold"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Save AR Photo</span>
+              </a>
+            </div>
           </div>
-        )}
-      </AnimatePresence>
+        ) : null}
+      </GlassModal>
 
-      {/* Deep Scientific Dossier Modal */}
-      <AnimatePresence>
-        {showDossierModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-abyss/85 glass">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 16 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 16 }}
-              className="relative w-full max-w-xl max-h-[85vh] overflow-y-auto rounded-3xl bg-abyss border border-line p-6 sm:p-7 shadow-2xl space-y-5"
-            >
-              <div className="flex items-center justify-between border-b border-line pb-3">
-                <div className="flex items-center gap-3">
-                  <div
-                    className="w-8 h-8 rounded-[10px] flex items-center justify-center"
-                    style={{ background: selectedBody.gradient }}
-                  />
-                  <div>
-                    <h3 className="text-lg font-bold font-display text-white">
-                      {selectedBody.name[lang] || selectedBody.name.en}
-                    </h3>
-                    <div className="text-xs font-mono text-cyan-400">
-                      {selectedBody.details.type}
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  aria-label={a11yLabel('close', lang)}
-                  onClick={() => setShowDossierModal(false)}
-                  className="text-ink-3 hover:text-ink"
-                >
-                  ✕
-                </button>
-              </div>
-
-              {/* Metric Grid */}
-              <div className="grid grid-cols-2 gap-3 text-xs font-mono">
-                <div className="p-3 rounded-[10px] bg-surface/60 border border-line">
-                  <span className="text-ink-3 block text-[10px]">COORDINATES</span>
-                  <span className="text-white font-bold">Az: {selectedBody.azimuth}° • Alt: {selectedBody.altitude}°</span>
-                </div>
-                <div className="p-3 rounded-[10px] bg-surface/60 border border-line">
-                  <span className="text-ink-3 block text-[10px]">DISTANCE</span>
-                  <span className="text-white font-bold">{selectedBody.details.distance}</span>
-                </div>
-                <div className="p-3 rounded-[10px] bg-surface/60 border border-line">
-                  <span className="text-ink-3 block text-[10px]">TEMPERATURE</span>
-                  <span className="text-white font-bold">{selectedBody.details.temperature}</span>
-                </div>
-                <div className="p-3 rounded-[10px] bg-surface/60 border border-line">
-                  <span className="text-ink-3 block text-[10px]">APPARENT MAGNITUDE</span>
-                  <span className="text-white font-bold">{selectedBody.details.apparentMagnitude}</span>
-                </div>
-              </div>
-
-              <div className="p-4 rounded-[14px] bg-cyan-950/30 border border-cyan-500/30 text-xs text-ink-2 space-y-1">
-                <div className="font-mono font-bold text-cyan-300">NASA Science Insight:</div>
-                <p className="leading-relaxed font-sans">
-                  {selectedBody.details.funFact[lang] || selectedBody.details.funFact.en}
-                </p>
-              </div>
-
-              <div className="flex items-center justify-end pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowDossierModal(false)}
-                  className="px-5 py-2 rounded-[10px] bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold text-xs font-mono"
-                >
-                  Dismiss
-                </button>
-              </div>
-            </motion.div>
+      {/* Deep Scientific Dossier Modal (migrated to centralized GlassModal) */}
+      <GlassModal
+        open={showDossierModal}
+        onClose={() => setShowDossierModal(false)}
+        size="md"
+        title={selectedBody.name[lang] || selectedBody.name.en}
+        description={selectedBody.details.type}
+        closeLabel={a11yLabel('close', lang)}
+        icon={
+          <div
+            className="flex h-8 w-8 items-center justify-center rounded-[10px]"
+            style={{ background: selectedBody.gradient }}
+            aria-hidden="true"
+          />
+        }
+      >
+        <div className="space-y-5 overflow-y-auto p-5 sm:p-6">
+          {/* Metric Grid */}
+          <div className="grid grid-cols-2 gap-3 font-mono text-xs">
+            <div className="rounded-[10px] border border-line bg-surface/60 p-3">
+              <span className="block text-[10px] text-ink-3">COORDINATES</span>
+              <span className="font-bold text-white">Az: {selectedBody.azimuth}° • Alt: {selectedBody.altitude}°</span>
+            </div>
+            <div className="rounded-[10px] border border-line bg-surface/60 p-3">
+              <span className="block text-[10px] text-ink-3">DISTANCE</span>
+              <span className="font-bold text-white">{selectedBody.details.distance}</span>
+            </div>
+            <div className="rounded-[10px] border border-line bg-surface/60 p-3">
+              <span className="block text-[10px] text-ink-3">TEMPERATURE</span>
+              <span className="font-bold text-white">{selectedBody.details.temperature}</span>
+            </div>
+            <div className="rounded-[10px] border border-line bg-surface/60 p-3">
+              <span className="block text-[10px] text-ink-3">APPARENT MAGNITUDE</span>
+              <span className="font-bold text-white">{selectedBody.details.apparentMagnitude}</span>
+            </div>
           </div>
-        )}
-      </AnimatePresence>
+
+          <div className="space-y-1 rounded-[14px] border border-cyan-500/30 bg-cyan-950/30 p-4 text-xs text-ink-2">
+            <div className="font-mono font-bold text-cyan-300">NASA Science Insight:</div>
+            <p className="font-sans leading-relaxed">
+              {selectedBody.details.funFact[lang] || selectedBody.details.funFact.en}
+            </p>
+          </div>
+
+          <div className="flex items-center justify-end pt-2">
+            <button
+              type="button"
+              onClick={() => setShowDossierModal(false)}
+              className="lg-btn lg-btn--primary min-h-10 rounded-[10px] px-5 font-mono text-xs font-bold"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      </GlassModal>
     </div>
   );
 }

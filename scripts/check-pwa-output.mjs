@@ -35,18 +35,28 @@ const swPath = join(dist, 'sw.js');
 expected(existsSync(swPath), 'dist/sw.js is missing — the PWA was not generated');
 
 let precacheEntries = 0;
+let precacheBytes = 0;
+let precacheWoffCount = 0;
 if (existsSync(swPath)) {
   const sw = readFileSync(swPath, 'utf8');
   expected(sw.length > 5_000, `dist/sw.js is only ${sw.length} bytes — workbox probably failed`);
   // workbox emits the manifest with unquoted keys: `{url:"assets/…",revision:null}`.
-  precacheEntries = (sw.match(/(?:^|[{,])url:"/g) || []).length;
-  // 165 at the time of writing. A low floor catches "precache became empty"
-  // without pinning the exact build.
-  expected(precacheEntries >= 100, `dist/sw.js precaches only ${precacheEntries} entries — the glob override may have broken workbox`);
+  const precacheUrls = [...sw.matchAll(/(?:^|[{,])url:"([^"]+)"/g)].map((m) => m[1]);
+  precacheEntries = precacheUrls.length;
+  for (const relUrl of precacheUrls) {
+    if (relUrl.endsWith('.woff')) precacheWoffCount += 1;
+    const target = join(dist, relUrl);
+    if (existsSync(target)) precacheBytes += statSync(target).size;
+  }
+  // Low floor catches "precache became empty" without pinning exact count.
+  expected(precacheEntries >= 90, `dist/sw.js precaches only ${precacheEntries} entries — the glob override may have broken workbox`);
+  expected(precacheWoffCount === 0, `dist/sw.js precaches ${precacheWoffCount} legacy .woff file(s) — only .woff2 should be precached`);
+  expected(precacheBytes <= 4.5 * 1024 * 1024, `dist/sw.js precache is ${(precacheBytes / (1024 * 1024)).toFixed(2)} MiB (budget <= 4.50 MiB)`);
   // The denylist itself is asserted from vite.config.ts by
   // scripts/test-security-performance.mjs; here we only care that a real
-  // Workbox worker was produced.
+  // Workbox worker was produced with automatic cache cleanup.
   expected(sw.includes('precacheAndRoute'), 'dist/sw.js does not register a precache route');
+  expected(sw.includes('cleanupOutdatedCaches'), 'dist/sw.js does not enable cleanupOutdatedCaches');
 }
 
 /* -------------------------------------------------------------- registration */
@@ -74,6 +84,24 @@ for (const asset of ['theme-boot.js', 'manifest.json', 'sw.js']) {
   expected(existsSync(join(dist, asset)), `dist/${asset} is missing`);
 }
 
+const manifestPath = join(dist, 'manifest.json');
+if (existsSync(manifestPath)) {
+  try {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    expected(Boolean(manifest.name && manifest.short_name), 'dist/manifest.json missing name or short_name');
+    expected(manifest.start_url === '/', 'dist/manifest.json start_url must be "/"');
+    expected(manifest.display === 'standalone', 'dist/manifest.json display should be "standalone"');
+    const icons = Array.isArray(manifest.icons) ? manifest.icons : [];
+    expected(icons.length >= 2, 'dist/manifest.json must declare at least 192px and 512px icons');
+    for (const icon of icons) {
+      const rel = String(icon.src || '').replace(/^\/+/, '');
+      expected(Boolean(rel) && existsSync(join(dist, rel)), `manifest icon missing in dist/: ${icon.src}`);
+    }
+  } catch (err) {
+    expected(false, `dist/manifest.json is not valid JSON: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 const themeBoot = join(dist, 'theme-boot.js');
 if (existsSync(themeBoot)) {
   const boot = readFileSync(themeBoot, 'utf8');
@@ -89,4 +117,7 @@ if (problems.length) {
 }
 
 const size = existsSync(swPath) ? (statSync(swPath).size / 1024).toFixed(1) : '?';
-console.log(`check:pwa — ok: ${precacheEntries} precached entries, no inline scripts, service worker ${size} kB.`);
+const precacheMiB = (precacheBytes / (1024 * 1024)).toFixed(2);
+console.log(
+  `check:pwa — ok: ${precacheEntries} precached entries (${precacheMiB} MiB, 0 .woff), no inline scripts, service worker ${size} kB.`,
+);
