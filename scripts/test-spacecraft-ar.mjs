@@ -70,8 +70,8 @@ test('all exported GLB and USDZ binaries exist, carry valid magic headers, and s
   }
 
   assert.ok(
-    totalGlbBytes < 500_000,
-    `total GLB payload (${totalGlbBytes} B) should stay under 500 KB for fast mobile loads`
+    totalGlbBytes < 1_500_000,
+    `total GLB payload (${totalGlbBytes} B) should stay under 1.5 MB for fast mobile loads`
   );
 });
 

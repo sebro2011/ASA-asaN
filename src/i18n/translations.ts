@@ -148,8 +148,8 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
     originalEnglish: "English (Original NASA)",
     copyright: "Image Credit & Copyright",
 
-    visualizerHeading: "Interactive 3D Celestial & Spacecraft Lab",
-    visualizerSubheading: "Explore real-time 3D rendered planetary bodies and spacecraft with orbital mechanics, lighting controls, and camera telemetry.",
+    visualizerHeading: "3D Planets & Spacecraft Lab",
+    visualizerSubheading: "Choose a planet, NASA spacecraft, sky star map, or AR room projector below. Drag to spin 360°, scroll or pinch to zoom closer, and read plain-language guides as you explore.",
     targetEarth: "Planet Earth",
     targetMoon: "The Moon",
     targetMars: "Mars (Red Planet)",
@@ -240,8 +240,8 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
     originalEnglish: "මූලික ඉංග්‍රීසි (Original)",
     copyright: "ඡායාරූප හිමිකම",
 
-    visualizerHeading: "අන්තර්ක්‍රියාකාරී 3D අභ්‍යවකාශ සහ යානා නිරීක්ෂණාගාරය",
-    visualizerSubheading: "ග්‍රහලෝක කක්ෂ, වායුගෝලීය ආලෝකකරණය සහ අභ්‍යවකාශ යානා ආකෘති ත්‍රිමාන (3D) තාක්ෂණයෙන් තත්‍ය කාලීනව නිරීක්ෂණය කරන්න.",
+    visualizerHeading: "3D ග්‍රහලෝක සහ අභ්‍යවකාශ යානා විද්‍යාගාරය",
+    visualizerSubheading: "පහතින් ග්‍රහලෝකයක්, නාසා යානයක්, අහසේ තරු සිතියම හෝ AR කාමර දසුන තෝරන්න. 360° කරකවා බැලීමට අදින්න, ළං කර බැලීමට Zoom කරන්න, සහ සරල පැහැදිලි කිරීම් කියවන්න.",
     targetEarth: "පෘථිවි ග්‍රහලෝකය",
     targetMoon: "චන්ද්‍රයා (සඳ)",
     targetMars: "අඟහරු (රතු ග්‍රහයා)",
@@ -332,8 +332,8 @@ export const translations: Record<SupportedLanguage, TranslationDictionary> = {
     originalEnglish: "அசல் ஆங்கிலம் (Original)",
     copyright: "பட உரிமை & கடன்",
 
-    visualizerHeading: "ஊடாடும் 3D விண்வெளி & விண்கல ஆய்வகம்",
-    visualizerSubheading: "கோள்கள், விண்கலங்கள் மற்றும் வளிமண்டல ஒளிர்வை முப்பரிமாண (3D) தொழில்நுட்பத்தில் நிகழ்நேரத்தில் ஆராயுங்கள்.",
+    visualizerHeading: "3D கோள்கள் & விண்கல ஆய்வகம்",
+    visualizerSubheading: "கீழே கோள், நாசா விண்கலம், வான நட்சத்திர வரைபடம் அல்லது AR அறை காட்சியைத் தேர்ந்தெடுக்கவும். இழுத்து 360° சுழற்றி, பெரிதாக்கி எளிய விளக்கங்களைப் படியுங்கள்.",
     targetEarth: "பூமி கிரகம்",
     targetMoon: "சந்திரன் (நிலவு)",
     targetMars: "செவ்வாய் (சிவப்பு கிரகம்)",

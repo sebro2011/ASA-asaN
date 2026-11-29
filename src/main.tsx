@@ -62,6 +62,47 @@ if (typeof window !== 'undefined') {
     }, 4000);
   });
 
+  // Dev-mode self-heal: prior previews may have installed Workbox `/dev-sw.js`
+  // (when `devOptions.enabled: true`). That SW precaches a stale index.html
+  // and survives Vite restarts, reproducing `504 Outdated Optimize Dep` or
+  // serving old hashed chunks. In DEV, proactively unregister it and clear its
+  // workbox-precache storage so the browser self-heals without manual cache
+  // clearing. Production (`import.meta.env.DEV === false`) is untouched — its
+  // `/sw.js` is the real offline worker.
+  try {
+    // @ts-ignore — Vite injects `import.meta.env.DEV` at build time
+    if (import.meta.env.DEV && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations?.()
+        .then((regs) => {
+          for (const reg of regs) {
+            const url =
+              (reg.active && (reg.active as any).scriptURL) ||
+              (reg.installing && (reg.installing as any).scriptURL) ||
+              (reg.waiting && (reg.waiting as any).scriptURL) ||
+              '';
+            if (url.includes('dev-sw')) {
+              reg.unregister().catch(() => {});
+            }
+          }
+        })
+        .catch(() => {});
+      if ('caches' in window) {
+        caches
+          .keys()
+          .then((keys) => {
+            for (const key of keys) {
+              if (key.startsWith('workbox-precache')) {
+                caches.delete(key).catch(() => {});
+              }
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  } catch {
+    // Non-fatal in restricted contexts
+  }
+
   registerDevDiagnosticsHook();
   attachPwaLifecycle();
 

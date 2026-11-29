@@ -12,8 +12,11 @@ import type { QualityProfile } from './quality';
 export const EARTH_TEXTURES = {
   dayStandard: '/textures/earth/earth-day.jpg',
   dayLite: '/textures/earth/earth-day-1024.jpg',
+  day1024: '/textures/earth/earth-day-1024.jpg',
   night: '/textures/earth/earth-night.jpg',
   clouds: '/textures/earth/earth-clouds.webp',
+  normal: '/textures/earth/earth-normal.jpg',
+  specular: '/textures/earth/earth-specular.jpg',
 } as const;
 
 export interface HeroEarthConfig {
@@ -88,7 +91,8 @@ export function getHeroEarthConfig(profile: QualityProfile): HeroEarthConfig {
     case 'tier-2':
       return {
         enableWebGL: true,
-        dayTexture: EARTH_TEXTURES.dayStandard,
+        // A: Use lite 65KB for initial paint (was 463KB dayStandard) — saves ~400KB LCP
+        dayTexture: EARTH_TEXTURES.dayLite,
         nightTexture: EARTH_TEXTURES.night,
         cloudTexture: EARTH_TEXTURES.clouds,
         sphereSegments: 64,

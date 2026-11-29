@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
+import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import type { SupportedLanguage } from '../i18n/translations';
@@ -30,30 +31,27 @@ import { ArrowLeft, Download } from 'lucide-react';
  * Leaflet or the mission chart engine loads on entry.
  * Each destination still renders its real component — this is transport only.
  */
-const SpaceShortsPage = lazy(() => import('../features/space-shorts/SpaceShortsPage'));
-const EarthIntelligenceLab = lazy(() => import('../components/EarthIntelligenceLabRoute'));
-const Space3DViewer = lazy(() =>
+const SpaceShortsPage = lazyWithRetry(() => import('../features/space-shorts/SpaceShortsPage'));
+const EarthIntelligenceLab = lazyWithRetry(() => import('../components/EarthIntelligenceLabRoute'));
+const Space3DViewer = lazyWithRetry(() =>
   import('../components/Space3DViewer').then((m) => ({ default: m.Space3DViewer }))
 );
-const ARPlanetViewer = lazy(() =>
-  import('../components/ARPlanetViewer.jsx').then((m) => ({ default: m.ARPlanetViewer }))
-);
-const RocketLaunchSimulator = lazy(() => import('../components/RocketLaunchSimulator'));
-const AsteroidRadar = lazy(() => import('../components/AsteroidRadar.jsx'));
-const ISSTracker = lazy(() => import('../components/ISSTrackerRoute'));
-const ExoplanetLab = lazy(() => import('../components/ExoplanetLab.jsx'));
-const EPICViewer = lazy(() => import('../components/EPICViewer.jsx'));
-const MissionsTimeline = lazy(() =>
+const RocketLaunchSimulator = lazyWithRetry(() => import('../components/RocketLaunchSimulator'));
+const AsteroidRadar = lazyWithRetry(() => import('../components/AsteroidRadar.jsx'));
+const ISSTracker = lazyWithRetry(() => import('../components/ISSTrackerRoute'));
+const ExoplanetLab = lazyWithRetry(() => import('../components/ExoplanetLab.jsx'));
+const EPICViewer = lazyWithRetry(() => import('../components/EPICViewer.jsx'));
+const MissionsTimeline = lazyWithRetry(() =>
   import('../components/MissionsTimeline').then((m) => ({ default: m.MissionsTimeline }))
 );
-const CommunityPage = lazy(() => import('../community/CommunityPage'));
-const MarsRoverPhotos = lazy(() => import('../components/MarsRoverPhotos'));
-const MarsArchiveExplorer = lazy(() => import('../components/MarsArchiveExplorer'));
-const SolarWeather = lazy(() => import('../components/SolarWeather.jsx'));
-const CosmicCalendar = lazy(() => import('../components/CosmicCalendar.jsx'));
-const SmartSpaceQuiz = lazy(() => import('../components/SmartSpaceQuiz.jsx'));
-const SpaceQuizModule = lazy(() => import('../components/SpaceQuizModule.jsx'));
-const AmbientSoundscapeControl = lazy(() => import('../components/AmbientSoundscapeControl'));
+const CommunityPage = lazyWithRetry(() => import('../community/CommunityPage'));
+const MarsRoverPhotos = lazyWithRetry(() => import('../components/MarsRoverPhotos'));
+const MarsArchiveExplorer = lazyWithRetry(() => import('../components/MarsArchiveExplorer'));
+const SolarWeather = lazyWithRetry(() => import('../components/SolarWeather.jsx'));
+const CosmicCalendar = lazyWithRetry(() => import('../components/CosmicCalendar.jsx'));
+const SmartSpaceQuiz = lazyWithRetry(() => import('../components/SmartSpaceQuiz.jsx'));
+const SpaceQuizModule = lazyWithRetry(() => import('../components/SpaceQuizModule.jsx'));
+const AmbientSoundscapeControl = lazyWithRetry(() => import('../components/AmbientSoundscapeControl'));
 
 /** Shown while a destination chunk streams in — never a blank frame. */
 function DestinationSkeleton() {
@@ -304,9 +302,21 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
       description: t('visualizerSubheading'),
       meta: (
         <>
-          <span className="font-mono">WebGL · three.js</span>
+          <span className="font-mono">
+            {lang === 'si'
+              ? 'කරකැවීමට අදින්න · විශාලනයට Scroll / Pinch කරන්න'
+              : lang === 'ta'
+                ? 'சுழற்ற இழுக்கவும் · பெரிதாக்க Scroll / Pinch செய்க'
+                : 'Drag to rotate 360° · Scroll or pinch to zoom'}
+          </span>
           <span className="h-3 w-px bg-line-strong" />
-          <span>Scale and lighting are illustrative, not to scale unless stated</span>
+          <span>
+            {lang === 'si'
+              ? 'පැහැදිලිව නිරීක්ෂණය සඳහා ප්‍රමාණයන් සහ ආලෝකය සකසා ඇත'
+              : lang === 'ta'
+                ? 'தெளிவாகக் காண அளவு மற்றும் ஒளி அமைக்கப்பட்டுள்ளது'
+                : 'Sizes & lighting adjusted so surface details are easy to see'}
+          </span>
         </>
       )
     },
@@ -528,12 +538,7 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
                   />
                 )}
 
-                {activeTab === '3d' && (
-                  <div className="space-y-6">
-                    <Space3DViewer lang={lang} />
-                    <ARPlanetViewer lang={lang} />
-                  </div>
-                )}
+                {activeTab === '3d' && <Space3DViewer lang={lang} />}
 
                 {activeTab === 'asteroids' && <AsteroidRadar lang={lang} />}
 

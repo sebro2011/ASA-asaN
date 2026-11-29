@@ -10,31 +10,53 @@
  *  - the 3D scene is code-split and lazily mounted, with a real poster fallback.
  */
 
-import React, { Suspense } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowDown, ArrowRight, Leaf } from 'lucide-react';
 import type { TabId } from '../../ui/navigation';
 import { Button } from '../../ui/primitives';
 import ErrorBoundary from '../../ui/ErrorBoundary';
 import { PosterEarth } from '../../components/hero/PosterEarth';
+import { lazyWithRetry } from '../../lib/lazyWithRetry';
 
-const OrbitalEarth = React.lazy(() => import('../../components/hero/OrbitalEarth'));
+const OrbitalEarth = lazyWithRetry(() => import('../../components/hero/OrbitalEarth'));
+
+// B: Defer 3D until idle — PosterEarth paints instantly (0 JS), OrbitalEarth hydrates after idle
+function useDeferUntilIdle(timeoutMs = 1800): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const idle = (window as any).requestIdleCallback as undefined | ((cb: () => void, opts?: { timeout: number }) => number);
+    if (idle) {
+      const id = idle(() => setReady(true), { timeout: timeoutMs });
+      return () => (window as any).cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(() => setReady(true), 900);
+    return () => clearTimeout(t);
+  }, [timeoutMs]);
+  return ready;
+}
 
 export default function HomeHero({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   const { t } = useTranslation();
+  const defer3DReady = useDeferUntilIdle();
 
   return (
     <section
       className="relative isolate overflow-hidden"
       aria-labelledby="hero-title"
     >
-      {/* Planet + atmosphere ------------------------------------------------ */}
+      {/* Planet + atmosphere — B: PosterEarth first, 3D after idle (saves ~1.5MB LCP) */}
       <div className="absolute inset-0 -z-10">
-        <ErrorBoundary fallback={<PosterEarth />}>
-          <Suspense fallback={<PosterEarth />}>
-            <OrbitalEarth />
-          </Suspense>
-        </ErrorBoundary>
+        {defer3DReady ? (
+          <ErrorBoundary fallback={<PosterEarth />}>
+            <Suspense fallback={<PosterEarth />}>
+              <OrbitalEarth />
+            </Suspense>
+          </ErrorBoundary>
+        ) : (
+          <PosterEarth />
+        )}
       </div>
       <div className="absolute inset-0 -z-10 hero-scrim" aria-hidden="true" />
       <div

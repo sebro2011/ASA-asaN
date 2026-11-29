@@ -98,8 +98,8 @@ const CELESTIAL_TARGETS: Record<CelestialTargetKey, CelestialTargetInfo> = {
       si: 'පෘථිවියේ ස්වාභාවික චන්ද්‍රයා',
       ta: 'பூமியின் இயற்கை துணைக்கோள்'
     },
-    image: null,
-    surfaceKind: 'lunar',
+    image: '/textures/moon.jpg',
+    surfaceKind: 'texture',
     haloColor: 'rgba(203, 213, 225, 0.35)',
     glowColor: 'rgba(148, 163, 184, 0.25)',
     telemetry: {
@@ -207,7 +207,7 @@ export const LightweightEarthFallback: React.FC<LightweightEarthFallbackProps> =
 
   return (
     <div className="w-full space-y-6 select-none font-sans">
-      {/* 1. Device Optimization Notification Banner */}
+      {/* 1. Friendly Battery Saver / Lite Mode Banner */}
       <div className="p-4 rounded-[14px] bg-abyss/70 glass-strong border border-cyan-500/30 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-[10px] bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-300 shrink-0">
@@ -215,17 +215,21 @@ export const LightweightEarthFallback: React.FC<LightweightEarthFallbackProps> =
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-display text-xs font-bold text-white tracking-wide">
-                {lang === 'si' && 'ස්වයංක්‍රීය කාර්යසාධන ප්‍රශස්තකරණය (ECO-PARALLAX)'}
-                {lang === 'ta' && 'தானியங்கி சாதன உகப்பாக்கம் (ECO-PARALLAX)'}
-                {lang === 'en' && 'Auto Performance Optimizer Active (Eco Parallax)'}
+              <span className="font-display text-xs sm:text-sm font-bold text-white tracking-wide">
+                {lang === 'si' && 'බැටරි ඉතිරි කිරීමේ සැහැල්ලු ප්‍රකාරය (Battery Saver View)'}
+                {lang === 'ta' && 'பேட்டரி சேமிப்பு எளிய காட்சி (Battery Saver View)'}
+                {lang === 'en' && 'Battery Saver View is Active'}
               </span>
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-signal font-mono text-[10px] font-bold border border-emerald-500/30">
-                60 FPS • ZERO GPU LOAD
+                {lang === 'si' ? 'සැහැල්ලු හා වේගවත්' : lang === 'ta' ? 'வேகமான காட்சி' : 'Fast & Low Battery'}
               </span>
             </div>
-            <p className="text-[11px] font-mono text-ink-3 mt-0.5">
-              {hardwareReason} {memoryGB ? `• ${memoryGB}GB RAM` : ''} • {cores} CPU Cores • Battery Saver Mode
+            <p className="text-xs text-ink-3 mt-0.5">
+              {lang === 'si'
+                ? 'දැනට බැටරිය ඉතිරි කරන සැහැල්ලු දසුන ක්‍රියාත්මකයි. 360° නිදහසේ කරකවා බැලීමට දකුණු පස බොත්තම ඔබන්න!'
+                : lang === 'ta'
+                ? 'தற்போது பேட்டரி சேமிப்பு காட்சி இயங்குகிறது. 360° சுழற்றிப் பார்க்க வலதுபுற பொத்தானை அழுத்தவும்!'
+                : `Using lightweight view (${hardwareReason || `${cores} CPU cores`}${memoryGB ? ` · ${memoryGB}GB RAM` : ''}). Want to freely spin & zoom in full 3D?`}
             </p>
           </div>
         </div>
@@ -234,13 +238,15 @@ export const LightweightEarthFallback: React.FC<LightweightEarthFallbackProps> =
           <button
             type="button"
             onClick={onLaunchFull3D}
-            className="w-full sm:w-auto px-4 py-2 rounded-[10px] bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-mono text-xs font-bold shadow-lg shadow-cyan-950/50 border border-cyan-400/40 flex items-center justify-center gap-2 transition hover:scale-102 active:scale-98 cursor-pointer shrink-0"
+            className="w-full sm:w-auto px-4 py-2.5 rounded-[10px] bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-mono text-xs font-bold shadow-lg shadow-cyan-950/50 border border-cyan-400/40 flex items-center justify-center gap-2 transition hover:scale-102 active:scale-98 cursor-pointer shrink-0"
           >
             <Orbit className="w-3.5 h-3.5 text-cyan-200" />
             <span>
-              {lang === 'si' ? 'ත්‍රිමාන 3D WebGL ක්‍රියාත්මක කරන්න' :
-               lang === 'ta' ? 'முழு 3D WebGL-க்கு மாறுக' :
-               'Launch Full 3D WebGL'}
+              {lang === 'si'
+                ? 'සම්පූර්ණ 3D ක්‍රියාත්මක කරන්න'
+                : lang === 'ta'
+                ? 'முழு 3D-ஐ இயக்குக'
+                : 'Switch to Interactive 3D'}
             </span>
             <ChevronRight className="w-3.5 h-3.5 text-cyan-200" />
           </button>
@@ -296,10 +302,18 @@ export const LightweightEarthFallback: React.FC<LightweightEarthFallbackProps> =
               transition: 'transform 0.15s ease-out'
             }}
           >
-            {/* Orbiting Satellite Marker (ISS / Observer) */}
+            {/* Orbiting Marker */}
             <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-abyss/85 border border-cyan-400/60 text-cyan-300 font-mono text-[9px] shadow-lg">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-              <span>ISS ORBIT</span>
+              <span>
+                {selectedTarget === 'earth'
+                  ? 'EARTH ORBIT · ISS'
+                  : selectedTarget === 'moon'
+                  ? 'LUNAR ORBIT · ARTEMIS'
+                  : selectedTarget === 'mars'
+                  ? 'MARS ORBIT · PERSEVERANCE'
+                  : 'SUN–EARTH L2 ORBIT'}
+              </span>
             </div>
           </div>
 
