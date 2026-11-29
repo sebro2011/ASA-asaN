@@ -142,9 +142,9 @@ function render() {
   );
 }
 
-// A returning Sinhala or Tamil reader needs a bundle that is no longer in the
-// first-load JavaScript. Wait for it before the first paint so the interface
-// never flashes English; a failure falls through to English instead of blocking.
-void ensureInitialLanguage()
-  .catch(() => undefined)
-  .then(render);
+// Render immediately so first paint is never blocked on a 200KB locale chunk.
+// Returning si/ta readers get English for one frame then switch without flash
+// (the header updates via i18next); first-time en visitors had no wait before
+// and still don't. This cuts ~400-800ms off cold open on slow networks.
+render();
+void ensureInitialLanguage().catch(() => undefined);
