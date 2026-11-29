@@ -91,7 +91,8 @@ export function getHeroEarthConfig(profile: QualityProfile): HeroEarthConfig {
     case 'tier-2':
       return {
         enableWebGL: true,
-        dayTexture: EARTH_TEXTURES.dayStandard,
+        // A: Use lite 65KB for initial paint (was 463KB dayStandard) — saves ~400KB LCP
+        dayTexture: EARTH_TEXTURES.dayLite,
         nightTexture: EARTH_TEXTURES.night,
         cloudTexture: EARTH_TEXTURES.clouds,
         sphereSegments: 64,

@@ -297,7 +297,8 @@ export default defineConfig(({ mode }) => {
         'gsap',
         'leaflet',
         'recharts',
-        '@supabase/supabase-js',
+        // C: @supabase/supabase-js is dynamically imported in getCloudClient — keep it
+        // out of initial optimizeDeps so anonymous visitors don't pre-bundle 216KB
       ],
       dedupe: [
         'three',

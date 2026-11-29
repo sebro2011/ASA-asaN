@@ -160,13 +160,29 @@ function Planet({ config, reducedMotion, pointerRef }: PlanetProps) {
   const planetRef = useRef<THREE.Group>(null);
   const cloudsRef = useRef<THREE.Mesh>(null);
 
-  const [day, night, cloud, normalMap, specularMap] = useLoader(THREE.TextureLoader, [
+  // A: Load only 3 critical textures first; normal/specular deferred to idle (saves ~550KB LCP)
+  const [day, night, cloud] = useLoader(THREE.TextureLoader, [
     config.dayTexture,
     config.nightTexture,
     config.cloudTexture,
-    EARTH_TEXTURES.normal,
-    EARTH_TEXTURES.specular,
   ]);
+  const [deferredReady, setDeferredReady] = useState(false);
+  useEffect(() => {
+    const idle = (window as any).requestIdleCallback as undefined | ((cb: () => void, opts?: { timeout: number }) => number);
+    if (idle) {
+      const id = idle(() => setDeferredReady(true), { timeout: 2500 });
+      return () => (window as any).cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(() => setDeferredReady(true), 1200);
+    return () => clearTimeout(t);
+  }, []);
+  // Suspense-friendly deferred textures (null until idle)
+  const deferredTextures = useLoader(
+    THREE.TextureLoader,
+    deferredReady ? [EARTH_TEXTURES.normal, EARTH_TEXTURES.specular] : []
+  ) as unknown as THREE.Texture[];
+  const normalMap = deferredTextures[0] ?? null;
+  const specularMap = deferredTextures[1] ?? null;
 
   useEffect(() => {
     const maxAnisotropy = Math.min(config.anisotropy, gl.capabilities.getMaxAnisotropy());
@@ -176,17 +192,31 @@ function Planet({ config, reducedMotion, pointerRef }: PlanetProps) {
       texture.wrapS = THREE.RepeatWrapping;
       texture.needsUpdate = true;
     });
-    [normalMap, specularMap].forEach((texture) => {
-      texture.colorSpace = THREE.NoColorSpace;
-      texture.anisotropy = maxAnisotropy;
-      texture.wrapS = THREE.RepeatWrapping;
-      texture.needsUpdate = true;
-    });
+    if (normalMap) {
+      normalMap.colorSpace = THREE.NoColorSpace;
+      normalMap.anisotropy = maxAnisotropy;
+      normalMap.wrapS = THREE.RepeatWrapping;
+      normalMap.needsUpdate = true;
+    }
+    if (specularMap) {
+      specularMap.colorSpace = THREE.NoColorSpace;
+      specularMap.anisotropy = maxAnisotropy;
+      specularMap.wrapS = THREE.RepeatWrapping;
+      specularMap.needsUpdate = true;
+    }
     cloud.premultiplyAlpha = false;
     invalidate();
   }, [day, night, cloud, normalMap, specularMap, config.anisotropy, gl, invalidate]);
 
   const sunDirection = useMemo(() => new THREE.Vector3(-0.56, 0.28, 0.78).normalize(), []);
+  // Dummy 1x1 fallback so shader can sample even before deferred textures arrive
+  const dummyTex = useMemo(() => {
+    const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1, THREE.RGBAFormat);
+    t.needsUpdate = true;
+    t.colorSpace = THREE.NoColorSpace;
+    return t;
+  }, []);
+  useEffect(() => () => dummyTex.dispose(), [dummyTex]);
 
   const surfaceMaterial = useMemo(
     () =>
@@ -197,15 +227,15 @@ function Planet({ config, reducedMotion, pointerRef }: PlanetProps) {
           uDay: day,
           uNight: night,
           uClouds: cloud,
-          uNormalMap: normalMap,
-          uSpecularMap: specularMap,
+          uNormalMap: normalMap ?? dummyTex,
+          uSpecularMap: specularMap ?? dummyTex,
           uSunDirection: sunDirection,
           uCloudOffsetU: 0,
           uCloudShadowStrength: config.cloudShadowStrength,
           uReliefStrength: config.reliefStrength,
           uOceanSpecularStrength: config.oceanSpecularStrength,
-          uHasNormalMap: config.reliefStrength > 0 ? 1.0 : 0.0,
-          uHasSpecularMap: 1.0,
+          uHasNormalMap: deferredReady && config.reliefStrength > 0 ? 1.0 : 0.0,
+          uHasSpecularMap: deferredReady ? 1.0 : 0.0,
         }),
       }),
     [
@@ -214,6 +244,8 @@ function Planet({ config, reducedMotion, pointerRef }: PlanetProps) {
       cloud,
       normalMap,
       specularMap,
+      dummyTex,
+      deferredReady,
       sunDirection,
       config.cloudShadowStrength,
       config.reliefStrength,
