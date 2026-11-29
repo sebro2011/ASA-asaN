@@ -56,6 +56,14 @@ older phase reports are kept for provenance and are marked at the top of the fil
 | [`reports/PHASE_7_1_BASELINE.md`](reports/PHASE_7_1_BASELINE.md) | Phase 7.1 targeted remediation baseline (`384996a`) and scope register |
 | [`reports/PHASE_7_1_REMEDIATION_REPORT.md`](reports/PHASE_7_1_REMEDIATION_REPORT.md) | Phase 7.1 per-finding remediation report (`QA7-1`–`QA7-6`, `QA7-P1`, `QA7-P2`) |
 | [`reports/PHASE_7_1_FINAL_REPORT.md`](reports/PHASE_7_1_FINAL_REPORT.md) | Phase 7.1 final verification summary, guardrail checks & Phase 8 readiness |
+| [`reports/PHASE_7_2_QA_PLAN.md`](reports/PHASE_7_2_QA_PLAN.md) | Phase 7.2 real-world QA test plan, capability inventory & external runbook |
+| [`reports/PHASE_7_2_REAL_WORLD_QA_REPORT.md`](reports/PHASE_7_2_REAL_WORLD_QA_REPORT.md) | Phase 7.2 evidence-based QA report (HTTP runtime, A2–A6 status matrix, `HIST-1`–`HIST-5`) |
+| [`reports/PHASE_7_2_RELEASE_READINESS.md`](reports/PHASE_7_2_RELEASE_READINESS.md) | Phase 7.2 release readiness verdict, blocker register & sign-off prerequisites |
+| [`reports/PHASE_8_ARCHITECTURE_REVIEW.md`](reports/PHASE_8_ARCHITECTURE_REVIEW.md) | Phase 8 13-domain architecture audit, tiered performance, NOVA AI, science & Liquid Glass strategy |
+| [`reports/PHASE_8_MASTER_ROADMAP.md`](reports/PHASE_8_MASTER_ROADMAP.md) | Phase 8 master implementation roadmap (`8A`–`8H`) with scope, tests & rollback plans |
+| [`reports/PHASE_8_RISK_REGISTER.md`](reports/PHASE_8_RISK_REGISTER.md) | Phase 8 risk register (`R8-01`–`R8-18`) with mitigations & contingencies |
+| [`reports/PHASE_8_ACCEPTANCE_CRITERIA.md`](reports/PHASE_8_ACCEPTANCE_CRITERIA.md) | Phase 8 measurable acceptance criteria across all 10 quality dimensions |
+| [`reports/PHASE_8_DEPENDENCY_MAP.md`](reports/PHASE_8_DEPENDENCY_MAP.md) | Phase 8 dependency DAG, critical path, module coupling matrix & PR slicing order |
 
 ## NOVA
 
