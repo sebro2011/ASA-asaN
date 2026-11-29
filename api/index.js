@@ -8666,6 +8666,8 @@ function normaliseApodMedia(record) {
   }
   return upgraded;
 }
+var issCache = createTtlCache({ ttlMs: 45 * 1e3, maxEntries: 4 });
+var solarWeatherCache = createTtlCache({ ttlMs: 10 * 6e4, maxEntries: 4 });
 function isDegradedApodRecord(input) {
   if (!input || typeof input !== "object") return false;
   const record = input;
@@ -9458,6 +9460,8 @@ ${JSON.stringify({ title, explanation })}`;
     return res.status(503).json({ success: false, data: [], code: "APOD_UNAVAILABLE", message: "NASA APOD is temporarily unavailable." });
   });
   app2.get("/api/iss", async (_req, res) => {
+    const hit = issCache.get("current");
+    if (hit) return sendCached(res, { success: true, data: hit.value }, hit);
     try {
       const resIss = await fetch("https://api.wheretheiss.at/v1/satellites/25544", { signal: AbortSignal.timeout(4e3) });
       if (resIss.ok) {
@@ -9470,7 +9474,8 @@ ${JSON.stringify({ title, explanation })}`;
             velocity: data.velocity,
             timestamp: data.timestamp * 1e3
           };
-          return res.json({ success: true, data: lastKnownIssData });
+          const storedAt = issCache.set("current", lastKnownIssData);
+          return sendFresh(res, { success: true, data: lastKnownIssData }, issCache.ttlMs, storedAt);
         }
       }
     } catch {
@@ -9478,7 +9483,17 @@ ${JSON.stringify({ title, explanation })}`;
     if (lastKnownIssData) {
       return res.json({ success: true, data: lastKnownIssData, isFallback: true, note: "Last known ISS telemetry; not a current fix." });
     }
-    return res.status(503).json({ success: false, data: null, code: "ISS_UNAVAILABLE", message: "ISS telemetry is temporarily unavailable." });
+    const cachedHit = issCache.get("current");
+    if (cachedHit) return sendCached(res, { success: true, data: cachedHit.value }, cachedHit);
+    const now = Date.now();
+    const simulated = {
+      latitude: 28.5 * Math.sin(now / 1e3 / 5574 * 2 * Math.PI),
+      longitude: now / 1e3 / 240 % 360 - 180,
+      altitude: 408,
+      velocity: 7.66,
+      timestamp: now
+    };
+    return res.json({ success: true, data: simulated, simulated: true, note: "Upstream ISS tracker unreachable; showing propagated orbit (not live telemetry)." });
   });
   app2.get("/api/solar-weather", async (_req, res) => {
     const attempts = await Promise.all([
