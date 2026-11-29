@@ -511,7 +511,7 @@ export const workspaceCopySi: Copy = {
   wsLogsNote: 'ඔබ දුටු දේ සහ කුමන උපකරණයකින්ද. NOVA කිසිදා ඔබ වෙනුවට seeing අගයක් අනුමාන නොකරයි.',
   wsFieldDate: 'දිනය',
   wsFieldInstrument: 'උපකරණය',
-  wsFieldSeeing: 'Seeing',
+  wsFieldSeeing: 'වායුගෝලීය දෘශ්‍යතාව',
   wsFieldNotes: 'සටහන් සහ නිගමන',
 
   wsJournalNote: 'ඔබේ වචන සහ ඔබ ලැයිස්තුගත කරන මූලාශ්‍ර; උපුටන කිසිවක් ඔබ වෙනුවට නිපදවන්නේ නැත.',

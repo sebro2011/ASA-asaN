@@ -68,7 +68,7 @@ export default function TopBar({
         </button>
       ) : null}
 
-      <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
+      <nav aria-label={t('navBreadcrumb', 'Breadcrumb')} className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5">
           {!isMobile ? (
             <>

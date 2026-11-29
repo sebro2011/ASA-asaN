@@ -113,15 +113,22 @@ export function ChartFrame({
         <span className="font-mono text-[10px] text-ink-4">{yLabel}</span>
       </div>
 
-      <div className="min-w-0" style={{ height }} role="img" aria-label={chartSummary}>
-        <ResponsiveContainer
-          width="100%"
-          height={height}
-          minWidth={280}
-          initialDimension={{ width: 720, height }}
-        >
-          {children as React.ReactElement}
-        </ResponsiveContainer>
+      <div
+        className="w-full min-w-0 overflow-x-auto overscroll-x-contain"
+        style={{ height }}
+        role="img"
+        aria-label={chartSummary}
+      >
+        <div className="h-full w-full min-w-[240px]">
+          <ResponsiveContainer
+            width="100%"
+            height={height}
+            minWidth={240}
+            initialDimension={{ width: 720, height }}
+          >
+            {children as React.ReactElement}
+          </ResponsiveContainer>
+        </div>
       </div>
 
       <figcaption className="mt-2 flex flex-wrap items-center justify-between gap-2">
@@ -132,7 +139,7 @@ export function ChartFrame({
               <Table2 className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
               {t('hfDataTable', 'data table')}
             </summary>
-            <div className="absolute bottom-full right-0 z-20 mb-2 max-h-72 w-[min(22rem,80vw)] overflow-auto rounded-[10px] border border-line bg-abyss p-2 shadow-2xl">
+            <div className="absolute bottom-full right-0 z-20 mb-2 max-h-72 w-[min(22rem,calc(100vw-2rem))] overflow-auto rounded-[10px] border border-line bg-abyss p-2 shadow-2xl">
               {table}
             </div>
           </details>

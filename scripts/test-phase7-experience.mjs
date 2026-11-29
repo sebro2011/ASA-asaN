@@ -158,7 +158,10 @@ test('P7-2: App.tsx localizes all lazy route Suspense fallbacks and marks Surfac
 
 test('P7-3: TopBar localizes workspace subtitle while preserving Breadcrumb landmark; AppShell fixes workspace title & locale', () => {
   const topBar = read('src/app/TopBar.tsx');
-  assert.ok(topBar.includes('aria-label="Breadcrumb"'), 'TopBar preserves semantic Breadcrumb landmark');
+  assert.ok(
+    topBar.includes("aria-label={t('navBreadcrumb', 'Breadcrumb')}"),
+    'TopBar preserves semantic localized Breadcrumb landmark',
+  );
   assert.ok(!topBar.includes('Astronomy workspace'), 'TopBar removed hardcoded English "Astronomy workspace"');
   assert.ok(topBar.includes("t('wsHomeEyebrow')"), 'TopBar uses trilingual wsHomeEyebrow key');
 

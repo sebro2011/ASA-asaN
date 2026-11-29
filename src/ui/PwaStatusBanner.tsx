@@ -43,7 +43,7 @@ export default function PwaStatusBanner() {
       {showOffline && (
         <div
           role="status"
-          className="pointer-events-auto flex w-full max-w-xl items-center gap-2.5 rounded-xl border border-amber-400/35 bg-[var(--lg-bg-elevated)] px-3.5 py-2.5 text-xs text-[var(--lg-text)] shadow-lg backdrop-blur-md"
+          className="lg-floating pointer-events-auto flex w-full max-w-xl items-center gap-2.5 rounded-xl border border-amber-400/35 bg-[var(--lg-bg-elevated)] px-3.5 py-2.5 text-xs text-[var(--lg-text)] shadow-lg"
         >
           <WifiOff className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
           <span className="flex-1 leading-snug">
@@ -58,7 +58,7 @@ export default function PwaStatusBanner() {
       {showReconnected && (
         <div
           role="status"
-          className="pointer-events-auto flex w-full max-w-xl items-center gap-2.5 rounded-xl border border-emerald-400/35 bg-[var(--lg-bg-elevated)] px-3.5 py-2.5 text-xs text-[var(--lg-text)] shadow-lg backdrop-blur-md"
+          className="lg-floating pointer-events-auto flex w-full max-w-xl items-center gap-2.5 rounded-xl border border-emerald-400/35 bg-[var(--lg-bg-elevated)] px-3.5 py-2.5 text-xs text-[var(--lg-text)] shadow-lg"
         >
           <Wifi className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
           <span className="flex-1 leading-snug">
@@ -78,7 +78,7 @@ export default function PwaStatusBanner() {
       {showUpdate && (
         <div
           role="status"
-          className="pointer-events-auto flex w-full max-w-xl flex-wrap items-center gap-3 rounded-xl border border-[var(--lg-border-strong)] bg-[var(--lg-bg-elevated)] px-4 py-3 text-xs text-[var(--lg-text)] shadow-lg backdrop-blur-md"
+          className="lg-floating pointer-events-auto flex w-full max-w-xl flex-wrap items-center gap-3 rounded-xl border border-[var(--lg-border-strong)] bg-[var(--lg-bg-elevated)] px-4 py-3 text-xs text-[var(--lg-text)] shadow-lg"
         >
           <RefreshCw className="h-4 w-4 shrink-0 text-[var(--lg-accent)]" aria-hidden="true" />
           <div className="min-w-0 flex-1 space-y-0.5">

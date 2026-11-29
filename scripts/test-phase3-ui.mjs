@@ -112,11 +112,17 @@ test('Navigation & shell source invariants: no duplicate scroll lock, no rogue i
   assert.ok(commandPalette.includes('lg-backdrop'), 'CommandPalette uses centralized lg-backdrop scrim');
 
   const topBar = read('src/app/TopBar.tsx');
-  assert.ok(topBar.includes('aria-label="Breadcrumb"'), 'TopBar renders semantic Breadcrumb navigation');
+  assert.ok(
+    topBar.includes("aria-label={t('navBreadcrumb', 'Breadcrumb')}"),
+    'TopBar renders localized semantic Breadcrumb navigation',
+  );
   assert.ok(topBar.includes('aria-current="page"'), 'TopBar marks active route with aria-current="page"');
 
   const exploreApp = read('src/explore/ExploreApp.tsx');
-  assert.ok(exploreApp.includes('aria-label="Breadcrumb"'), 'ExploreApp renders semantic Breadcrumb navigation on sub-pages');
+  assert.ok(
+    exploreApp.includes("aria-label={t('navBreadcrumb', 'Breadcrumb')}"),
+    'ExploreApp renders localized semantic Breadcrumb navigation on sub-pages',
+  );
   assert.ok(exploreApp.includes('aria-current="page"'), 'ExploreApp marks current destination in breadcrumb');
 
   const mobileDrawer = read('src/app/MobileDrawer.tsx');

@@ -217,4 +217,14 @@ export const interfaceCopyEn: Copy = {
   pwaUpdateReloadAction: 'Reload to update',
   pwaUpdateReloading: 'Reloading…',
   pwaUpdateLaterAction: 'Later',
+
+  /* Phase 8C accessibility & trilingual polish (HIST-2, HIST-3) */
+  navBreadcrumb: 'Breadcrumb',
+  sparklineAriaBase: '{{label}} — annual means {{firstYear}} to {{lastYear}}, in {{unit}}',
+  sparklineAriaPartialSuffix: '; {{partialLabel}} is still in progress and excluded from the trend',
+  sparklineCaptionBase: 'Annual mean · dashed line = period mean',
+  sparklineCaptionPartialSuffix: ' · {{partialLabel}} in progress, not in {{trendYears}}',
+  sparklineTableCaption: '{{label}} annual means',
+  sparklineYearHeader: 'Year',
+  sparklineIncompleteFootnote: '* incomplete year',
 };

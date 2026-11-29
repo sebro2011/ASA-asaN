@@ -151,22 +151,48 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
 
   const replayWelcome = useCallback(() => setWelcomeVisible(true), []);
 
+  const pendingTabTransitionRef = useRef<TabId | null>(null);
+
   const handleTabSwitch = useCallback(
     (next: TabId) => {
+      pendingTabTransitionRef.current = next;
       onSelectTab(next);
-      const scrollBehavior: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
-      if (next === 'home') {
-        window.scrollTo({ top: 0, behavior: scrollBehavior });
-        return;
-      }
-      const target = document.getElementById('page-top');
-      if (target) {
-        const top = target.getBoundingClientRect().top + window.scrollY - 80;
-        window.scrollTo({ top, behavior: scrollBehavior });
-      }
     },
-    [onSelectTab, reducedMotion],
+    [onSelectTab],
   );
+
+  // HIST-1: perform post-commit scroll & focus management after React finishes
+  // mounting the active Explore tab, preventing stale `#page-top` lookups or
+  // unnecessary focus jumps on initial page load.
+  useEffect(() => {
+    const requested = pendingTabTransitionRef.current;
+    if (!requested || requested !== activeTab) return;
+    pendingTabTransitionRef.current = null;
+
+    const scrollBehavior: ScrollBehavior = reducedMotion ? 'auto' : 'smooth';
+    if (activeTab === 'home') {
+      window.scrollTo({ top: 0, behavior: scrollBehavior });
+      return;
+    }
+
+    let rafId = 0;
+    const alignToPageTop = () => {
+      const target = document.getElementById('page-top');
+      if (!target) return;
+      const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - 80);
+      window.scrollTo({ top, behavior: scrollBehavior });
+      target.focus({ preventScroll: true });
+    };
+
+    if (typeof window.requestAnimationFrame === 'function') {
+      rafId = window.requestAnimationFrame(alignToPageTop);
+      return () => {
+        if (rafId) window.cancelAnimationFrame(rafId);
+      };
+    }
+    alignToPageTop();
+    return undefined;
+  }, [activeTab, reducedMotion]);
 
   /* Voice navigation dispatcher (kept from the original build). */
   const handleVoiceNavigate = (target: string) => {
@@ -407,11 +433,12 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
             <motion.div
               key={activeTab}
               id="page-top"
+              tabIndex={-1}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-              className="mx-auto max-w-[1400px] scroll-mt-24 px-4 pt-7 sm:px-6 sm:pt-9 lg:px-8"
+              className="mx-auto max-w-[1400px] scroll-mt-24 px-4 pt-7 outline-none sm:px-6 sm:pt-9 lg:px-8"
             >
               {(() => {
                 const activeEntry = NAV_ENTRIES.find((entry) => entry.id === activeTab);
@@ -419,7 +446,10 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
                   ? NAV_GROUPS.find((group) => group.id === activeEntry.group)
                   : undefined;
                 return (
-                  <nav aria-label="Breadcrumb" className="mb-5 flex flex-wrap items-center gap-2 text-[11.5px] text-ink-4">
+                  <nav
+                    aria-label={t('navBreadcrumb', 'Breadcrumb')}
+                    className="mb-5 flex flex-wrap items-center gap-2 text-[11.5px] text-ink-4"
+                  >
                     <button
                       type="button"
                       onClick={() => handleTabSwitch('home')}

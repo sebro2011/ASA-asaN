@@ -208,4 +208,14 @@ export const interfaceCopyTa: Copy = {
   pwaUpdateReloadAction: 'புதுப்பிக்க மீண்டும் ஏற்று',
   pwaUpdateReloading: 'மீண்டும் ஏற்றப்படுகிறது…',
   pwaUpdateLaterAction: 'பின்னர்',
+
+  /* Phase 8C accessibility & trilingual polish (HIST-2, HIST-3) */
+  navBreadcrumb: 'வழித்தடப் பாதை',
+  sparklineAriaBase: '{{label}} — {{firstYear}} முதல் {{lastYear}} வரையிலான வருடாந்திர சராசரிகள் ({{unit}})',
+  sparklineAriaPartialSuffix: '; {{partialLabel}} இன்னும் நிறைவடையாததால் போக்குக் கணக்கீட்டிலிருந்து விலக்கப்பட்டுள்ளது',
+  sparklineCaptionBase: 'வருடாந்திர சராசரி · கோடிட்ட கோடு = காலச் சராசரி',
+  sparklineCaptionPartialSuffix: ' · {{partialLabel}} நிறைவடைகிறது, {{trendYears}} இல் சேர்க்கப்படவில்லை',
+  sparklineTableCaption: '{{label}} வருடாந்திர சராசரிகள்',
+  sparklineYearHeader: 'ஆண்டு',
+  sparklineIncompleteFootnote: '* முழுமையடையாத ஆண்டு',
 };

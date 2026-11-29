@@ -208,4 +208,14 @@ export const interfaceCopySi: Copy = {
   pwaUpdateReloadAction: 'යාවත්කාලීන කිරීමට නැවත පූරණය කරන්න',
   pwaUpdateReloading: 'නැවත පූරණය වෙමින්…',
   pwaUpdateLaterAction: 'පසුව',
+
+  /* Phase 8C accessibility & trilingual polish (HIST-2, HIST-3) */
+  navBreadcrumb: 'මඟපෙන්වීම් පථය',
+  sparklineAriaBase: '{{label}} — {{firstYear}} සිට {{lastYear}} දක්වා වාර්ෂික මධ්‍යන්‍යයන් ({{unit}})',
+  sparklineAriaPartialSuffix: '; {{partialLabel}} තවමත් සම්පූර්ණ නොවන බැවින් ප්‍රවණතාවයෙන් බැහැර කර ඇත',
+  sparklineCaptionBase: 'වාර්ෂික මධ්‍යන්‍යය · කඩ ඉර = කාල සීමාවේ මධ්‍යන්‍යය',
+  sparklineCaptionPartialSuffix: ' · {{partialLabel}} සම්පූර්ණ වෙමින් පවතී, {{trendYears}} ට ඇතුළත් නැත',
+  sparklineTableCaption: '{{label}} වාර්ෂික මධ්‍යන්‍යයන්',
+  sparklineYearHeader: 'වසර',
+  sparklineIncompleteFootnote: '* අසම්පූර්ණ වසර',
 };

@@ -66,6 +66,7 @@ older phase reports are kept for provenance and are marked at the top of the fil
 | [`reports/PHASE_8_DEPENDENCY_MAP.md`](reports/PHASE_8_DEPENDENCY_MAP.md) | Phase 8 dependency DAG, critical path, module coupling matrix & PR slicing order |
 | [`reports/PHASE_8A_IMPLEMENTATION_REPORT.md`](reports/PHASE_8A_IMPLEMENTATION_REPORT.md) | Phase 8A security edge CSP parity, `/explore/ar` camera policy, voice fallback & E2E foundation |
 | [`reports/PHASE_8B_IMPLEMENTATION_REPORT.md`](reports/PHASE_8B_IMPLEMENTATION_REPORT.md) | Phase 8B single SW registration, draft-safe updates, offline banner & precache optimization (`4.16 MiB`) |
+| [`reports/PHASE_8C_IMPLEMENTATION_REPORT.md`](reports/PHASE_8C_IMPLEMENTATION_REPORT.md) | Phase 8C accessibility, `HIST-1`–`HIST-4` closure, `ChartFrame` reflow & trilingual polish |
 
 ## NOVA
 
