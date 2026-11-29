@@ -16,6 +16,7 @@ import { RouterProvider } from './app/router.tsx';
 import { AuthProvider } from './auth/AuthProvider.tsx';
 import App from './App.tsx';
 import { registerDevDiagnosticsHook } from './lib/diagnostics.ts';
+import { attachPwaLifecycle, isUpdateReloadApproved } from './lib/pwaUpdate.ts';
 import './index.css';
 
 /* ------------------------------------------------------------------ *
@@ -62,37 +63,20 @@ if (typeof window !== 'undefined') {
   });
 
   registerDevDiagnosticsHook();
+  attachPwaLifecycle();
 
   if ('serviceWorker' in navigator) {
-    // Only reload when a new worker replaces an *already controlling* worker.
-    // On a brand-new visit (`hadController === false`), clientsClaim taking
-    // control for the first time must not force an unnecessary page reload.
+    // Only reload when a new worker replaces an *already controlling* worker
+    // AND the user has explicitly consented via the draft-safe update banner
+    // (Phase 8B). `/registerSW.js` is the single authoritative registrar for
+    // `/sw.js`, so `main.tsx` never duplicates `serviceWorker.register()`.
     const hadController = Boolean(navigator.serviceWorker.controller);
     let swRefreshing = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadController || swRefreshing) return;
+      if (!isUpdateReloadApproved()) return;
       swRefreshing = true;
       window.location.reload();
-    });
-
-    window.addEventListener('load', () => {
-      navigator.serviceWorker
-        .register('/sw.js', { scope: '/' })
-        .then((reg) => {
-          reg.onupdatefound = () => {
-            const installingWorker = reg.installing;
-            if (installingWorker) {
-              installingWorker.onstatechange = () => {
-                if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                  installingWorker.postMessage({ type: 'SKIP_WAITING' });
-                }
-              };
-            }
-          };
-        })
-        .catch(() => {
-          // Non-fatal registration in preview containers
-        });
     });
   }
 }

@@ -206,4 +206,15 @@ export const interfaceCopyEn: Copy = {
   chartFallbackTitle: 'Chart',
   earthSpi12ChartLabel: 'SPI-12 standardized precipitation index',
   earthExternalSeriesChartLabel: 'External archive time series',
+
+  /* Phase 8B PWA lifecycle & offline status */
+  pwaStatusRegionLabel: 'Application status notifications',
+  pwaOfflineNotice: 'You are offline. Cached app surfaces and previously loaded NASA data remain available.',
+  pwaBackOnlineNotice: 'Connection restored. Live NASA feeds can refresh now.',
+  pwaDismissNotice: 'Dismiss notification',
+  pwaUpdateAvailableTitle: 'A new version of COSMORA is ready.',
+  pwaUpdateDraftProtected: 'Unsaved drafts detected — COSMORA will not reload automatically until you save or choose Reload.',
+  pwaUpdateReloadAction: 'Reload to update',
+  pwaUpdateReloading: 'Reloading…',
+  pwaUpdateLaterAction: 'Later',
 };

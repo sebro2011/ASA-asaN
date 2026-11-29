@@ -197,4 +197,15 @@ export const interfaceCopySi: Copy = {
   chartFallbackTitle: 'ප්‍රස්තාරය',
   earthSpi12ChartLabel: 'SPI-12 ප්‍රමිතිගත වර්ෂාපතන දර්ශකය',
   earthExternalSeriesChartLabel: 'බාහිර ලේඛනාගාර කාල ශ්‍රේණිය',
+
+  /* Phase 8B PWA lifecycle & offline status */
+  pwaStatusRegionLabel: 'යෙදුම් තත්ත්ව දැනුම්දීම්',
+  pwaOfflineNotice: 'ඔබ නොබැඳි තත්ත්වයේ සිටී. හැඹිලිගත යෙදුම් කොටස් සහ පෙර පූරණය කළ NASA දත්ත තවමත් ලබාගත හැක.',
+  pwaBackOnlineNotice: 'සම්බන්ධතාව යළි ස්ථාපනය විය. සජීවී NASA දත්ත දැන් නැවුම් කළ හැක.',
+  pwaDismissNotice: 'දැනුම්දීම ඉවත් කරන්න',
+  pwaUpdateAvailableTitle: 'COSMORA හි නව අනුවාදයක් සූදානම්ය.',
+  pwaUpdateDraftProtected: 'සුරැකි නැති කෙටුම්පත් හඳුනාගැණිනි — ඔබ සුරකින තෙක් හෝ නැවත පූරණය තෝරන තෙක් COSMORA ස්වයංක්‍රීයව නැවත පූරණය නොවේ.',
+  pwaUpdateReloadAction: 'යාවත්කාලීන කිරීමට නැවත පූරණය කරන්න',
+  pwaUpdateReloading: 'නැවත පූරණය වෙමින්…',
+  pwaUpdateLaterAction: 'පසුව',
 };

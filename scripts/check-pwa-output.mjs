@@ -35,14 +35,23 @@ const swPath = join(dist, 'sw.js');
 expected(existsSync(swPath), 'dist/sw.js is missing — the PWA was not generated');
 
 let precacheEntries = 0;
+let precacheBytes = 0;
+let precacheWoffCount = 0;
 if (existsSync(swPath)) {
   const sw = readFileSync(swPath, 'utf8');
   expected(sw.length > 5_000, `dist/sw.js is only ${sw.length} bytes — workbox probably failed`);
   // workbox emits the manifest with unquoted keys: `{url:"assets/…",revision:null}`.
-  precacheEntries = (sw.match(/(?:^|[{,])url:"/g) || []).length;
-  // 165 at the time of writing. A low floor catches "precache became empty"
-  // without pinning the exact build.
-  expected(precacheEntries >= 100, `dist/sw.js precaches only ${precacheEntries} entries — the glob override may have broken workbox`);
+  const precacheUrls = [...sw.matchAll(/(?:^|[{,])url:"([^"]+)"/g)].map((m) => m[1]);
+  precacheEntries = precacheUrls.length;
+  for (const relUrl of precacheUrls) {
+    if (relUrl.endsWith('.woff')) precacheWoffCount += 1;
+    const target = join(dist, relUrl);
+    if (existsSync(target)) precacheBytes += statSync(target).size;
+  }
+  // Low floor catches "precache became empty" without pinning exact count.
+  expected(precacheEntries >= 90, `dist/sw.js precaches only ${precacheEntries} entries — the glob override may have broken workbox`);
+  expected(precacheWoffCount === 0, `dist/sw.js precaches ${precacheWoffCount} legacy .woff file(s) — only .woff2 should be precached`);
+  expected(precacheBytes <= 4.5 * 1024 * 1024, `dist/sw.js precache is ${(precacheBytes / (1024 * 1024)).toFixed(2)} MiB (budget <= 4.50 MiB)`);
   // The denylist itself is asserted from vite.config.ts by
   // scripts/test-security-performance.mjs; here we only care that a real
   // Workbox worker was produced with automatic cache cleanup.
@@ -108,4 +117,7 @@ if (problems.length) {
 }
 
 const size = existsSync(swPath) ? (statSync(swPath).size / 1024).toFixed(1) : '?';
-console.log(`check:pwa — ok: ${precacheEntries} precached entries, no inline scripts, service worker ${size} kB.`);
+const precacheMiB = (precacheBytes / (1024 * 1024)).toFixed(2);
+console.log(
+  `check:pwa — ok: ${precacheEntries} precached entries (${precacheMiB} MiB, 0 .woff), no inline scripts, service worker ${size} kB.`,
+);

@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { clearUnsavedDraft, registerUnsavedDraft } from '../../lib/pwaUpdate';
 import {
   Activity,
   AlertTriangle,
@@ -286,9 +287,14 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
   const [question, setQuestion] = useState<string>(readForgeDraft);
 
   useEffect(() => {
+    const clamped = clampForgeDraft(question);
+    if (clamped.trim()) {
+      registerUnsavedDraft('hypothesis-forge');
+    } else {
+      clearUnsavedDraft('hypothesis-forge');
+    }
     try {
       if (typeof window === 'undefined') return;
-      const clamped = clampForgeDraft(question);
       if (clamped.trim()) {
         window.sessionStorage.setItem(FORGE_DRAFT_KEY, clamped);
       } else {
@@ -297,6 +303,9 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
     } catch {
       /* sessionStorage unavailable — draft stays in memory */
     }
+    return () => {
+      clearUnsavedDraft('hypothesis-forge');
+    };
   }, [question]);
   const [followUp, setFollowUp] = useState('');
   const [interpretedQuestion, setInterpretedQuestion] = useState('');

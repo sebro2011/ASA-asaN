@@ -76,6 +76,10 @@ import {
 import { DEEP_SCIENCE_PROMPT, SCIENCE_PROMPTS, type SciencePromptId } from './sciencePrompts';
 import { displayModelName } from '../../lib/modelLabels';
 import NovaOrb from '../home/NovaOrb';
+import {
+  clearUnsavedDraft,
+  registerUnsavedDraft,
+} from '../../lib/pwaUpdate';
 import ForgeSurface from '../../features/hypothesis-forge/ForgeSurface';
 
 /** Literal keys, so the shell test can verify all three languages. */
@@ -179,6 +183,17 @@ export default function ChatSurface() {
   // browser history.
   const [mode, setMode] = useState<'chat' | 'forge'>(() => (route.mode === 'forge' ? 'forge' : 'chat'));
   const [draft, setDraft] = useState('');
+
+  useEffect(() => {
+    if (draft.trim()) {
+      registerUnsavedDraft('nova-chat');
+    } else {
+      clearUnsavedDraft('nova-chat');
+    }
+    return () => {
+      clearUnsavedDraft('nova-chat');
+    };
+  }, [draft]);
   const [sending, setSending] = useState(false);
   const [includeSavedSources, setIncludeSavedSources] = useState(false);
   const [filter, setFilter] = useState('');

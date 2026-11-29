@@ -197,4 +197,15 @@ export const interfaceCopyTa: Copy = {
   chartFallbackTitle: 'வரைபடம்',
   earthSpi12ChartLabel: 'SPI-12 தரப்படுத்தப்பட்ட மழைப்பொழிவு குறியீடு',
   earthExternalSeriesChartLabel: 'வெளிப்புற காப்பக காலத் தொடர்',
+
+  /* Phase 8B PWA lifecycle & offline status */
+  pwaStatusRegionLabel: 'செயலி நிலை அறிவிப்புகள்',
+  pwaOfflineNotice: 'நீங்கள் ஆஃப்லைனில் உள்ளீர்கள். சேமிக்கப்பட்ட செயலி பக்கங்களும் முன்பு ஏற்றப்பட்ட NASA தரவுகளும் தொடர்ந்து கிடைக்கும்.',
+  pwaBackOnlineNotice: 'இணைப்பு மீட்டமைக்கப்பட்டது. நேரடி NASA தரவுகளை இப்போது புதுப்பிக்கலாம்.',
+  pwaDismissNotice: 'அறிவிப்பை மூடு',
+  pwaUpdateAvailableTitle: 'COSMORA-இன் புதிய பதிப்பு தயாராக உள்ளது.',
+  pwaUpdateDraftProtected: 'சேமிக்கப்படாத வரைவுகள் உள்ளன — நீங்கள் சேமிக்கும் வரை அல்லது மீண்டும் ஏற்று என்பதைத் தேர்ந்தெடுக்கும் வரை COSMORA தானாக மீண்டும் ஏற்றாது.',
+  pwaUpdateReloadAction: 'புதுப்பிக்க மீண்டும் ஏற்று',
+  pwaUpdateReloading: 'மீண்டும் ஏற்றப்படுகிறது…',
+  pwaUpdateLaterAction: 'பின்னர்',
 };

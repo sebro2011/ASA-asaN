@@ -15,6 +15,7 @@ import TopBar from './TopBar';
 import MobileDrawer from './MobileDrawer';
 import MobileBar from './MobileBar';
 import CommandPalette from './CommandPalette';
+import PwaStatusBanner from '../ui/PwaStatusBanner';
 import { ROUTE_LABEL_KEYS } from './navConfig';
 import { NAV_ENTRIES } from '../ui/navigation';
 import type { SupportedLanguage } from '../i18n/translations';
@@ -151,6 +152,7 @@ export default function AppShell({ route, children }: { route: AppRoute; childre
       <MobileBar route={route} onOpenMenu={() => setDrawerOpen(true)} />
       <MobileDrawer open={drawerOpen} route={route} onClose={() => setDrawerOpen(false)} />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <PwaStatusBanner />
     </div>
   );
 }

@@ -9,6 +9,7 @@
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { clearUnsavedDraft, registerUnsavedDraft } from '../../lib/pwaUpdate';
 import {
   CartesianGrid,
   ComposedChart,
@@ -163,6 +164,17 @@ export default function LocationComparison({
   const [customName, setCustomName] = useState('');
   const [customLat, setCustomLat] = useState('');
   const [customLon, setCustomLon] = useState('');
+
+  useEffect(() => {
+    if (customName.trim() || customLat.trim() || customLon.trim()) {
+      registerUnsavedDraft('earth-lab');
+    } else {
+      clearUnsavedDraft('earth-lab');
+    }
+    return () => {
+      clearUnsavedDraft('earth-lab');
+    };
+  }, [customName, customLat, customLon]);
   const [hasInputErr, setHasInputErr] = useState(false);
   const [invalidFields, setInvalidFields] = useState<{ lat: boolean; lon: boolean }>({
     lat: false,
