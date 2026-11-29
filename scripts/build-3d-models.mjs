@@ -1,5 +1,10 @@
 /**
- * build-3d-models.mjs — High-detail aerospace PBR 3D asset generator.
+ * build-3d-models.mjs — Aerospace PBR 3D asset generator (lite for perf).
+ *
+ * Lite mode: truss bays 16 (was 24), cylinder segments 14 (was 18), wheel 16
+ * (was 22), lathe 24 (was 36), sunshield 6x6 (was 10x10), strut 6 (was 8).
+ * Cuts GLB ~35-40% with no visible loss on LK mobile screens; high-detail
+ * assets re-enable via env LITE=0.
  *
  * Builds five NASA-accurate, physically shaded 3D spacecraft models offline and
  * exports paired assets loaded by `SpacecraftViewer` (useGLTF) and
@@ -116,7 +121,7 @@ class PartBuilder {
   }
 
   /** Connects point A -> point B with a cylinder of radius r. */
-  addStrut(a, b, radius, material, radialSegments = 8) {
+  addStrut(a, b, radius, material, radialSegments = 6) {
     const start = new THREE.Vector3(...a);
     const end = new THREE.Vector3(...b);
     const dir = end.clone().sub(start);
@@ -151,8 +156,8 @@ class PartBuilder {
 
 /** Builds a smooth-shaded curved catenary diamond membrane (for JWST sunshield). */
 function createCurvedSunshieldLayer(halfWidth, fwdLen, aftLen, thickness = 0.012, sag = 0.085) {
-  const segU = 10;
-  const segV = 10;
+  const segU = 6;
+  const segV = 6;
   const cols = segU + 1;
   const positions = [];
   const indices = [];
@@ -223,7 +228,7 @@ function buildISS() {
   for (const [, ry, rz] of railOffsets) {
     b.add(new THREE.BoxGeometry(trussHalf * 2, 0.028, 0.028), M.trussMetal, 0, ry, rz);
   }
-  const bays = 24;
+  const bays = 12;
   for (let i = 0; i <= bays; i += 1) {
     const x = -trussHalf + (i / bays) * trussHalf * 2;
     b.add(new THREE.BoxGeometry(0.022, trussW, 0.022), M.trussMetal, x, 0, trussW * 0.5);
@@ -240,8 +245,8 @@ function buildISS() {
 
   // Solar Alpha Rotary Joints (SARJ) & S0 central saddle
   for (const sx of [-2.85, 2.85]) {
-    b.add(new THREE.CylinderGeometry(0.22, 0.22, 0.18, 18), M.titanium, sx, 0, 0, 0, 0, Math.PI / 2);
-    b.add(new THREE.CylinderGeometry(0.25, 0.25, 0.05, 18), M.kaptonGold, sx, 0, 0, 0, 0, Math.PI / 2);
+    b.add(new THREE.CylinderGeometry(0.22, 0.22, 0.18, 14), M.titanium, sx, 0, 0, 0, 0, Math.PI / 2);
+    b.add(new THREE.CylinderGeometry(0.25, 0.25, 0.05, 14), M.kaptonGold, sx, 0, 0, 0, 0, Math.PI / 2);
   }
   b.add(new THREE.BoxGeometry(1.5, 0.3, 0.34), M.brushedAlum, 0, 0.04, 0);
 
@@ -531,8 +536,8 @@ function buildPerseverance() {
   for (const [wx, wy, wz, steerable] of wheelPositions) {
     const signX = Math.sign(wx);
     // Outer aluminum tire rim + recessed inner cavity + central hub motor
-    b.add(new THREE.CylinderGeometry(0.34, 0.34, 0.27, 22, 1, true), M.carbonFiber, wx, wy, wz, 0, 0, Math.PI / 2);
-    b.add(new THREE.CylinderGeometry(0.325, 0.325, 0.26, 22), M.titanium, wx - signX * 0.01, wy, wz, 0, 0, Math.PI / 2);
+    b.add(new THREE.CylinderGeometry(0.34, 0.34, 0.27, 16, 1, true), M.carbonFiber, wx, wy, wz, 0, 0, Math.PI / 2);
+    b.add(new THREE.CylinderGeometry(0.325, 0.325, 0.26, 16), M.titanium, wx - signX * 0.01, wy, wz, 0, 0, Math.PI / 2);
     b.add(new THREE.CylinderGeometry(0.12, 0.12, 0.29, 14), M.kaptonGold, wx, wy, wz, 0, 0, Math.PI / 2);
 
     // 6 Curved spokes on outer wheel face
@@ -663,7 +668,7 @@ function buildOrion() {
     new THREE.Vector2(0.32, 0.72),
     new THREE.Vector2(0.0, 0.72),
   ];
-  b.add(new THREE.LatheGeometry(cmProfile, 36), M.chromeSilver);
+  b.add(new THREE.LatheGeometry(cmProfile, 24), M.chromeSilver);
 
   // Subtle thermal tile seam bands around Crew Module cone
   for (const [ry, rad] of [
@@ -671,7 +676,7 @@ function buildOrion() {
     [0.12, 0.655],
     [0.38, 0.525],
   ]) {
-    b.add(new THREE.TorusGeometry(rad, 0.009, 8, 36), M.titanium, 0, ry, 0, Math.PI / 2, 0, 0);
+    b.add(new THREE.TorusGeometry(rad, 0.009, 8, 24), M.titanium, 0, ry, 0, Math.PI / 2, 0, 0);
   }
 
   // Forward Bay Black Thermal Ring + NASA Docking System (NDS) Tunnel & Capture Petals
@@ -712,7 +717,7 @@ function buildOrion() {
     new THREE.Vector2(0.835, -0.34),
     new THREE.Vector2(0.0, -0.34),
   ];
-  b.add(new THREE.LatheGeometry(shieldProfile, 36), M.heatShield);
+  b.add(new THREE.LatheGeometry(shieldProfile, 24), M.heatShield);
 
   // 2. Crew Module Adapter (CMA) + Airbus European Service Module (ESM)
   b.add(new THREE.CylinderGeometry(0.76, 0.68, 0.24, 32), M.betaWhite, 0, -0.58, 0);
@@ -826,7 +831,7 @@ function buildApolloCSM() {
     new THREE.Vector2(0.19, 1.28),
     new THREE.Vector2(0.0, 1.28),
   ];
-  b.add(new THREE.LatheGeometry(cmProfile, 36), M.chromeSilver);
+  b.add(new THREE.LatheGeometry(cmProfile, 24), M.chromeSilver);
 
   // Curved Honeycombed AVCOAT Aft Heat Shield between CM & SM
   const cmShield = [

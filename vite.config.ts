@@ -228,6 +228,23 @@ export default defineConfig(({ mode }) => {
               }
             },
             {
+              // 3D/AR models: heavy GLB/USDZ on-demand assets. CacheFirst so
+              // switching spacecraft or re-entering AR is instant on LK mobile
+              // without re-downloading 400-500KB; precache excludes these.
+              urlPattern: ({ url }) => url.pathname.startsWith('/models/'),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'cosmora-3d-models',
+                expiration: {
+                  maxEntries: 20,
+                  maxAgeSeconds: 60 * 60 * 24 * 60 // 60 days
+                },
+                cacheableResponse: {
+                  statuses: [0, 200]
+                }
+              }
+            },
+            {
               // Only image requests belong in this long-lived cache. Matching
               // hostnames also captured NASA JSON and made it stale for 60 days.
               urlPattern: ({ request }) => request.destination === 'image',
