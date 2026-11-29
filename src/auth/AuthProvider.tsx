@@ -230,10 +230,25 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
       }
     };
 
-    void bootstrap();
+    // Defer Supabase config fetch to idle so it never contends with the
+    // hero/API first paint on "/". Home/Explore visitors who never open
+    // workspace/chat pay zero network cost until idle or until they navigate
+    // to an auth-gated route.
+    const schedule = (cb: () => void) => {
+      const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, opts?: { timeout: number }) => number);
+      if (ric) return ric(cb, { timeout: 2500 });
+      return window.setTimeout(cb, 900) as unknown as number;
+    };
+    const cancel = (id: number) => {
+      const cic = (window as any).cancelIdleCallback as undefined | ((id: number) => void);
+      if (cic) return cic(id);
+      clearTimeout(id);
+    };
+    const id = schedule(() => void bootstrap());
 
     return () => {
       mountedRef.current = false;
+      cancel(id as number);
     };
   }, [applySession, createClient, attempt]);
 

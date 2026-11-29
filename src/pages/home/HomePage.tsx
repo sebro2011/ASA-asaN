@@ -8,7 +8,7 @@
  * a hairline, never by a card inside a card.
  */
 
-import React from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { SupportedLanguage } from '../../i18n/translations';
 import type { TabId } from '../../ui/navigation';
@@ -17,9 +17,25 @@ import { navigate } from '../../app/router';
 import { loadApod, loadEarthPreview, loadIss, loadNeo } from './homeData';
 import HomeHero from './Hero';
 import SignalStrip from './SignalStrip';
-import MissionOverview from './MissionOverview';
-import EarthPreview from './EarthPreview';
-import Discovery from './Discovery';
+import { lazyWithRetry } from '../../lib/lazyWithRetry';
+
+const MissionOverview = lazyWithRetry(() => import('./MissionOverview'));
+const EarthPreview = lazyWithRetry(() => import('./EarthPreview'));
+const Discovery = lazyWithRetry(() => import('./Discovery'));
+
+function BelowFoldSkeleton() {
+  return <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8"><div className="h-48 animate-pulse rounded-[18px] bg-surface/60" /></div>;
+}
+function useIdleReady(timeout = 2200): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, opts: { timeout: number }) => number);
+    if (ric) { const id = ric(() => setReady(true), { timeout }); return () => (window as any).cancelIdleCallback?.(id); }
+    const t = setTimeout(() => setReady(true), 700);
+    return () => clearTimeout(t);
+  }, [timeout]);
+  return ready;
+}
 
 export default function HomePage({
   lang,
@@ -37,6 +53,8 @@ export default function HomePage({
   const neo = useApiResource(loadNeo, [], retryOnce);
   const earth = useApiResource(loadEarthPreview, [], retryOnce);
 
+  const belowFoldReady = useIdleReady();
+
   return (
     <div className="pb-4">
       <HomeHero onNavigate={onNavigate} />
@@ -45,17 +63,31 @@ export default function HomePage({
         <SignalStrip apod={apod} iss={iss} neo={neo} earth={earth} />
       </div>
 
-      <div className="mt-16 sm:mt-20">
-        <MissionOverview iss={iss} neo={neo} apod={apod} onNavigate={onNavigate} />
-      </div>
-
-      <div className="mt-16 border-t border-line/60 pt-14 sm:mt-24 sm:pt-20">
-        <EarthPreview resource={earth} onNavigate={onNavigate} />
-      </div>
-
-      <div className="mt-16 border-t border-line/60 pt-14 sm:mt-24 sm:pt-20">
-        <Discovery lang={lang} onNavigate={onNavigate} />
-      </div>
+      {belowFoldReady ? (
+        <>
+          <Suspense fallback={<BelowFoldSkeleton />}>
+            <div className="mt-16 sm:mt-20">
+              <MissionOverview iss={iss} neo={neo} apod={apod} onNavigate={onNavigate} />
+            </div>
+          </Suspense>
+          <Suspense fallback={<BelowFoldSkeleton />}>
+            <div className="mt-16 border-t border-line/60 pt-14 sm:mt-24 sm:pt-20">
+              <EarthPreview resource={earth} onNavigate={onNavigate} />
+            </div>
+          </Suspense>
+          <Suspense fallback={<BelowFoldSkeleton />}>
+            <div className="mt-16 border-t border-line/60 pt-14 sm:mt-24 sm:pt-20">
+              <Discovery lang={lang} onNavigate={onNavigate} />
+            </div>
+          </Suspense>
+        </>
+      ) : (
+        <>
+          <div className="mt-16 sm:mt-20"><BelowFoldSkeleton /></div>
+          <div className="mt-16 border-t border-line/60 pt-14 sm:mt-24 sm:pt-20"><BelowFoldSkeleton /></div>
+          <div className="mt-16 border-t border-line/60 pt-14 sm:mt-24 sm:pt-20"><BelowFoldSkeleton /></div>
+        </>
+      )}
 
       <div className="mx-auto mt-16 max-w-[1400px] px-4 sm:px-6 lg:px-8">
         <div className="relative overflow-hidden rounded-[18px] border border-line bg-[linear-gradient(120deg,rgba(79,141,255,0.12),rgba(94,211,242,0.05)_48%,rgba(3,6,14,0)_100%)] p-6 sm:p-8">
