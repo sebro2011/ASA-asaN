@@ -45,13 +45,24 @@ export default function HomePage({
   onNavigate: (tab: TabId) => void;
 }) {
   const { t } = useTranslation();
-  // One silent retry: these four tiles are the page's honesty statement, and a
-  // single dropped request used to turn a working service into UNAVAILABLE.
   const retryOnce = { retries: 1 } as const;
+  // NASA fetch priority: hero APOD is above-the-fold -> immediate; the other 3 tiles contend
+  // on the same serverless function and are below-hero -> defer to idle so first paint needs
+  // only one concurrent API request instead of 4.
+  const [deferredEnabled, setDeferredEnabled] = useState(false);
+  useEffect(() => {
+    const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, opts: { timeout: number }) => number);
+    if (ric) {
+      const id = ric(() => setDeferredEnabled(true), { timeout: 2400 });
+      return () => (window as any).cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(() => setDeferredEnabled(true), 800);
+    return () => clearTimeout(t);
+  }, []);
   const apod = useApiResource(loadApod, [], retryOnce);
-  const iss = useApiResource(loadIss, [], retryOnce);
-  const neo = useApiResource(loadNeo, [], retryOnce);
-  const earth = useApiResource(loadEarthPreview, [], retryOnce);
+  const iss = useApiResource(loadIss, [], { ...retryOnce, enabled: deferredEnabled });
+  const neo = useApiResource(loadNeo, [], { ...retryOnce, enabled: deferredEnabled });
+  const earth = useApiResource(loadEarthPreview, [], { ...retryOnce, enabled: deferredEnabled });
 
   const belowFoldReady = useIdleReady();
 
