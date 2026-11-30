@@ -68,7 +68,7 @@ const CELESTIAL_TARGETS: Record<CelestialTargetKey, CelestialTargetInfo> = {
       ta: 'வாழ்விட உலகம்'
     },
     // Bundled local NASA Blue Marble + cloud cover textures (zero external CDN dependency)
-    image: '/textures/earth/earth-day-1024.jpg',
+    image: '/textures/earth/earth-day-1024.webp',
     cloudOverlay: '/textures/earth/earth-clouds.webp',
     surfaceKind: 'texture',
     haloColor: 'rgba(56, 189, 248, 0.4)',
