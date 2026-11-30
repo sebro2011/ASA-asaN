@@ -64,8 +64,6 @@ export function normaliseApodMedia<T extends Record<string, unknown>>(record: T)
 
 export type ApodFailureKind = 'network' | 'rate-limited' | 'upstream' | 'shape' | 'degraded';
 
-// Fix 404 for ISS/NEO on cold start (serverless has no lastKnown): add short TTL caches
-// so warm hits serve immediately, and add deterministic simulated fallback for first hit.
 export const issCache = createTtlCache<JsonRecord>({ ttlMs: 45 * 1000, maxEntries: 4 });
 export const solarWeatherCache = createTtlCache<JsonRecord>({ ttlMs: 10 * 60_000, maxEntries: 4 });
 
