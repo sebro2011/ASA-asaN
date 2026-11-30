@@ -39,13 +39,24 @@ import {
   SPACECRAFT_CATALOG,
 } from '../../three/spacecraftCatalog';
 
-// Previously preloaded all 4 remaining spacecraft on idle (2MB on idle). That
-// competed with the active model's fetch and wasted LK mobile data. Now we
-// only preload the next likely model on explicit user hover/selection — no
-// automatic idle prefetch. This saves ~1.5-2MB on first 3D open.
-// (Keep the hook as no-op for API compat; call sites can be removed later.)
-function usePreloadSpacecraft(_activeGlb: string) {
-  // no-op — disabled to fix slow load from heavy 3D models
+// Warm remaining models during browser idle time so switching craft is fast
+// without competing with the active spacecraft's initial fetch/decode.
+function usePreloadSpacecraft(activeGlb: string) {
+  useEffect(() => {
+    const others = SPACECRAFT_CATALOG.map(({ glb }) => glb).filter((glb) => glb !== activeGlb);
+    if (others.length === 0) return undefined;
+
+    const preloadRemaining = () => {
+      others.forEach((glb) => useGLTF.preload(glb, false, false));
+    };
+
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(preloadRemaining, { timeout: 2000 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const timer = setTimeout(preloadRemaining, 600);
+    return () => clearTimeout(timer);
+  }, [activeGlb]);
 }
 
 function SpacecraftModel({
