@@ -104,6 +104,9 @@ export default defineConfig(({ mode }) => {
             'pwa-192x192.png',
             // Heavyweight on-demand 3D, AR, mapping, charting & syntax-highlighting chunks
             // (cached immediately on first use via `cosmora-ondemand-assets` CacheFirst below).
+            // P0-A: vendor-supabase (216 KB) is dynamically imported via getCloudClient() only
+            // when workspace/auth/community routes need it — never on initial home load.
+            // Exclude from precache so home avoids 216 KB parse; runtimeCaching still caches it 30d.
             'assets/three.module-*.js',
             'assets/model-viewer-*.js',
             'assets/Space3DViewer-*.js',
@@ -118,6 +121,7 @@ export default defineConfig(({ mode }) => {
             'assets/Globe3D-*.js',
             'assets/BarChart-*.js',
             'assets/leaflet-src-*.js',
+            'assets/vendor-supabase-*.js',
             'assets/vendor-highlight-*.js',
             'assets/vendor-markdown-*.js',
             'assets/vendor-recharts-*.js',

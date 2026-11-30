@@ -39,24 +39,16 @@ import {
   SPACECRAFT_CATALOG,
 } from '../../three/spacecraftCatalog';
 
-// Warm remaining models during browser idle time so switching craft is fast
-// without competing with the active spacecraft's initial fetch/decode.
-function usePreloadSpacecraft(activeGlb: string) {
-  useEffect(() => {
-    const others = SPACECRAFT_CATALOG.map(({ glb }) => glb).filter((glb) => glb !== activeGlb);
-    if (others.length === 0) return undefined;
-
-    const preloadRemaining = () => {
-      others.forEach((glb) => useGLTF.preload(glb, false, false));
-    };
-
-    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(preloadRemaining, { timeout: 2000 });
-      return () => window.cancelIdleCallback?.(id);
-    }
-    const timer = setTimeout(preloadRemaining, 600);
-    return () => clearTimeout(timer);
-  }, [activeGlb]);
+// P0-B: Spacecraft preload disabled — keep high-detail quality, load on demand only.
+// Previously this warmed 4 remaining GLBs via requestIdleCallback(timeout:2000) / 600ms
+// which contended with HomePage's idle NASA window (2.4s) and added ~760KB background
+// transfer on every 3D viewer open. Now only the active model (via useGLTF) loads.
+// Switching craft still benefits from browser HTTP cache + Workbox CacheFirst for /assets
+// and three.js GLB caching (useGLTF cache), without speculative network contention.
+// Quality preserved: all 5 GLBs remain high-detail (ISS 519KB etc.).
+function usePreloadSpacecraft(_activeGlb: string) {
+  // Intentionally no-op — models load only when user opens viewer / selects craft.
+  // See docs/reports/COSMORA_PERFORMANCE_DIAGNOSIS.md P0-2 / P1-2.
 }
 
 function SpacecraftModel({
