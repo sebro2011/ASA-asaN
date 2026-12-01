@@ -23,7 +23,7 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 
 export type NewsTopic = 'all' | 'missions' | 'universe' | 'earth';
-export type NewsSourceId = 'spaceflight' | 'gnews' | 'newsapi' | 'guardian';
+export type NewsSourceId = 'spaceflight' | 'gnews' | 'newsapi' | 'guardian' | 'nasa' | 'esa';
 
 export interface NewsItem {
   id: string;
@@ -316,6 +316,12 @@ async function fetchGuardian(topic: NewsTopic, query: string, limit: number): Pr
   });
 }
 
+/* Keyless RSS feeds from the agencies themselves. Read-only; no key needed. */
+const RSS_FEEDS = [
+  { id: 'nasa' as const, label: 'NASA', url: 'https://www.nasa.gov/feed/', docs: 'https://www.nasa.gov/rss-feeds/' },
+  { id: 'esa' as const, label: 'ESA', url: 'https://www.esa.int/rssfeed/Our_Activities', docs: 'https://www.esa.int/Public_Affairs/RSS_feeds' },
+];
+
 const NEWS_SOURCES: NewsSource[] = [
   {
     id: 'spaceflight',
@@ -346,6 +352,13 @@ const NEWS_SOURCES: NewsSource[] = [
     docs: 'https://open-platform.theguardian.com/documentation/',
     fetch: fetchGuardian,
   },
+  ...RSS_FEEDS.map((feed): NewsSource => ({
+    id: feed.id,
+    label: feed.label,
+    envVar: null,
+    docs: feed.docs,
+    fetch: (topic, query, limit) => fetchRss(feed.id, feed.url, topic, query, limit),
+  })),
 ];
 
 /**
@@ -384,6 +397,62 @@ export function newsSourceInventory() {
       configured: true,
     },
   ];
+}
+
+/* ------------------------------------------------------------------ RSS */
+
+const RSS_ITEM_LIMIT = 60;
+
+/** Pulls a text field out of one RSS <item>, unwrapping CDATA and entities. */
+function rssField(item: string, tag: string): string {
+  const match = item.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`));
+  if (!match) return '';
+  return match[1].replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, '$1').trim();
+}
+
+export function parseRssFeed(xml: string, sourceId: NewsSourceId, sourceLabel: string): NewsItem[] {
+  const items = xml.match(/<item[\s>][\s\S]*?<\/item>/g) || [];
+  return items.slice(0, RSS_ITEM_LIMIT).flatMap((item): NewsItem[] => {
+    const title = capped(stripHtml(rssField(item, 'title')), 300);
+    const url = httpUrl(stripHtml(rssField(item, 'link')));
+    if (!url || !title) return [];
+    const summary = capped(stripHtml(rssField(item, 'description')), 600);
+    const enclosure = item.match(/<enclosure[^>]*url="([^"]+)"/)?.[1] ?? null;
+    return [{
+      id: articleId(sourceId, url),
+      title,
+      summary,
+      url,
+      imageUrl: httpUrl(enclosure),
+      sourceId,
+      sourceLabel,
+      publishedAt: isoDate(rssField(item, 'pubDate')),
+      kind: 'news',
+    }];
+  });
+}
+
+/** Keeps items whose title or summary mentions a topic or query word. */
+function rssMatches(item: NewsItem, term: string): boolean {
+  const words = term.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 3);
+  if (words.length === 0) return true;
+  const haystack = `${item.title} ${item.summary}`.toLowerCase();
+  return words.some((word) => haystack.includes(word));
+}
+
+async function fetchRss(
+  sourceId: NewsSourceId,
+  feedUrl: string,
+  topic: NewsTopic,
+  query: string,
+  limit: number,
+): Promise<NewsItem[]> {
+  const label = RSS_FEEDS.find((feed) => feed.id === sourceId)?.label ?? sourceId;
+  const xml = await getText(feedUrl, { Accept: 'application/rss+xml, application/xml;q=0.9' });
+  const term = query || TOPICS[topic];
+  return parseRssFeed(xml, sourceId, label)
+    .filter((item) => rssMatches(item, term))
+    .slice(0, limit);
 }
 
 /* ----------------------------------------------------------------- arXiv */
