@@ -12,7 +12,7 @@ import { ArrowUpRight, Plus, X } from 'lucide-react';
 import { Link } from './router';
 import type { AppRoute } from './router';
 import { NovaWordmark } from './Brand';
-import { ACCOUNT_NAV, EXPLORE_NAV, WORKSPACE_NAV } from './navConfig';
+import { ACCOUNT_NAV, navSections, type WorkspaceNavItem } from './navConfig';
 import { useBodyScrollLock, useEscape, useFocusTrap } from './hooks';
 import ThemeOptions from './ThemeOptions';
 import { NAV_ENTRIES, NAV_GROUPS } from '../ui/navigation';
@@ -55,7 +55,7 @@ export default function MobileDrawer({ open, route, onClose }: MobileDrawerProps
         style={{ animation: 'nova-drawer-in 200ms cubic-bezier(.16,1,.3,1)' }}
       >
         <div className="flex h-14 items-center justify-between gap-2 border-b border-ws-line px-3">
-          <Link to="/" className="rounded-lg" onClick={onClose} aria-label="COSMORA — Home">
+          <Link to="/" className="rounded-lg" onClick={onClose} aria-label="NOVA AI Space Science — Home">
             <NovaWordmark />
           </Link>
           <button
@@ -82,47 +82,39 @@ export default function MobileDrawer({ open, route, onClose }: MobileDrawerProps
             <span className="nova-nav-item__flag">3D</span>
           </Link>
 
-          <ul className="flex list-none flex-col gap-0.5 p-0">
-            {WORKSPACE_NAV.map((item) => {
-              const Icon = item.icon;
-              const active = route.name === item.route;
-              return (
-                <li key={item.id}>
-                  <Link
-                    to={item.href}
-                    onClick={onClose}
-                    className={linkClass}
-                    aria-current={active ? 'page' : undefined}
-                  >
-                    <span className="nova-nav-item__icon" aria-hidden="true">
-                      <Icon size={17} strokeWidth={active ? 2 : 1.75} />
-                    </span>
-                    <span className="nova-nav-item__label">{t(item.labelKey)}</span>
-                    {item.status === 'planned' ? (
-                      <span className="nova-nav-item__flag">{t('wsPlannedFlag')}</span>
-                    ) : null}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-
-          <p className="nova-nav-section">{t('wsExplore')}</p>
-          <ul className="flex list-none flex-col gap-0.5 p-0">
-            <li>
-              <Link
-                to={EXPLORE_NAV.href}
-                onClick={onClose}
-                className={linkClass}
-                aria-current={route.name === 'explore' ? 'page' : undefined}
-              >
-                <span className="nova-nav-item__icon" aria-hidden="true">
-                  <EXPLORE_NAV.icon size={17} strokeWidth={1.9} />
-                </span>
-                <span className="nova-nav-item__label">{t(EXPLORE_NAV.labelKey)}</span>
-              </Link>
-            </li>
-          </ul>
+          {navSections()
+            .filter((section) => section.id !== 'account')
+            .map((section) => (
+              <section key={section.id} aria-labelledby={`nova-drawer-sec-${section.id}`}>
+                <h2 id={`nova-drawer-sec-${section.id}`} className="nova-nav-section">
+                  {t(section.labelKey)}
+                </h2>
+                <ul className="flex list-none flex-col gap-0.5 p-0">
+                  {section.items.map((item: WorkspaceNavItem) => {
+                    const Icon = item.icon;
+                    const active = route.name === item.route;
+                    return (
+                      <li key={item.id}>
+                        <Link
+                          to={item.href}
+                          onClick={onClose}
+                          className={linkClass}
+                          aria-current={active ? 'page' : undefined}
+                        >
+                          <span className="nova-nav-item__icon" aria-hidden="true">
+                            <Icon size={17} strokeWidth={active ? 2 : 1.75} />
+                          </span>
+                          <span className="nova-nav-item__label">{t(item.labelKey)}</span>
+                          {item.status === 'planned' ? (
+                            <span className="nova-nav-item__flag">{t('wsPlannedFlag')}</span>
+                          ) : null}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
 
           <p className="nova-nav-section">{t('wsDestinations')}</p>
           <ul className="flex list-none flex-col gap-0.5 p-0">
@@ -162,7 +154,7 @@ export default function MobileDrawer({ open, route, onClose }: MobileDrawerProps
           </div>
 
           <div className="mt-4 border-t border-ws-line pt-2">
-            <ul className="flex list-none flex-col gap-0.5 p-0">
+            <ul className="flex list-none flex-col gap-0.5 p-0" aria-label={t('navSecAccount')}>
               {ACCOUNT_NAV.map((item) => {
                 const Icon = item.icon;
                 return (

@@ -63,7 +63,7 @@ export default function LanguageMenu({ compact = false }: { compact?: boolean })
         className="nova-btn nova-btn--ghost"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`${t('wsLanguage')}: ${current.native}`}
+        aria-label={`${current.short} ${t('wsLanguage')}: ${current.native}`}
         onClick={() => setOpen((value) => !value)}
         style={{ height: '2rem', paddingInline: compact ? '0.5rem' : '0.625rem', gap: '0.375rem' }}
       >

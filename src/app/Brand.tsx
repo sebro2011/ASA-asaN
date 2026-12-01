@@ -58,10 +58,12 @@ export function NovaWordmark({
             <span className="text-[14.5px] font-semibold leading-none tracking-[-0.02em] text-ws-text">
               NOVA
             </span>
+            {' '}
             <span className="text-[14.5px] font-semibold leading-none tracking-[-0.01em] text-ws-accent-ink">
               AI
             </span>
           </span>
+          {' '}
           {showTag ? (
             <span className="mt-1 block truncate font-mono text-[8.5px] uppercase tracking-[0.18em] text-ws-text-3">
               Space Science

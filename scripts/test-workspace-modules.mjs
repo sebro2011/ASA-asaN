@@ -414,3 +414,34 @@ test('module copy exists in English, Sinhala and Tamil', async () => {
     for (const lang of ['en', 'si', 'ta']) assert.ok(workspaceCopy[lang][key], `${key} missing in ${lang}`);
   }
 });
+
+test('navigation: seven sections, each destination in exactly one section', async () => {
+  const nav = await import('../src/app/navConfig.ts');
+  assert.equal(nav.NAV_SECTIONS.length, 7, 'there are seven navigation sections');
+  assert.deepEqual(
+    nav.NAV_SECTIONS.map((section) => section.id),
+    ['home', 'explore', 'lab', 'nova', 'modules', 'guardian', 'account'],
+  );
+
+  const placed = nav.NAV_SECTIONS.flatMap((section) => section.itemIds);
+  const destinations = [...nav.WORKSPACE_NAV, nav.EXPLORE_NAV, ...nav.ACCOUNT_NAV].map((item) => item.id);
+  assert.equal(new Set(placed).size, placed.length, 'no destination appears in two sections');
+  assert.deepEqual([...placed].sort(), [...destinations].sort(), 'every destination is in a section, and no section names an unknown one');
+
+  // Resolving the sections must not throw, and must keep each route reachable.
+  const resolved = nav.navSections();
+  for (const section of resolved) {
+    assert.ok(section.items.length > 0, `section ${section.id} is not empty`);
+    for (const item of section.items) assert.ok(item.href.startsWith('/'), `${item.id} has a route`);
+  }
+});
+
+test('navigation: section headings exist in English, Sinhala and Tamil', async () => {
+  const nav = await import('../src/app/navConfig.ts');
+  const { workspaceCopy } = await import('../src/i18n/workspaceCopy.ts');
+  for (const section of nav.NAV_SECTIONS) {
+    for (const lang of ['en', 'si', 'ta']) {
+      assert.ok(workspaceCopy[lang][section.labelKey], `${section.labelKey} missing in ${lang}`);
+    }
+  }
+});

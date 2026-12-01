@@ -1,0 +1,614 @@
+{
+  "schema": "cosmora-experiment-passport/1",
+  "generatedAt": "2026-11-30T00:00:00.000Z",
+  "experiment": {
+    "id": "exp-d5987d94def8b9cb",
+    "name": "Longer run",
+    "scenarioId": "baseline.1",
+    "parentScenarioId": "baseline",
+    "lineage": [
+      "baseline",
+      "baseline.1"
+    ],
+    "note": ""
+  },
+  "inputs": {
+    "engineVersion": "cosmora-reality-fork/0.1.0",
+    "baseline": {
+      "id": "baseline-solar-synthetic-v1",
+      "label": "Inner and outer planets — synthetic circular baseline",
+      "system": "solar-synthetic",
+      "epoch": "2000-01-01T12:00:00Z",
+      "frame": "barycentric-ecliptic-J2000",
+      "timeScale": "TDB",
+      "units": {
+        "length": "m",
+        "time": "s",
+        "mass": "kg",
+        "velocity": "m/s"
+      },
+      "source": {
+        "name": "COSMORA synthetic circular approximation (no ephemeris retrieved)",
+        "url": null,
+        "retrieval": "Not retrieved. Derived in-engine from mean semi-major axes; see knownUncertainties."
+      },
+      "sourceTimestamp": null,
+      "dataQuality": "synthetic-demonstration",
+      "knownUncertainties": [
+        "Positions and velocities are coplanar circular-orbit approximations from mean semi-major axes. They are not an ephemeris and omit eccentricity, inclination and true orbital phases.",
+        "Initial phase angles are a synthetic choice (default 0°). They do not represent the real configuration on any date.",
+        "The epoch label is nominal. No observation time is implied.",
+        "Masses are derived from GM/G with G = 6.6743e-11 m³ kg⁻¹ s⁻² (CODATA 2018); G itself carries a relative uncertainty of about 2.2e-5."
+      ],
+      "bodies": [
+        {
+          "id": "sun",
+          "name": "Sun",
+          "mass_kg": 1.9884098713123476e+30,
+          "radius_m": 695700000,
+          "position_m": [
+            -522876.11397620745,
+            0,
+            0
+          ],
+          "velocity_mps": [
+            0,
+            -0.09724455920217882,
+            0
+          ],
+          "provenance": {
+            "mass": "observed-constant",
+            "radius": "observed-constant",
+            "state": "derived"
+          }
+        },
+        {
+          "id": "earth",
+          "name": "Earth",
+          "mass_kg": 5.972168399787245e+24,
+          "radius_m": 6371000,
+          "position_m": [
+            149597738274.32852,
+            0,
+            0
+          ],
+          "velocity_mps": [
+            0,
+            29784.60044968615,
+            0
+          ],
+          "provenance": {
+            "mass": "observed-constant",
+            "radius": "observed-constant",
+            "state": "derived"
+          }
+        },
+        {
+          "id": "mars",
+          "name": "Mars",
+          "mass_kg": 6.41690901158174e+23,
+          "radius_m": 3389500,
+          "position_m": [
+            227943299551.45908,
+            0,
+            0
+          ],
+          "velocity_mps": [
+            0,
+            24129.050007067504,
+            0
+          ],
+          "provenance": {
+            "mass": "observed-constant",
+            "radius": "observed-constant",
+            "state": "derived"
+          }
+        }
+      ]
+    },
+    "lineage": [
+      "baseline",
+      "baseline.1"
+    ],
+    "modifications": [
+      {
+        "kind": "duration",
+        "value": 90,
+        "unit": "day"
+      }
+    ],
+    "explanations": [
+      "Simulated duration set to 90 day (= 7776000 s)."
+    ],
+    "bodies": [
+      {
+        "id": "sun",
+        "name": "Sun",
+        "mass_kg": 1.9884098713123476e+30,
+        "radius_m": 695700000,
+        "position_m": [
+          -522876.11397620745,
+          0,
+          0
+        ],
+        "velocity_mps": [
+          0,
+          -0.09724455920217882,
+          0
+        ]
+      },
+      {
+        "id": "earth",
+        "name": "Earth",
+        "mass_kg": 5.972168399787245e+24,
+        "radius_m": 6371000,
+        "position_m": [
+          149597738274.32852,
+          0,
+          0
+        ],
+        "velocity_mps": [
+          0,
+          29784.60044968615,
+          0
+        ]
+      },
+      {
+        "id": "mars",
+        "name": "Mars",
+        "mass_kg": 6.41690901158174e+23,
+        "radius_m": 3389500,
+        "position_m": [
+          227943299551.45908,
+          0,
+          0
+        ],
+        "velocity_mps": [
+          0,
+          24129.050007067504,
+          0
+        ]
+      }
+    ],
+    "settings": {
+      "integrator": "velocity-verlet",
+      "duration_s": 7776000,
+      "timeStep_s": 86400,
+      "sampleCount": 400,
+      "closeApproachThreshold_m": 7479893535,
+      "steps": 90,
+      "effectiveTimeStep_s": 86400
+    }
+  },
+  "inputChecksumSha256": "d5987d94def8b9cb071dcf5df2cfdb450887937b0536f6fb950b1d2433f6e013",
+  "physics": {
+    "model": "Newtonian N-body, point masses",
+    "equation": "a_i = G · Σ_{j≠i} m_j (r_j − r_i) / |r_j − r_i|³",
+    "integrator": "velocity Verlet (kick–drift–kick), second order, symplectic",
+    "requestedTimeStep_s": 86400,
+    "effectiveTimeStep_s": 86400,
+    "steps": 90,
+    "referenceFrame": "barycentric-ecliptic-J2000",
+    "timeScale": "TDB",
+    "units": {
+      "length": "m",
+      "time": "s",
+      "mass": "kg",
+      "velocity": "m/s"
+    },
+    "assumptions": [
+      "Point masses with Newtonian gravity only; forces are pairwise and central.",
+      "The modelled bodies are the complete system: no unmodelled perturbers.",
+      "The barycentre is at rest at the origin at the epoch (momentum removed at creation).",
+      "Positions are simulation coordinates in the declared frame; no light-time or observer geometry."
+    ],
+    "unsupportedEffects": [
+      "General relativity (e.g. Mercury perihelion precession, ~43 arcsec per century, is absent).",
+      "Planetary oblateness (J2 and higher gravitational harmonics).",
+      "Radiation pressure, solar wind, Poynting–Robertson and Yarkovsky effects.",
+      "Atmospheric drag and any other non-gravitational force.",
+      "Tides, rotation-dependent effects and body shape (bodies are point masses).",
+      "Light-time and aberration: the output is in simulation coordinates, not observer coordinates.",
+      "Bodies that are not in the input state (no implicit moons, asteroids or spacecraft)."
+    ],
+    "randomSeed": null,
+    "randomSeedNote": "Not applicable: the engine is deterministic and uses no random numbers, so no seed is recorded."
+  },
+  "outputs": {
+    "summary": {
+      "maxEnergyRelativeDrift": 1.009964395823916e-8,
+      "maxAngularMomentumRelativeDrift": 1.4439877669787109e-15,
+      "maxLinearMomentumRatio": 5.168810885263391e-16,
+      "minPairSeparation_m": 78345561277.13055,
+      "minPairSeparationRatio": 213.08138514543757,
+      "minPair": [
+        "earth",
+        "mars"
+      ]
+    },
+    "finalState": {
+      "positions_m": [
+        [
+          -60177.16529000489,
+          -503174.2908917975,
+          0
+        ],
+        [
+          3383342738.0711455,
+          149570336734.46445,
+          0
+        ],
+        [
+          154982682043.31024,
+          167148214529.99957,
+          0
+        ]
+      ],
+      "velocities_mps": [
+        [
+          0.09513817097667958,
+          -0.007323933292987023,
+          0
+        ],
+        [
+          -29774.760992749765,
+          675.7099341067096,
+          0
+        ],
+        [
+          -17693.55241911849,
+          16405.917119462505,
+          0
+        ]
+      ]
+    },
+    "comparison": {
+      "comparableSamples": 61,
+      "tStart_s": 0,
+      "tEnd_s": 5184000,
+      "divergenceThreshold_m": 1495978707,
+      "bodies": [
+        {
+          "id": "sun",
+          "maxPositionDiff_m": 0,
+          "finalPositionDiff_m": 0,
+          "finalPositionDiff_AU": 0,
+          "finalVelocityDiff_mps": 0,
+          "divergenceTime_s": null
+        },
+        {
+          "id": "earth",
+          "maxPositionDiff_m": 0,
+          "finalPositionDiff_m": 0,
+          "finalPositionDiff_AU": 0,
+          "finalVelocityDiff_mps": 0,
+          "divergenceTime_s": null
+        },
+        {
+          "id": "mars",
+          "maxPositionDiff_m": 0,
+          "finalPositionDiff_m": 0,
+          "finalPositionDiff_AU": 0,
+          "finalVelocityDiff_mps": 0,
+          "divergenceTime_s": null
+        }
+      ],
+      "series": {
+        "t_s": [
+          0,
+          86400,
+          172800,
+          259200,
+          345600,
+          432000,
+          518400,
+          604800,
+          691200,
+          777600,
+          864000,
+          950400,
+          1036800,
+          1123200,
+          1209600,
+          1296000,
+          1382400,
+          1468800,
+          1555200,
+          1641600,
+          1728000,
+          1814400,
+          1900800,
+          1987200,
+          2073600,
+          2160000,
+          2246400,
+          2332800,
+          2419200,
+          2505600,
+          2592000,
+          2678400,
+          2764800,
+          2851200,
+          2937600,
+          3024000,
+          3110400,
+          3196800,
+          3283200,
+          3369600,
+          3456000,
+          3542400,
+          3628800,
+          3715200,
+          3801600,
+          3888000,
+          3974400,
+          4060800,
+          4147200,
+          4233600,
+          4320000,
+          4406400,
+          4492800,
+          4579200,
+          4665600,
+          4752000,
+          4838400,
+          4924800,
+          5011200,
+          5097600,
+          5184000
+        ],
+        "maxPositionDiff_m": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "energyDifference_J": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "angularMomentumDifference": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "energy": {
+        "baselineFinalRelativeDrift": 5.08789130374071e-9,
+        "forkFinalRelativeDrift": 5.08789130374071e-9
+      },
+      "limitations": [
+        "Only samples present in both runs are compared; no interpolation is performed.",
+        "Divergence time is the first comparable sample above the threshold, so it is quantised by the sample spacing.",
+        "The threshold is a presentation choice, not a physical boundary."
+      ]
+    },
+    "outputChecksumSha256": "9879e4c908e9ae4c47da42e3ddbbdd9572f68376f50c98b29b87210810874257"
+  },
+  "verification": {
+    "status": "pass",
+    "checks": [
+      {
+        "id": "energy-drift",
+        "description": "Maximum relative energy drift over the run",
+        "measured": 1.009964395823916e-8,
+        "tolerance": 0.0001,
+        "status": "pass",
+        "basis": "Engineering acceptance threshold for velocity Verlet at the given step (see DEFAULT_TOLERANCES)."
+      },
+      {
+        "id": "momentum-drift",
+        "description": "Maximum change of total linear momentum from the scenario’s initial value, relative to Σm|v|",
+        "measured": 5.206988417872649e-16,
+        "tolerance": 1e-9,
+        "status": "pass",
+        "basis": "Pairwise forces conserve total momentum exactly; only round-off should remain. Measured against this scenario’s own P(0), so a deliberate velocity change does not count as drift."
+      },
+      {
+        "id": "angular-momentum-drift",
+        "description": "Maximum relative angular-momentum drift over the run",
+        "measured": 1.4439877669787109e-15,
+        "tolerance": 0.0001,
+        "status": "pass",
+        "basis": "Central pairwise forces conserve angular momentum; the drift measures integration error."
+      }
+    ],
+    "convergence": null,
+    "note": "All checks passed within their declared tolerances."
+  },
+  "uncertainty": {
+    "status": "not-evaluated",
+    "note": "No input uncertainties are attached to the synthetic baseline, so no Monte Carlo or confidence statement is made."
+  },
+  "limitations": [
+    "The built-in solar baseline is a synthetic circular approximation, not an ephemeris.",
+    "Results are Newtonian predictions for the stated system; they are not observations.",
+    "General relativity (e.g. Mercury perihelion precession, ~43 arcsec per century, is absent).",
+    "Planetary oblateness (J2 and higher gravitational harmonics).",
+    "Radiation pressure, solar wind, Poynting–Robertson and Yarkovsky effects.",
+    "Atmospheric drag and any other non-gravitational force.",
+    "Tides, rotation-dependent effects and body shape (bodies are point masses).",
+    "Light-time and aberration: the output is in simulation coordinates, not observer coordinates.",
+    "Bodies that are not in the input state (no implicit moons, asteroids or spacecraft).",
+    "Positions and velocities are coplanar circular-orbit approximations from mean semi-major axes. They are not an ephemeris and omit eccentricity, inclination and true orbital phases.",
+    "Initial phase angles are a synthetic choice (default 0°). They do not represent the real configuration on any date.",
+    "The epoch label is nominal. No observation time is implied.",
+    "Masses are derived from GM/G with G = 6.6743e-11 m³ kg⁻¹ s⁻² (CODATA 2018); G itself carries a relative uncertainty of about 2.2e-5."
+  ],
+  "engineVersion": "cosmora-reality-fork/0.1.0",
+  "disclaimer": "This is a model prediction produced by a documented engine. A valid checksum shows the file was not altered; it does not show the physics is correct."
+}

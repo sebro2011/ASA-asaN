@@ -16,6 +16,22 @@ older phase reports are kept for provenance and are marked at the top of the fil
 | [`API_STATUS_REPORT.md`](API_STATUS_REPORT.md) | Every route: source, cache, failure mode, live status |
 | [`DEVELOPMENT_CHANGELOG.md`](DEVELOPMENT_CHANGELOG.md) | Dated changes with their verification |
 
+## COSMORA V3 (in progress)
+
+| Document | Contents |
+| --- | --- |
+| [`reports/COSMORA_V3_PHASE_0_BASELINE_AUDIT.md`](reports/COSMORA_V3_PHASE_0_BASELINE_AUDIT.md) | Git state, architecture, routes, baseline test results on the untouched base commit |
+| [`reports/COSMORA_V3_PRIOR_ART_AND_NOVELTY_REPORT.md`](reports/COSMORA_V3_PRIOR_ART_AND_NOVELTY_REPORT.md) | Verified prior art (REBOUND, NASA SPICE, OpenSpace, NASA Eyes, JPL fair use), what is and is not claimed, what is not yet investigated |
+| [`reports/COSMORA_V3_ARCHITECTURE.md`](reports/COSMORA_V3_ARCHITECTURE.md) | Reality-Fork engine design, scenario lifecycle, experiment passport model, verification design; built vs planned |
+| [`reports/COSMORA_V3_FINAL_ENGINEERING_REPORT.md`](reports/COSMORA_V3_FINAL_ENGINEERING_REPORT.md) | What this milestone delivered, what was tested, measured results, known issues and incomplete work |
+| [`reports/COSMORA_V3_PHASE_11_1_SCIENCE_REVIEW.md`](reports/COSMORA_V3_PHASE_11_1_SCIENCE_REVIEW.md) | JPL check of Reality-Fork constants; Mars and Jupiter semi-major axes, Jupiter and Mars GM and Mercury radius corrected |
+| [`reports/COSMORA_V3_PHASE_11_2_SECURITY_REVIEW.md`](reports/COSMORA_V3_PHASE_11_2_SECURITY_REVIEW.md) | NASA key classification (secret), where it is read, client-bundle verification, findings |
+| [`reports/COSMORA_V3_PHASE_11_IMPLEMENTATION_REPORT.md`](reports/COSMORA_V3_PHASE_11_IMPLEMENTATION_REPORT.md) | Phase 11 implementation: baseline selector, fork/passport logic, engine-driven 3D, seven-section navigation, lazy-route fix |
+| [`reports/COSMORA_V3_PHASE_11_FINAL_QA.md`](reports/COSMORA_V3_PHASE_11_FINAL_QA.md) | Phase 11 final QA: WebGL/reduced-motion, Lighthouse and accessibility findings, SI/TA review, passport tamper results, open risks |
+| [`reports/COSMORA_V3_PHASE_11_11_REMEDIATION_REPORT.md`](reports/COSMORA_V3_PHASE_11_11_REMEDIATION_REPORT.md) | Phase 11.11 remediation of the Phase 11 QA findings |
+| [`reports/COSMORA_V3_PHASE_11_12_FINAL_QA_REPORT.md`](reports/COSMORA_V3_PHASE_11_12_FINAL_QA_REPORT.md) | Phase 11.12 final integrity, accessibility and release-readiness QA: passport comparison schema v2, test classification, SI/TA, sign-off recommendation |
+| [`reports/COSMORA_V3_PHASE_11_13_FINAL_CLOSURE_REPORT.md`](reports/COSMORA_V3_PHASE_11_13_FINAL_CLOSURE_REPORT.md) | Phase 11.13 final closure QA: primary-button contrast fix, keyboard and announcement checks, screen-reader status, build protected-file issue, recommendation B
+
 ## Architecture and operations
 
 | Document | Contents |

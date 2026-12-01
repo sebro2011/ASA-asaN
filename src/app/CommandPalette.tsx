@@ -38,7 +38,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
   const [activeIndex, setActiveIndex] = useState(0);
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const lang = ((i18n.language || 'en').slice(0, 2) as 'en' | 'si' | 'ta') || 'en';
 
   useFocusTrap(open, panelRef);
@@ -246,69 +246,68 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
           <kbd className="nova-kbd shrink-0">esc</kbd>
         </div>
 
-        <ul
+        {/*
+          ARIA structure: listbox > group > option. Group headings are labelled
+          groups, not list items, so a screen reader announces "Workspace, group,
+          3 items" and each option is a direct child of its group. The listbox is
+          always rendered so aria-controls always resolves.
+        */}
+        <div
           id="nova-command-list"
           ref={listRef}
           role="listbox"
           aria-label={t('wsCommandTitle')}
           className="max-h-[min(60dvh,26rem)] list-none overflow-y-auto overscroll-contain p-1.5"
         >
-          {flat.length === 0 ? (
-            <li className="px-3 py-6 text-center text-[12.5px] text-ws-text-3">{t('wsCommandEmpty')}</li>
-          ) : (
-            grouped.map((section) =>
-              section.items.length === 0 ? null : (
-                <li key={section.group}>
-                  <p className="nova-nav-section">{groupLabels[section.group]}</p>
-                  <ul className="list-none p-0">
-                    {section.items.map((command) => {
-                      runningIndex += 1;
-                      const index = runningIndex;
-                      const active = index === activeIndex;
-                      const Icon = command.icon;
-                      return (
-                        <li key={command.id}>
-                          <button
-                            type="button"
-                            id={`nova-cmd-${command.id}`}
-                            data-index={index}
-                            role="option"
-                            aria-selected={active}
-                            onMouseMove={() => setActiveIndex(index)}
-                            onClick={command.run}
-                            className="nova-nav-item"
-                            style={{
-                              background: active
-                                ? 'color-mix(in srgb, var(--color-ws-accent) 16%, transparent)'
-                                : undefined,
-                              color: active ? 'var(--color-ws-text)' : undefined,
-                            }}
-                          >
-                            {Icon ? (
-                              <span className="nova-nav-item__icon" aria-hidden="true">
-                                <Icon size={16} strokeWidth={1.8} />
-                              </span>
-                            ) : null}
-                            <span className="nova-nav-item__label">{command.label}</span>
-                            {command.flag ? <span className="nova-nav-item__flag">{command.flag}</span> : null}
-                            {active ? (
-                              <CornerDownLeft
-                                size={13}
-                                strokeWidth={1.8}
-                                aria-hidden="true"
-                                className="shrink-0 text-ws-text-3"
-                              />
-                            ) : null}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </li>
-              ),
-            )
+          {grouped.map((section) =>
+            section.items.length === 0 ? null : (
+              <div key={section.group} role="group" aria-labelledby={`nova-cmd-group-${section.group}`}>
+                <p id={`nova-cmd-group-${section.group}`} role="presentation" className="nova-nav-section">
+                  {groupLabels[section.group]}
+                </p>
+                {section.items.map((command) => {
+                  runningIndex += 1;
+                  const index = runningIndex;
+                  const active = index === activeIndex;
+                  const Icon = command.icon;
+                  return (
+                    <button
+                      key={command.id}
+                      type="button"
+                      id={`nova-cmd-${command.id}`}
+                      data-index={index}
+                      role="option"
+                      aria-selected={active}
+                      onMouseMove={() => setActiveIndex(index)}
+                      onClick={command.run}
+                      className="nova-nav-item"
+                      style={{
+                        background: active ? 'color-mix(in srgb, var(--color-ws-accent) 16%, transparent)' : undefined,
+                        color: active ? 'var(--color-ws-text)' : undefined,
+                      }}
+                    >
+                      {Icon ? (
+                        <span className="nova-nav-item__icon" aria-hidden="true">
+                          <Icon size={16} strokeWidth={1.8} />
+                        </span>
+                      ) : null}
+                      <span className="nova-nav-item__label">{command.label}</span>
+                      {command.flag ? <span className="nova-nav-item__flag">{command.flag}</span> : null}
+                      {active ? (
+                        <CornerDownLeft size={13} strokeWidth={1.8} aria-hidden="true" className="shrink-0 text-ws-text-3" />
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            ),
           )}
-        </ul>
+        </div>
+        {flat.length === 0 ? (
+          <p role="status" className="px-3 pb-6 text-center text-[12.5px] text-ws-text-3">
+            {t('wsCommandEmpty')}
+          </p>
+        ) : null}
       </div>
     </div>
   );
