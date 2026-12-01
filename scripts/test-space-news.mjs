@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import express from 'express';
-import { createSpaceNewsRouter, parseArxivFeed, stripHtml } from '../server/spaceNews.ts';
+import { createSpaceNewsRouter, parseArxivFeed, parseRssFeed, stripHtml } from '../server/spaceNews.ts';
 
 const realFetch = globalThis.fetch;
 // Both Guardian news names: the canonical one and its deprecated alias must be
@@ -339,7 +339,9 @@ test('identical requests are served from the server cache', async () => {
   await withServer({ keys: {}, upstream: () => json(spaceflightBody) }, async (get, calls) => {
     const first = await (await get('/?limit=5')).json();
     const second = await (await get('/?limit=5')).json();
-    assert.equal(calls.length, 1, 'the second read never reaches upstream');
+    // Count only Spaceflight requests: the keyless RSS feeds are also upstream calls on the first read.
+    const upstreamHits = calls.filter((call) => call.url.includes('spaceflightnewsapi')).length;
+    assert.equal(upstreamHits, 1, 'the second read never reaches upstream');
     assert.equal(second.cached, true);
     assert.deepEqual(second.items, first.items);
   });
@@ -436,4 +438,22 @@ test('news window resets at its boundary', async () => {
 test('stripHtml decodes the entities the feeds actually use', () => {
   assert.equal(stripHtml('<p>A &amp; B&nbsp;&#8217;s</p>'), 'A & B ’s');
   assert.equal(stripHtml('<script>x</script>safe'), 'safe');
+});
+
+test('RSS feed parser reads agency items: CDATA, entities, enclosure image, attribute-bearing <item>, skips linkless items', () => {
+  const xml = `<rss><channel>
+<item rdf:about="x"><title><![CDATA[Webb Finds &amp; Galaxy]]></title><link>https://www.nasa.gov/news/webb-galaxy/</link><description><![CDATA[<p>Deep view.</p>]]></description><pubDate>Mon, 30 Nov 2026 10:00:00 GMT</pubDate><enclosure url="https://www.nasa.gov/img.jpg" type="image/jpeg"/></item>
+<item><title>No link</title></item>
+<itemx><title>Not an item</title><link>https://www.nasa.gov/x/</link></itemx>
+</channel></rss>`;
+  const items = parseRssFeed(xml, 'nasa', 'NASA');
+  assert.equal(items.length, 1);
+  assert.equal(items[0].title, 'Webb Finds & Galaxy');
+  assert.equal(items[0].url, 'https://www.nasa.gov/news/webb-galaxy/');
+  assert.equal(items[0].summary, 'Deep view.');
+  assert.equal(items[0].imageUrl, 'https://www.nasa.gov/img.jpg');
+  assert.equal(items[0].publishedAt, '2026-11-30T10:00:00.000Z');
+  assert.equal(items[0].sourceId, 'nasa');
+  assert.equal(items[0].sourceLabel, 'NASA');
+  assert.equal(items[0].kind, 'news');
 });
