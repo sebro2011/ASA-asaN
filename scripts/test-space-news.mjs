@@ -15,7 +15,7 @@ import { createSpaceNewsRouter, parseArxivFeed, parseRssFeed, stripHtml } from '
 const realFetch = globalThis.fetch;
 // Both Guardian news names: the canonical one and its deprecated alias must be
 // reset between tests, or one test's key configures the next one's source.
-const KEYS = ['GNEWS_API_KEY', 'NEWSAPI_KEY', 'GUARDIAN_NEWS_API_KEY', 'GUARDIAN_API_KEY'];
+const KEYS = ['GNEWS_API_KEY', 'NEWSAPI_KEY', 'GUARDIAN_NEWS_API_KEY', 'GUARDIAN_API_KEY', 'CRON_SECRET', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'];
 const original = Object.fromEntries(KEYS.map((name) => [name, process.env[name]]));
 
 const FAKE = {
@@ -456,4 +456,96 @@ test('RSS feed parser reads agency items: CDATA, entities, enclosure image, attr
   assert.equal(items[0].sourceId, 'nasa');
   assert.equal(items[0].sourceLabel, 'NASA');
   assert.equal(items[0].kind, 'news');
+});
+
+/* ------------------------------------------------------ daily snapshots */
+
+const CRON = 'cron-secret-TEST-321';
+const STORE_KEY = 'service-role-secret-TEST-654';
+const STORE = { CRON_SECRET: CRON, SUPABASE_URL: 'https://store.example.test', SUPABASE_SERVICE_ROLE_KEY: STORE_KEY };
+
+test('refresh refuses requests without the cron secret, and is disabled when it is unset', async () => {
+  await withServer({ keys: { ...STORE, CRON_SECRET: undefined }, upstream: () => json(spaceflightBody) }, async (get, calls) => {
+    const res = await get('/refresh', { headers: { authorization: `Bearer ${CRON}` } });
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).code, 'SCHEDULE_SECRET_MISSING');
+    assert.equal(calls.length, 0, 'a disabled refresh must not fetch anything');
+  });
+  await withServer({ keys: STORE, upstream: () => json(spaceflightBody) }, async (get, calls) => {
+    assert.equal((await get('/refresh')).status, 401);
+    assert.equal((await get('/refresh', { headers: { authorization: 'Bearer wrong' } })).status, 401);
+    assert.equal(calls.length, 0);
+  });
+});
+
+test('refresh stores one snapshot per topic and never echoes secrets', async () => {
+  const writes = [];
+  await withServer({
+    keys: STORE,
+    upstream: (url, options) => {
+      if (url.startsWith(STORE.SUPABASE_URL)) {
+        if (options?.method === 'POST') writes.push({ url, options, body: JSON.parse(options.body) });
+        return new Response(null, { status: 201 });
+      }
+      return json(spaceflightBody);
+    },
+  }, async (get, calls) => {
+    const res = await get('/refresh', { headers: { authorization: `Bearer ${CRON}` } });
+    const text = await res.text();
+    assert.equal(res.status, 200, text);
+    const body = JSON.parse(text);
+    assert.equal(body.ok, true);
+    assert.deepEqual(body.refreshed.map((entry) => entry.topic).sort(), ['all', 'earth', 'missions', 'universe']);
+    assert.equal(writes.length, 4);
+    assert.deepEqual(writes.map((w) => w.body.topic).sort(), ['all', 'earth', 'missions', 'universe']);
+    assert.ok(writes.every((w) => w.url === `${STORE.SUPABASE_URL}/rest/v1/news_snapshots`));
+    assert.ok(writes.every((w) => w.options.headers.apikey === STORE_KEY));
+    assert.ok(writes.every((w) => Array.isArray(w.body.items) && w.body.items.length > 0));
+    assert.ok(!text.includes(STORE_KEY) && !text.includes(CRON), 'the response must not contain a secret');
+    assert.ok(calls.some((c) => c.url.includes('/rest/v1/news_snapshots') && c.options?.method === 'DELETE'), 'old snapshots are pruned');
+  });
+});
+
+test('refresh reports store failure honestly instead of claiming success', async () => {
+  await withServer({
+    keys: STORE,
+    upstream: (url) => (url.startsWith(STORE.SUPABASE_URL) ? new Response('nope', { status: 500 }) : json(spaceflightBody)),
+  }, async (get) => {
+    const res = await get('/refresh', { headers: { authorization: `Bearer ${CRON}` } });
+    const body = await res.json();
+    assert.equal(res.status, 502);
+    assert.equal(body.ok, false);
+    assert.ok(body.refreshed.every((entry) => entry.stored === false));
+  });
+});
+
+test('when every provider fails, the feed serves the last snapshot, marked, instead of an empty error', async () => {
+  const snapshotRow = {
+    items: [{ id: 'snap-1', title: 'Snapshot story', summary: '', url: 'https://www.nasa.gov/snap/', imageUrl: null, sourceId: 'spaceflight', sourceLabel: 'Spaceflight News', publishedAt: '2026-11-29T00:00:00.000Z', kind: 'news' }],
+    sources: [{ id: 'spaceflight', label: 'Spaceflight News', kind: 'news', envVar: null, docs: '', configured: true, state: 'ok', count: 1 }],
+    fetched_at: '2026-11-29T03:00:00.000Z',
+  };
+  await withServer({
+    keys: { ...STORE, GNEWS_API_KEY: 'gnews-secret-TEST-123' },
+    upstream: (url) => {
+      if (url.startsWith(STORE.SUPABASE_URL)) return json([snapshotRow]);
+      return new Response('down', { status: 500 });
+    },
+  }, async (get) => {
+    const res = await get('/?topic=all&limit=5');
+    const body = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(body.ok, true);
+    assert.equal(body.snapshot.fetchedAt, '2026-11-29T03:00:00.000Z');
+    assert.equal(body.items[0].title, 'Snapshot story');
+  });
+});
+
+test('with no snapshot and every provider failing, the feed still refuses to invent content', async () => {
+  await withServer({
+    keys: { ...STORE, GNEWS_API_KEY: 'gnews-secret-TEST-123' },
+    upstream: (url) => (url.startsWith(STORE.SUPABASE_URL) ? json([]) : new Response('down', { status: 500 })),
+  }, async (get) => {
+    assert.equal((await get('/?topic=all&limit=5')).status, 502);
+  });
 });

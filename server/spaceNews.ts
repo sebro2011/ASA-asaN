@@ -21,6 +21,7 @@
  *     the server, so an upstream article cannot inject markup into the UI.
  */
 import { Router, type Request, type Response, type NextFunction } from 'express';
+import { authorizeCron } from './guardian/security';
 
 export type NewsTopic = 'all' | 'missions' | 'universe' | 'earth';
 export type NewsSourceId = 'spaceflight' | 'gnews' | 'newsapi' | 'guardian' | 'nasa' | 'esa';
@@ -570,6 +571,107 @@ export function sortAndDedupe(items: NewsItem[], limit: number): NewsItem[] {
   return unique.slice(0, limit);
 }
 
+/** Queries every configured provider in parallel and merges the answers. */
+async function aggregateNews(topic: NewsTopic, query: string, limit: number): Promise<{ items: NewsItem[]; sources: NewsSourceReport[] }> {
+  const attempts = NEWS_SOURCES.map(async (source) => {
+      if (!isConfigured(source.envVar, source.envNames)) {
+        return { source, state: 'unconfigured' as SourceState, items: [] as NewsItem[] };
+      }
+      try {
+        const items = await source.fetch(topic, query, limit);
+        return { source, state: 'ok' as SourceState, items };
+      } catch {
+        return { source, state: 'error' as SourceState, items: [] as NewsItem[] };
+      }
+    });
+    const results = await Promise.all(attempts);
+
+    const items = sortAndDedupe(results.flatMap((result) => result.items), limit);
+    const sources: NewsSourceReport[] = results.map((result) => ({
+      id: result.source.id,
+      label: result.source.label,
+      kind: 'news',
+      envVar: result.source.envVar,
+      ...(result.source.envNames ? { envAliases: result.source.envNames.slice(1) } : {}),
+      docs: result.source.docs,
+      configured: isConfigured(result.source.envVar, result.source.envNames),
+      state: result.state,
+      count: result.items.length,
+    }));
+  return { items, sources };
+}
+
+/* ------------------------------------------------------- daily snapshots */
+
+const SNAPSHOT_LIMIT = MAX_LIMIT;
+const SNAPSHOT_RETENTION_DAYS = 14;
+const NEWS_TOPICS = Object.keys(TOPICS) as NewsTopic[];
+
+function snapshotStore(): { url: string; key: string } | null {
+  const url = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+  const key = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  return url && key ? { url, key } : null;
+}
+
+async function storeFetch(path: string, init: RequestInit = {}): Promise<globalThis.Response> {
+  const store = snapshotStore();
+  if (!store) throw new Error('snapshot store is not configured');
+  return fetch(`${store.url}/rest/v1/${path}`, {
+    ...init,
+    headers: {
+      apikey: store.key,
+      Authorization: `Bearer ${store.key}`,
+      'Content-Type': 'application/json',
+      ...(init.headers as Record<string, string> | undefined),
+    },
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+  });
+}
+
+interface NewsSnapshot {
+  items: NewsItem[];
+  sources: NewsSourceReport[];
+  fetchedAt: string;
+}
+
+async function readLatestSnapshot(topic: NewsTopic): Promise<NewsSnapshot | null> {
+  if (!snapshotStore()) return null;
+  try {
+    const response = await storeFetch(
+      `news_snapshots?select=items,sources,fetched_at&topic=eq.${topic}&order=fetched_at.desc&limit=1`,
+    );
+    if (!response.ok) return null;
+    const rows = (await response.json()) as { items: NewsItem[]; sources: NewsSourceReport[]; fetched_at: string }[];
+    const row = rows[0];
+    if (!row || !Array.isArray(row.items)) return null;
+    return { items: row.items, sources: row.sources ?? [], fetchedAt: row.fetched_at };
+  } catch {
+    return null;
+  }
+}
+
+async function writeSnapshot(topic: NewsTopic, items: NewsItem[], sources: NewsSourceReport[]): Promise<boolean> {
+  try {
+    const response = await storeFetch('news_snapshots', {
+      method: 'POST',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ topic, items, sources }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function pruneSnapshots(now: number): Promise<void> {
+  const cutoff = new Date(now - SNAPSHOT_RETENTION_DAYS * 86_400_000).toISOString();
+  try {
+    await storeFetch(`news_snapshots?fetched_at=lt.${encodeURIComponent(cutoff)}`, { method: 'DELETE' });
+  } catch {
+    // Retention is best-effort; a failed prune never blocks a refresh.
+  }
+}
+
 export function createSpaceNewsRouter() {
   const router = Router();
   const cache = new Map<string, CacheEntry>();
@@ -596,6 +698,31 @@ export function createSpaceNewsRouter() {
 
   router.get('/sources', (_req, res) => {
     res.json({ ok: true, version: NEWS_API_VERSION, sources: newsSourceInventory() });
+  });
+
+  /** Daily job (Vercel cron): fetch each topic and store a snapshot for the fallback. */
+  router.get('/refresh', async (req, res) => {
+    const auth = authorizeCron(req.headers, process.env);
+    if (!auth.ok) {
+      return res.status(auth.status).json({ ok: false, code: auth.code, message: auth.message });
+    }
+    if (!snapshotStore()) {
+      return res.status(503).json({
+        ok: false,
+        code: 'SNAPSHOT_STORE_MISSING',
+        message: 'SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set to store news snapshots.',
+      });
+    }
+    const now = Date.now();
+    const refreshed: { topic: NewsTopic; items: number; stored: boolean }[] = [];
+    for (const topic of NEWS_TOPICS) {
+      const { items, sources } = await aggregateNews(topic, '', SNAPSHOT_LIMIT);
+      const stored = items.length > 0 && (await writeSnapshot(topic, items, sources));
+      refreshed.push({ topic, items: items.length, stored });
+    }
+    await pruneSnapshots(now);
+    const ok = refreshed.every((entry) => entry.stored);
+    return res.status(ok ? 200 : 502).json({ ok, refreshed, generatedAt: new Date(now).toISOString() });
   });
 
   router.get('/', rateLimit(buckets, 'news', RATE_MAX, RATE_WINDOW_MS), async (req, res) => {
@@ -625,34 +752,23 @@ export function createSpaceNewsRouter() {
     const cached = readCache(cacheKey, now);
     if (cached) return res.json({ ...(cached as object), cached: true });
 
-    const attempts = NEWS_SOURCES.map(async (source) => {
-      if (!isConfigured(source.envVar, source.envNames)) {
-        return { source, state: 'unconfigured' as SourceState, items: [] as NewsItem[] };
-      }
-      try {
-        const items = await source.fetch(topic, query, limit);
-        return { source, state: 'ok' as SourceState, items };
-      } catch {
-        return { source, state: 'error' as SourceState, items: [] as NewsItem[] };
-      }
-    });
-    const results = await Promise.all(attempts);
-
-    const items = sortAndDedupe(results.flatMap((result) => result.items), limit);
-    const sources: NewsSourceReport[] = results.map((result) => ({
-      id: result.source.id,
-      label: result.source.label,
-      kind: 'news',
-      envVar: result.source.envVar,
-      ...(result.source.envNames ? { envAliases: result.source.envNames.slice(1) } : {}),
-      docs: result.source.docs,
-      configured: isConfigured(result.source.envVar, result.source.envNames),
-      state: result.state,
-      count: result.items.length,
-    }));
+    const { items, sources } = await aggregateNews(topic, query, limit);
 
     const attempted = sources.filter((source) => source.configured);
     if (items.length === 0 && attempted.length > 0 && attempted.every((source) => source.state === 'error')) {
+      const snapshot = query === '' ? await readLatestSnapshot(topic) : null;
+      if (snapshot && snapshot.items.length > 0) {
+        return res.json({
+          ok: true,
+          version: NEWS_API_VERSION,
+          topic,
+          items: snapshot.items.slice(0, limit),
+          sources: snapshot.sources,
+          snapshot: { fetchedAt: snapshot.fetchedAt },
+          generatedAt: new Date(now).toISOString(),
+          cached: false,
+        });
+      }
       return res.status(502).json({
         ok: false,
         code: 'upstream',

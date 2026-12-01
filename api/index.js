@@ -9834,6 +9834,118 @@ workspaceConfigRouter.get("/config", (_req, res) => {
 
 // server/spaceNews.ts
 import { Router as Router4 } from "express";
+
+// server/guardian/security.ts
+import { createHash as createHash2, timingSafeEqual } from "node:crypto";
+var SECRET_ENV_NAMES = [
+  "NASA_API_KEY",
+  "NEXT_PUBLIC_NASA_API_KEY",
+  "GEMINI_API_KEY",
+  "OPENROUTER_API_KEY",
+  "ARENA_API_KEY",
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "GUARDIAN_STORE_KEY",
+  "GUARDIAN_ADMIN_TOKEN",
+  "CRON_SECRET",
+  "GNEWS_API_KEY",
+  "NEWS_API_KEY",
+  "GUARDIAN_API_KEY",
+  "GUARDIAN_NEWS_API_KEY",
+  "YOUTUBE_API_KEY"
+];
+var NEWS_ONLY_ENV_NAMES = ["GUARDIAN_NEWS_API_KEY", "GUARDIAN_API_KEY"];
+var WATCHED_ENV_NAMES = [
+  ...SECRET_ENV_NAMES.filter((name) => !NEWS_ONLY_ENV_NAMES.includes(name)),
+  "SUPABASE_URL",
+  "GUARDIAN_STORE_URL",
+  "GUARDIAN_NAMESPACE",
+  "NOVA_GEMINI_MODEL",
+  "NOVA_OPENROUTER_MODEL",
+  "NOVA_ARENA_MODEL"
+];
+function constantTimeEquals(a, b) {
+  if (!a || !b) return false;
+  const left = createHash2("sha256").update(a).digest();
+  const right = createHash2("sha256").update(b).digest();
+  return timingSafeEqual(left, right) && a.length === b.length;
+}
+function bearer(headers) {
+  const raw = headers.authorization ?? headers.Authorization;
+  if (typeof raw !== "string") return "";
+  const match = /^Bearer\s+(.+)$/i.exec(raw.trim());
+  return match ? match[1].trim() : "";
+}
+function headerValue2(headers, name) {
+  const value = headers[name] ?? headers[name.toLowerCase()] ?? headers[name.toUpperCase()];
+  return typeof value === "string" ? value.trim() : "";
+}
+function authorizeAdmin(headers, env) {
+  const expected = (env.GUARDIAN_ADMIN_TOKEN || "").trim();
+  if (!expected) {
+    return {
+      ok: false,
+      status: 403,
+      code: "GUARDIAN_LOCKED",
+      message: "GUARDIAN_ADMIN_TOKEN is not configured, so administrative actions are disabled."
+    };
+  }
+  const presented = bearer(headers) || headerValue2(headers, "x-guardian-token");
+  if (!presented) {
+    return { ok: false, status: 401, code: "GUARDIAN_UNAUTHORIZED", message: "An administrator token is required." };
+  }
+  if (!constantTimeEquals(presented, expected)) {
+    return { ok: false, status: 401, code: "GUARDIAN_UNAUTHORIZED", message: "The administrator token was rejected." };
+  }
+  return { ok: true, actor: `admin:${createHash2("sha256").update(expected).digest("hex").slice(0, 8)}` };
+}
+function authorizeCron(headers, env) {
+  const expected = (env.CRON_SECRET || "").trim();
+  if (!expected) {
+    return {
+      ok: false,
+      status: 503,
+      code: "SCHEDULE_SECRET_MISSING",
+      message: "CRON_SECRET is not configured, so the scheduled sweep endpoint is disabled."
+    };
+  }
+  const presented = bearer(headers) || headerValue2(headers, "x-cron-secret");
+  if (!presented || !constantTimeEquals(presented, expected)) {
+    return { ok: false, status: 401, code: "CRON_UNAUTHORIZED", message: "The schedule secret was rejected." };
+  }
+  return { ok: true, actor: "cron" };
+}
+function scrubSecrets(text2, env) {
+  if (!text2) return text2;
+  let output = text2;
+  for (const name of SECRET_ENV_NAMES) {
+    const value = (env[name] || "").trim();
+    if (value.length < 8) continue;
+    output = output.split(value).join("[redacted]");
+  }
+  output = output.replace(/api_key=[^&\s"']+/gi, "api_key=[redacted]").replace(/Bearer\s+[A-Za-z0-9._-]{12,}/g, "Bearer [redacted]").replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}/g, "[redacted-jwt]").replace(/\bsb_(secret|publishable)_[A-Za-z0-9_-]{6,}/g, "[redacted-key]");
+  return output.slice(0, 2e3);
+}
+function envReadiness(env) {
+  const set = [];
+  const missing = [];
+  for (const name of WATCHED_ENV_NAMES) {
+    if ((env[name] || "").trim()) set.push(name);
+    else missing.push(name);
+  }
+  const newsOnly = {
+    set: NEWS_ONLY_ENV_NAMES.filter((name) => (env[name] || "").trim()),
+    missing: NEWS_ONLY_ENV_NAMES.filter((name) => !(env[name] || "").trim()),
+    note: "GUARDIAN_NEWS_API_KEY (alias: GUARDIAN_API_KEY) is The Guardian newspaper's news API key. It configures /api/news and never authorises /api/guardian/*; that is GUARDIAN_ADMIN_TOKEN."
+  };
+  return { set, missing, total: WATCHED_ENV_NAMES.length, newsOnly };
+}
+function callerKey(headers, fallback) {
+  const forwarded = headerValue2(headers, "x-forwarded-for").split(",")[0]?.trim();
+  const address = forwarded || headerValue2(headers, "x-real-ip") || fallback || "unknown";
+  return createHash2("sha256").update(address).digest("hex").slice(0, 16);
+}
+
+// server/spaceNews.ts
 var GUARDIAN_NEWS_KEY_ENV = "GUARDIAN_NEWS_API_KEY";
 var GUARDIAN_NEWS_KEY_LEGACY_ENV = "GUARDIAN_API_KEY";
 var NEWS_API_VERSION = 1;
@@ -10023,6 +10135,10 @@ async function fetchGuardian(topic, query, limit) {
     }];
   });
 }
+var RSS_FEEDS = [
+  { id: "nasa", label: "NASA", url: "https://www.nasa.gov/feed/", docs: "https://www.nasa.gov/rss-feeds/" },
+  { id: "esa", label: "ESA", url: "https://www.esa.int/rssfeed/Our_Activities", docs: "https://www.esa.int/Public_Affairs/RSS_feeds" }
+];
 var NEWS_SOURCES = [
   {
     id: "spaceflight",
@@ -10052,7 +10168,14 @@ var NEWS_SOURCES = [
     envNames: [GUARDIAN_NEWS_KEY_ENV, GUARDIAN_NEWS_KEY_LEGACY_ENV],
     docs: "https://open-platform.theguardian.com/documentation/",
     fetch: fetchGuardian
-  }
+  },
+  ...RSS_FEEDS.map((feed) => ({
+    id: feed.id,
+    label: feed.label,
+    envVar: null,
+    docs: feed.docs,
+    fetch: (topic, query, limit) => fetchRss(feed.id, feed.url, topic, query, limit)
+  }))
 ];
 function isConfigured(envVar, envNames) {
   if (envVar === null) return true;
@@ -10079,6 +10202,45 @@ function newsSourceInventory() {
       configured: true
     }
   ];
+}
+var RSS_ITEM_LIMIT = 60;
+function rssField(item, tag) {
+  const match = item.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`));
+  if (!match) return "";
+  return match[1].replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, "$1").trim();
+}
+function parseRssFeed(xml, sourceId, sourceLabel) {
+  const items = xml.match(/<item[\s>][\s\S]*?<\/item>/g) || [];
+  return items.slice(0, RSS_ITEM_LIMIT).flatMap((item) => {
+    const title = capped(stripHtml(rssField(item, "title")), 300);
+    const url = httpUrl(stripHtml(rssField(item, "link")));
+    if (!url || !title) return [];
+    const summary = capped(stripHtml(rssField(item, "description")), 600);
+    const enclosure = item.match(/<enclosure[^>]*url="([^"]+)"/)?.[1] ?? null;
+    return [{
+      id: articleId(sourceId, url),
+      title,
+      summary,
+      url,
+      imageUrl: httpUrl(enclosure),
+      sourceId,
+      sourceLabel,
+      publishedAt: isoDate(rssField(item, "pubDate")),
+      kind: "news"
+    }];
+  });
+}
+function rssMatches(item, term) {
+  const words = term.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 3);
+  if (words.length === 0) return true;
+  const haystack = `${item.title} ${item.summary}`.toLowerCase();
+  return words.some((word) => haystack.includes(word));
+}
+async function fetchRss(sourceId, feedUrl, topic, query, limit) {
+  const label = RSS_FEEDS.find((feed) => feed.id === sourceId)?.label ?? sourceId;
+  const xml = await getText(feedUrl, { Accept: "application/rss+xml, application/xml;q=0.9" });
+  const term = query || TOPICS[topic];
+  return parseRssFeed(xml, sourceId, label).filter((item) => rssMatches(item, term)).slice(0, limit);
 }
 function parseArxivFeed(xml) {
   const entries = xml.match(/<entry>[\s\S]*?<\/entry>/g) || [];
@@ -10172,6 +10334,89 @@ function sortAndDedupe(items, limit) {
   });
   return unique.slice(0, limit);
 }
+async function aggregateNews(topic, query, limit) {
+  const attempts = NEWS_SOURCES.map(async (source) => {
+    if (!isConfigured(source.envVar, source.envNames)) {
+      return { source, state: "unconfigured", items: [] };
+    }
+    try {
+      const items2 = await source.fetch(topic, query, limit);
+      return { source, state: "ok", items: items2 };
+    } catch {
+      return { source, state: "error", items: [] };
+    }
+  });
+  const results = await Promise.all(attempts);
+  const items = sortAndDedupe(results.flatMap((result2) => result2.items), limit);
+  const sources = results.map((result2) => ({
+    id: result2.source.id,
+    label: result2.source.label,
+    kind: "news",
+    envVar: result2.source.envVar,
+    ...result2.source.envNames ? { envAliases: result2.source.envNames.slice(1) } : {},
+    docs: result2.source.docs,
+    configured: isConfigured(result2.source.envVar, result2.source.envNames),
+    state: result2.state,
+    count: result2.items.length
+  }));
+  return { items, sources };
+}
+var SNAPSHOT_LIMIT = MAX_LIMIT;
+var SNAPSHOT_RETENTION_DAYS = 14;
+var NEWS_TOPICS = Object.keys(TOPICS);
+function snapshotStore() {
+  const url = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const key2 = (process.env.SUPABASE_SERVICE_ROLE_KEY || "").trim();
+  return url && key2 ? { url, key: key2 } : null;
+}
+async function storeFetch(path2, init = {}) {
+  const store = snapshotStore();
+  if (!store) throw new Error("snapshot store is not configured");
+  return fetch(`${store.url}/rest/v1/${path2}`, {
+    ...init,
+    headers: {
+      apikey: store.key,
+      Authorization: `Bearer ${store.key}`,
+      "Content-Type": "application/json",
+      ...init.headers
+    },
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS2)
+  });
+}
+async function readLatestSnapshot(topic) {
+  if (!snapshotStore()) return null;
+  try {
+    const response = await storeFetch(
+      `news_snapshots?select=items,sources,fetched_at&topic=eq.${topic}&order=fetched_at.desc&limit=1`
+    );
+    if (!response.ok) return null;
+    const rows = await response.json();
+    const row = rows[0];
+    if (!row || !Array.isArray(row.items)) return null;
+    return { items: row.items, sources: row.sources ?? [], fetchedAt: row.fetched_at };
+  } catch {
+    return null;
+  }
+}
+async function writeSnapshot(topic, items, sources) {
+  try {
+    const response = await storeFetch("news_snapshots", {
+      method: "POST",
+      headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ topic, items, sources })
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+async function pruneSnapshots(now) {
+  const cutoff = new Date(now - SNAPSHOT_RETENTION_DAYS * 864e5).toISOString();
+  try {
+    await storeFetch(`news_snapshots?fetched_at=lt.${encodeURIComponent(cutoff)}`, { method: "DELETE" });
+  } catch {
+  }
+}
 function createSpaceNewsRouter() {
   const router = Router4();
   const cache4 = /* @__PURE__ */ new Map();
@@ -10194,6 +10439,29 @@ function createSpaceNewsRouter() {
   };
   router.get("/sources", (_req, res) => {
     res.json({ ok: true, version: NEWS_API_VERSION, sources: newsSourceInventory() });
+  });
+  router.get("/refresh", async (req, res) => {
+    const auth = authorizeCron(req.headers, process.env);
+    if (!auth.ok) {
+      return res.status(auth.status).json({ ok: false, code: auth.code, message: auth.message });
+    }
+    if (!snapshotStore()) {
+      return res.status(503).json({
+        ok: false,
+        code: "SNAPSHOT_STORE_MISSING",
+        message: "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set to store news snapshots."
+      });
+    }
+    const now = Date.now();
+    const refreshed = [];
+    for (const topic of NEWS_TOPICS) {
+      const { items, sources } = await aggregateNews(topic, "", SNAPSHOT_LIMIT);
+      const stored = items.length > 0 && await writeSnapshot(topic, items, sources);
+      refreshed.push({ topic, items: items.length, stored });
+    }
+    await pruneSnapshots(now);
+    const ok = refreshed.every((entry) => entry.stored);
+    return res.status(ok ? 200 : 502).json({ ok, refreshed, generatedAt: new Date(now).toISOString() });
   });
   router.get("/", rateLimit2(buckets, "news", RATE_MAX, RATE_WINDOW_MS2), async (req, res) => {
     const topic = parseTopic(req.query.topic);
@@ -10220,32 +10488,22 @@ function createSpaceNewsRouter() {
     const cacheKey2 = `news:${topic}:${limit}:${query}`;
     const cached2 = readCache(cacheKey2, now);
     if (cached2) return res.json({ ...cached2, cached: true });
-    const attempts = NEWS_SOURCES.map(async (source) => {
-      if (!isConfigured(source.envVar, source.envNames)) {
-        return { source, state: "unconfigured", items: [] };
-      }
-      try {
-        const items2 = await source.fetch(topic, query, limit);
-        return { source, state: "ok", items: items2 };
-      } catch {
-        return { source, state: "error", items: [] };
-      }
-    });
-    const results = await Promise.all(attempts);
-    const items = sortAndDedupe(results.flatMap((result2) => result2.items), limit);
-    const sources = results.map((result2) => ({
-      id: result2.source.id,
-      label: result2.source.label,
-      kind: "news",
-      envVar: result2.source.envVar,
-      ...result2.source.envNames ? { envAliases: result2.source.envNames.slice(1) } : {},
-      docs: result2.source.docs,
-      configured: isConfigured(result2.source.envVar, result2.source.envNames),
-      state: result2.state,
-      count: result2.items.length
-    }));
+    const { items, sources } = await aggregateNews(topic, query, limit);
     const attempted = sources.filter((source) => source.configured);
     if (items.length === 0 && attempted.length > 0 && attempted.every((source) => source.state === "error")) {
+      const snapshot = query === "" ? await readLatestSnapshot(topic) : null;
+      if (snapshot && snapshot.items.length > 0) {
+        return res.json({
+          ok: true,
+          version: NEWS_API_VERSION,
+          topic,
+          items: snapshot.items.slice(0, limit),
+          sources: snapshot.sources,
+          snapshot: { fetchedAt: snapshot.fetchedAt },
+          generatedAt: new Date(now).toISOString(),
+          cached: false
+        });
+      }
       return res.status(502).json({
         ok: false,
         code: "upstream",
@@ -16443,7 +16701,7 @@ async function defaultRunCommand({ root, script, timeoutMs }) {
 }
 
 // server/life/verification.js
-import { createHash as createHash2 } from "node:crypto";
+import { createHash as createHash3 } from "node:crypto";
 function createVerificationService({ store, security, graph = null, clock = () => /* @__PURE__ */ new Date(), userId = "local" } = {}) {
   if (!store || !security) throw new Error("verification service needs a store and a security kernel");
   const evidence = ({ taskId = null, kind = "manual", label, detail = "" }) => {
@@ -16461,7 +16719,7 @@ function createVerificationService({ store, security, graph = null, clock = () =
       kind,
       label: String(label).slice(0, 200),
       detail: text2.slice(0, 2e4),
-      digest: createHash2("sha256").update(text2).digest("hex").slice(0, 32),
+      digest: createHash3("sha256").update(text2).digest("hex").slice(0, 32),
       created_at: nowIso(clock)
     };
     store.run(
@@ -17615,7 +17873,7 @@ function safeParse3(value, fallback) {
 
 // server/life/simulation.js
 import { execFile as execFile2 } from "node:child_process";
-import { createHash as createHash3 } from "node:crypto";
+import { createHash as createHash4 } from "node:crypto";
 import { cp, lstat as lstat2, mkdtemp, readFile as readFile2, rm, writeFile } from "node:fs/promises";
 import { lstatSync } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
@@ -17627,7 +17885,7 @@ var ALLOWED_SCRIPTS = /* @__PURE__ */ new Set(["test:workspace", "test:workspace
 var SENSITIVE_PATH = /(^|[\\/])(?:\.env(?:\.[^\\/]+)?|\.git|\.nova-life|node_modules|id_rsa|id_ed25519|[^\\/]+\.(?:pem|key)|credentials\.json|\.netrc)(?=$|[\\/])/i;
 function simulationApplyApprovalContext(entries, currentContent) {
   const canonical = entries.map(({ path: path2, next }) => ({ path: path2, before: currentContent.get(path2) ?? null, next })).sort((left, right) => left.path.localeCompare(right.path));
-  const digest = createHash3("sha256").update(JSON.stringify(canonical)).digest("hex");
+  const digest = createHash4("sha256").update(JSON.stringify(canonical)).digest("hex");
   return { subjectType: "simulation", subjectId: `apply:${digest}`, note: "simulation.apply" };
 }
 function createSimulationService({
@@ -18424,7 +18682,7 @@ function createLifeEngine({
 }
 
 // server/life/auth.js
-import { createHash as createHash4 } from "node:crypto";
+import { createHash as createHash5 } from "node:crypto";
 var AUTH_TIMEOUT_MS = 5e3;
 var MAX_PENDING_AUTH_CHECKS = 128;
 function lifeAuthError(status, code, message) {
@@ -18496,7 +18754,7 @@ function createLifeAuthenticator({ env = process.env, fetchImpl = (...args) => f
     if (!config.enabled) {
       throw lifeAuthError(503, "LIFE_AUTH_NOT_CONFIGURED", "NOVA Intelligence account verification is not configured.");
     }
-    const key2 = createHash4("sha256").update(token).digest("hex");
+    const key2 = createHash5("sha256").update(token).digest("hex");
     let verification = pending.get(key2);
     if (!verification) {
       if (pending.size >= MAX_PENDING_AUTH_CHECKS) {
@@ -20171,116 +20429,6 @@ function createGuardianMonitor(options) {
   return { runOnce, verifyProvider, analytics, status, breaker, limiter, instanceId };
 }
 
-// server/guardian/security.ts
-import { createHash as createHash5, timingSafeEqual } from "node:crypto";
-var SECRET_ENV_NAMES = [
-  "NASA_API_KEY",
-  "NEXT_PUBLIC_NASA_API_KEY",
-  "GEMINI_API_KEY",
-  "OPENROUTER_API_KEY",
-  "ARENA_API_KEY",
-  "SUPABASE_SERVICE_ROLE_KEY",
-  "GUARDIAN_STORE_KEY",
-  "GUARDIAN_ADMIN_TOKEN",
-  "CRON_SECRET",
-  "GNEWS_API_KEY",
-  "NEWS_API_KEY",
-  "GUARDIAN_API_KEY",
-  "GUARDIAN_NEWS_API_KEY",
-  "YOUTUBE_API_KEY"
-];
-var NEWS_ONLY_ENV_NAMES = ["GUARDIAN_NEWS_API_KEY", "GUARDIAN_API_KEY"];
-var WATCHED_ENV_NAMES = [
-  ...SECRET_ENV_NAMES.filter((name) => !NEWS_ONLY_ENV_NAMES.includes(name)),
-  "SUPABASE_URL",
-  "GUARDIAN_STORE_URL",
-  "GUARDIAN_NAMESPACE",
-  "NOVA_GEMINI_MODEL",
-  "NOVA_OPENROUTER_MODEL",
-  "NOVA_ARENA_MODEL"
-];
-function constantTimeEquals(a, b) {
-  if (!a || !b) return false;
-  const left = createHash5("sha256").update(a).digest();
-  const right = createHash5("sha256").update(b).digest();
-  return timingSafeEqual(left, right) && a.length === b.length;
-}
-function bearer(headers) {
-  const raw = headers.authorization ?? headers.Authorization;
-  if (typeof raw !== "string") return "";
-  const match = /^Bearer\s+(.+)$/i.exec(raw.trim());
-  return match ? match[1].trim() : "";
-}
-function headerValue2(headers, name) {
-  const value = headers[name] ?? headers[name.toLowerCase()] ?? headers[name.toUpperCase()];
-  return typeof value === "string" ? value.trim() : "";
-}
-function authorizeAdmin(headers, env) {
-  const expected = (env.GUARDIAN_ADMIN_TOKEN || "").trim();
-  if (!expected) {
-    return {
-      ok: false,
-      status: 403,
-      code: "GUARDIAN_LOCKED",
-      message: "GUARDIAN_ADMIN_TOKEN is not configured, so administrative actions are disabled."
-    };
-  }
-  const presented = bearer(headers) || headerValue2(headers, "x-guardian-token");
-  if (!presented) {
-    return { ok: false, status: 401, code: "GUARDIAN_UNAUTHORIZED", message: "An administrator token is required." };
-  }
-  if (!constantTimeEquals(presented, expected)) {
-    return { ok: false, status: 401, code: "GUARDIAN_UNAUTHORIZED", message: "The administrator token was rejected." };
-  }
-  return { ok: true, actor: `admin:${createHash5("sha256").update(expected).digest("hex").slice(0, 8)}` };
-}
-function authorizeCron(headers, env) {
-  const expected = (env.CRON_SECRET || "").trim();
-  if (!expected) {
-    return {
-      ok: false,
-      status: 503,
-      code: "SCHEDULE_SECRET_MISSING",
-      message: "CRON_SECRET is not configured, so the scheduled sweep endpoint is disabled."
-    };
-  }
-  const presented = bearer(headers) || headerValue2(headers, "x-cron-secret");
-  if (!presented || !constantTimeEquals(presented, expected)) {
-    return { ok: false, status: 401, code: "CRON_UNAUTHORIZED", message: "The schedule secret was rejected." };
-  }
-  return { ok: true, actor: "cron" };
-}
-function scrubSecrets(text2, env) {
-  if (!text2) return text2;
-  let output = text2;
-  for (const name of SECRET_ENV_NAMES) {
-    const value = (env[name] || "").trim();
-    if (value.length < 8) continue;
-    output = output.split(value).join("[redacted]");
-  }
-  output = output.replace(/api_key=[^&\s"']+/gi, "api_key=[redacted]").replace(/Bearer\s+[A-Za-z0-9._-]{12,}/g, "Bearer [redacted]").replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}/g, "[redacted-jwt]").replace(/\bsb_(secret|publishable)_[A-Za-z0-9_-]{6,}/g, "[redacted-key]");
-  return output.slice(0, 2e3);
-}
-function envReadiness(env) {
-  const set = [];
-  const missing = [];
-  for (const name of WATCHED_ENV_NAMES) {
-    if ((env[name] || "").trim()) set.push(name);
-    else missing.push(name);
-  }
-  const newsOnly = {
-    set: NEWS_ONLY_ENV_NAMES.filter((name) => (env[name] || "").trim()),
-    missing: NEWS_ONLY_ENV_NAMES.filter((name) => !(env[name] || "").trim()),
-    note: "GUARDIAN_NEWS_API_KEY (alias: GUARDIAN_API_KEY) is The Guardian newspaper's news API key. It configures /api/news and never authorises /api/guardian/*; that is GUARDIAN_ADMIN_TOKEN."
-  };
-  return { set, missing, total: WATCHED_ENV_NAMES.length, newsOnly };
-}
-function callerKey(headers, fallback) {
-  const forwarded = headerValue2(headers, "x-forwarded-for").split(",")[0]?.trim();
-  const address = forwarded || headerValue2(headers, "x-real-ip") || fallback || "unknown";
-  return createHash5("sha256").update(address).digest("hex").slice(0, 16);
-}
-
 // server/guardian/recovery.ts
 var RECOVERY_ACTIONS = [
   {
@@ -21152,7 +21300,7 @@ var package_default = {
     lint: "tsc --noEmit",
     preview: "vite preview",
     start: "tsx server.ts",
-    test: "npm run lint && npm run test:3d-foundation && npm run test:hero-earth && npm run test:lab-3d && npm run test:spacecraft-ar && npm run test:exoplanet-final3d && npm run test:phase4-webgl-perf && npm run test:phase4-2-remediation && npm run test:phase5 && npm run test:phase6 && npm run test:phase7 && npm run test:phase7-1 && npm run test:phase8a && npm run test:phase8b && npm run test:phase8c && npm run test:phase8d && npm run test:phase8e && npm run test:stats && npm run test:method-consistency && npm run test:api-routes && npm run test:apod && npm run test:earth && npm run test:earth-v2 && npm run test:earth-space-apps && npm run test:nova-chat && npm run test:nova-local-inference && npm run test:nova-diagnostics && npm run test:nova-resilience && npm run test:nova-routes && npm run test:home-cards && npm run test:earth-rate-memory && npm run test:hygiene && npm run test:docs-links && npm run test:any-budget && npm run test:security-headers && npm run test:process-guards && npm run test:space-videos && npm run test:cosmovision && npm run test:resilience && npm run test:charts && npm run test:brand && npm run test:design && npm run test:space-news && npm run test:community && npm run test:ai-viewer && npm run test:welcome && npm run test:earth-server && npm run test:earth-analyst && npm run test:earth-analyst-ui && npm run test:space-build-security && npm run test:security-performance && npm run test:workspace && npm run test:nasa && npm run test:orbital-tracker && npm run test:a11y && npm run test:contrast && npm run test:focus-trap && npm run test:rate-limit && npm run test:guardian && npm run test:forge",
+    test: "npm run lint && npm run test:3d-foundation && npm run test:hero-earth && npm run test:lab-3d && npm run test:spacecraft-ar && npm run test:exoplanet-final3d && npm run test:phase4-webgl-perf && npm run test:phase4-2-remediation && npm run test:phase5 && npm run test:phase6 && npm run test:phase7 && npm run test:phase7-1 && npm run test:phase8a && npm run test:phase8b && npm run test:phase8c && npm run test:phase8d && npm run test:phase8e && npm run test:stats && npm run test:method-consistency && npm run test:api-routes && npm run test:apod && npm run test:earth && npm run test:earth-v2 && npm run test:earth-space-apps && npm run test:nova-chat && npm run test:nova-local-inference && npm run test:nova-diagnostics && npm run test:nova-resilience && npm run test:nova-routes && npm run test:home-cards && npm run test:earth-rate-memory && npm run test:hygiene && npm run test:docs-links && npm run test:any-budget && npm run test:security-headers && npm run test:process-guards && npm run test:space-videos && npm run test:cosmovision && npm run test:resilience && npm run test:charts && npm run test:brand && npm run test:design && npm run test:space-news && npm run test:community && npm run test:ai-viewer && npm run test:welcome && npm run test:earth-server && npm run test:earth-analyst && npm run test:earth-analyst-ui && npm run test:space-build-security && npm run test:security-performance && npm run test:workspace && npm run test:nasa && npm run test:orbital-tracker && npm run test:a11y && npm run test:contrast && npm run test:focus-trap && npm run test:rate-limit && npm run test:guardian && npm run test:forge && npm run test:reality-fork && npm run test:lazy-retry",
     "test:e2e": "node scripts/e2e/run-browser-qa.mjs",
     "test:phase8a": "node --import tsx --test --test-force-exit scripts/test-phase8a-security-e2e.mjs",
     "test:phase8b": "node --import tsx --test --test-force-exit scripts/test-phase8b-pwa.mjs",
@@ -21241,7 +21389,10 @@ var package_default = {
     "verify:earth": "node --import tsx scripts/verify-earth-services.mjs",
     "verify:explore": "node --import tsx scripts/verify-explore-destinations.mjs",
     "test:guardian": "node --import tsx --test --test-force-exit scripts/test-guardian-core.mjs && node --import tsx --test --test-force-exit scripts/test-guardian-monitor.mjs && node --import tsx --test --test-force-exit scripts/test-guardian-ui.mjs",
-    "test:forge": "node --import tsx --test scripts/test-forge-engine.mjs && node --import tsx --test --test-force-exit scripts/test-forge-api.mjs && node --import tsx --test scripts/test-forge-ui.mjs && node --import tsx --test --test-force-exit scripts/test-forge-dom.mjs && node --import tsx --test --test-force-exit scripts/test-forge-scroll.mjs && node --import tsx --test scripts/test-forge-science.mjs && node --import tsx --test scripts/test-forge-science-connectors.mjs && node --import tsx --test scripts/test-forge-research.mjs && node --import tsx --test --test-force-exit scripts/test-forge-science-dom.mjs && node --import tsx --test scripts/test-forge-assistant.mjs && node --import tsx --test --test-force-exit scripts/test-forge-research-workspace.mjs"
+    "test:forge": "node --import tsx --test scripts/test-forge-engine.mjs && node --import tsx --test --test-force-exit scripts/test-forge-api.mjs && node --import tsx --test scripts/test-forge-ui.mjs && node --import tsx --test --test-force-exit scripts/test-forge-dom.mjs && node --import tsx --test --test-force-exit scripts/test-forge-scroll.mjs && node --import tsx --test scripts/test-forge-science.mjs && node --import tsx --test scripts/test-forge-science-connectors.mjs && node --import tsx --test scripts/test-forge-research.mjs && node --import tsx --test --test-force-exit scripts/test-forge-science-dom.mjs && node --import tsx --test scripts/test-forge-assistant.mjs && node --import tsx --test --test-force-exit scripts/test-forge-research-workspace.mjs",
+    "test:reality-fork": "node --import tsx --test --test-force-exit scripts/test-reality-fork.mjs",
+    "test:lazy-retry": "node --import tsx --test --test-force-exit scripts/test-lazy-with-retry.mjs",
+    "test:reality-lab": "node --import tsx --test --test-force-exit scripts/test-reality-lab.mjs"
   },
   dependencies: {
     "@fontsource-variable/inter": "^5.3.0",
