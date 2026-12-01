@@ -37,6 +37,8 @@ export type RouteName =
   | 'knowledge'
   | 'tasks'
   | 'intelligence'
+  /** Reality Lab: fork a baseline universe and compare runs (COSMORA V3). */
+  | 'reality-lab'
   | 'guardian'
   | 'settings'
   | 'search'
@@ -77,6 +79,7 @@ const FLAT_SEGMENTS: Record<string, RouteName> = {
   knowledge: 'knowledge',
   tasks: 'tasks',
   intelligence: 'intelligence',
+  'reality-lab': 'reality-lab',
   guardian: 'guardian',
   settings: 'settings',
   search: 'search',

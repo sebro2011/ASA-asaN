@@ -47,6 +47,7 @@ const OrbitLabSurface = lazyWithRetry(() => import('./workspace/modules/OrbitLab
 const StarLibrarySurface = lazyWithRetry(() => import('./workspace/modules/StarLibrarySurface'));
 // The L.I.F.E. engine surface (memory, skills, verification, security, benchmarks).
 const IntelligenceSurface = lazyWithRetry(() => import('./workspace/intelligence/IntelligenceSurface'));
+const RealityLabSurface = lazyWithRetry(() => import('./workspace/reality/RealityLabSurface'));
 // COSMORA API Guardian: operational dashboard for dependency diagnostics.
 const GuardianSurface = lazyWithRetry(() => import('./workspace/guardian/GuardianSurfaceRoute'));
 
@@ -59,6 +60,7 @@ const MODULE_SURFACES: Partial<Record<AppRoute['name'], LazyExoticComponent<() =
   knowledge: StarLibrarySurface,
   tasks: ObservingPlanSurface,
   intelligence: IntelligenceSurface,
+  'reality-lab': RealityLabSurface,
   guardian: GuardianSurface,
 };
 

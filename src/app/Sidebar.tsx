@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { Link } from './router';
 import { NovaWordmark } from './Brand';
-import { ACCOUNT_NAV, EXPLORE_NAV, WORKSPACE_NAV, type WorkspaceNavItem } from './navConfig';
+import { ACCOUNT_NAV, navSections, type WorkspaceNavItem } from './navConfig';
 import type { AppRoute } from './router';
 import { NAV_ENTRIES, NAV_GROUPS } from '../ui/navigation';
 
@@ -62,6 +62,101 @@ function NavRow({ item, route, collapsed }: { item: WorkspaceNavItem; route: App
   );
 }
 
+function ExploreDestinations({
+  route,
+  collapsed,
+  open,
+  onToggle,
+  lang,
+}: {
+  route: AppRoute;
+  collapsed: boolean;
+  open: boolean;
+  onToggle: () => void;
+  lang: 'en' | 'si' | 'ta';
+}) {
+  const { t } = useTranslation();
+  if (collapsed) return null;
+  return (
+    <div className="nova-sidebar__collapsible mt-1">
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-controls="nova-explore-destinations"
+          className="nova-nav-item"
+          style={{ paddingLeft: '1.9rem' }}
+        >
+          <span className="nova-nav-item__label text-[12.5px] text-ws-text-3">
+      {t('wsDestinations')}
+          </span>
+          <ChevronDown
+      size={14}
+      strokeWidth={1.8}
+      aria-hidden="true"
+      style={{
+        transform: open ? 'rotate(180deg)' : 'none',
+        transition: 'transform 160ms cubic-bezier(.16,1,.3,1)',
+      }}
+          />
+        </button>
+        {open ? (
+          <ul id="nova-explore-destinations" className="mt-1 flex list-none flex-col gap-0.5 p-0">
+      {NAV_GROUPS.map((group) => (
+        <li key={group.id}>
+          <p className="nova-nav-section" style={{ paddingLeft: '1.9rem', marginTop: '0.5rem' }}>
+            {group.labels[lang] || group.labels.en}
+          </p>
+          <ul className="flex list-none flex-col gap-0.5 p-0">
+            {NAV_ENTRIES.filter((entry) => entry.group === group.id).map((entry) => {
+              const Icon = entry.icon;
+              const active = route.name === 'explore' && route.tab === entry.id;
+              const href =
+                entry.id === 'space-shorts'
+                  ? '/cosmovision'
+                  : entry.id === 'home'
+                    ? '/explore'
+                    : `/explore/${entry.id}`;
+              return (
+                <li key={entry.id}>
+                  <Link
+                    to={href}
+                    className="nova-nav-item"
+                    aria-current={active ? 'page' : undefined}
+                    style={{ paddingLeft: '1.9rem' }}
+                    title={entry.hint[lang] || entry.hint.en}
+                  >
+                    <span className="nova-nav-item__icon" aria-hidden="true">
+                      <Icon className="h-[15px] w-[15px]" strokeWidth={1.7} />
+                    </span>
+                    <span className="nova-nav-item__label text-[12.5px]">
+                      {entry.labels[lang] || entry.labels.en}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </li>
+      ))}
+      <li>
+        <Link
+          to="/explore"
+          className="nova-nav-item"
+          style={{ paddingLeft: '1.9rem' }}
+        >
+          <span className="nova-nav-item__icon" aria-hidden="true">
+            <ArrowUpRight size={15} strokeWidth={1.7} />
+          </span>
+          <span className="nova-nav-item__label text-[12.5px]">{t('wsOpenExplore')}</span>
+        </Link>
+      </li>
+          </ul>
+        ) : null}
+    </div>
+  );
+}
+
 export default function Sidebar({ route, collapsed, onToggleCollapsed }: SidebarProps) {
   const { t, i18n } = useTranslation();
   const lang = ((i18n.language || 'en').slice(0, 2) as 'en' | 'si' | 'ta') || 'en';
@@ -80,7 +175,7 @@ export default function Sidebar({ route, collapsed, onToggleCollapsed }: Sidebar
       aria-label={t('wsMainNavigation')}
     >
       <div className="nova-sidebar__brand">
-        <Link to="/" className="min-w-0 rounded-lg" aria-label="COSMORA — Home">
+        <Link to="/" className="min-w-0 rounded-lg" aria-label="NOVA AI Space Science — Home">
           <NovaWordmark collapsed={collapsed} />
         </Link>
         {collapsed ? null : (
@@ -115,95 +210,32 @@ export default function Sidebar({ route, collapsed, onToggleCollapsed }: Sidebar
         </Link>
 
         <nav aria-label={t('wsMainNavigation')}>
-          <ul className="flex list-none flex-col gap-0.5 p-0">
-            {WORKSPACE_NAV.map((item) => (
-              <NavRow key={item.id} item={item} route={route} collapsed={collapsed} />
-            ))}
-          </ul>
-
-          <p className="nova-nav-section">{t('wsExplore')}</p>
-          <ul className="flex list-none flex-col gap-0.5 p-0">
-            <NavRow item={EXPLORE_NAV} route={route} collapsed={collapsed} />
-          </ul>
-
-          {collapsed ? null : (
-            <div className="nova-sidebar__collapsible mt-1">
-              <button
-                type="button"
-                onClick={() => setDestinationsOpen((open) => !open)}
-                aria-expanded={destinationsOpen}
-                aria-controls="nova-explore-destinations"
-                className="nova-nav-item"
-                style={{ paddingLeft: '1.9rem' }}
-              >
-                <span className="nova-nav-item__label text-[12.5px] text-ws-text-3">
-                  {t('wsDestinations')}
-                </span>
-                <ChevronDown
-                  size={14}
-                  strokeWidth={1.8}
-                  aria-hidden="true"
-                  style={{
-                    transform: destinationsOpen ? 'rotate(180deg)' : 'none',
-                    transition: 'transform 160ms cubic-bezier(.16,1,.3,1)',
-                  }}
-                />
-              </button>
-              {destinationsOpen ? (
-                <ul id="nova-explore-destinations" className="mt-1 flex list-none flex-col gap-0.5 p-0">
-                  {NAV_GROUPS.map((group) => (
-                    <li key={group.id}>
-                      <p className="nova-nav-section" style={{ paddingLeft: '1.9rem', marginTop: '0.5rem' }}>
-                        {group.labels[lang] || group.labels.en}
-                      </p>
-                      <ul className="flex list-none flex-col gap-0.5 p-0">
-                        {NAV_ENTRIES.filter((entry) => entry.group === group.id).map((entry) => {
-                          const Icon = entry.icon;
-                          const active = route.name === 'explore' && route.tab === entry.id;
-                          const href =
-                            entry.id === 'space-shorts'
-                              ? '/cosmovision'
-                              : entry.id === 'home'
-                                ? '/explore'
-                                : `/explore/${entry.id}`;
-                          return (
-                            <li key={entry.id}>
-                              <Link
-                                to={href}
-                                className="nova-nav-item"
-                                aria-current={active ? 'page' : undefined}
-                                style={{ paddingLeft: '1.9rem' }}
-                                title={entry.hint[lang] || entry.hint.en}
-                              >
-                                <span className="nova-nav-item__icon" aria-hidden="true">
-                                  <Icon className="h-[15px] w-[15px]" strokeWidth={1.7} />
-                                </span>
-                                <span className="nova-nav-item__label text-[12.5px]">
-                                  {entry.labels[lang] || entry.labels.en}
-                                </span>
-                              </Link>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </li>
+          {navSections()
+            .filter((section) => section.id !== 'account')
+            .map((section) => (
+              <section key={section.id} aria-labelledby={`nova-nav-sec-${section.id}`} className="mb-1">
+                {collapsed ? null : (
+                  <h2 id={`nova-nav-sec-${section.id}`} className="nova-nav-section">
+                    {t(section.labelKey)}
+                  </h2>
+                )}
+                <ul className="flex list-none flex-col gap-0.5 p-0">
+                  {section.items.map((item) => (
+                    <NavRow key={item.id} item={item} route={route} collapsed={collapsed} />
                   ))}
-                  <li>
-                    <Link
-                      to="/explore"
-                      className="nova-nav-item"
-                      style={{ paddingLeft: '1.9rem' }}
-                    >
-                      <span className="nova-nav-item__icon" aria-hidden="true">
-                        <ArrowUpRight size={15} strokeWidth={1.7} />
-                      </span>
-                      <span className="nova-nav-item__label text-[12.5px]">{t('wsOpenExplore')}</span>
-                    </Link>
-                  </li>
                 </ul>
-              ) : null}
-            </div>
-          )}
+                {section.id === 'explore' ? (
+                  <ExploreDestinations
+                    route={route}
+                    collapsed={collapsed}
+                    open={destinationsOpen}
+                    onToggle={() => setDestinationsOpen((open) => !open)}
+                    lang={lang}
+                  />
+                ) : null}
+              </section>
+            ))}
+
         </nav>
       </div>
 
@@ -219,7 +251,7 @@ export default function Sidebar({ route, collapsed, onToggleCollapsed }: Sidebar
             <ChevronRight size={16} strokeWidth={1.8} />
           </button>
         ) : null}
-        <ul className="flex list-none flex-col gap-0.5 p-0">
+        <ul className="flex list-none flex-col gap-0.5 p-0" aria-label={t('navSecAccount')}>
           {ACCOUNT_NAV.map((item) => {
             const Icon = item.icon;
             const active = route.name === item.route;

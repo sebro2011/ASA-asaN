@@ -73,38 +73,53 @@ export function lazyWithRetry<T extends React.ComponentType<any>>(
     });
   };
 
-  // Factory that creates a fresh React.lazy each time it is called.
-  const createLazy = () => React.lazy(() => importWithRetry(0));
+  // The lazy component is created once per call site, not once per Wrapper
+  // instance. A Wrapper that suspends on its first mount is discarded by React
+  // before it commits, so per-instance state would create a new React.lazy (and
+  // a new import) on every retry, and the surface would never render.
+  // `status` records the outcome of the latest import. A retry swaps the component
+  // only when that import failed, so surfaces that already loaded are not remounted
+  // (which would discard their state) when an unrelated error triggers a retry.
+  let status: 'idle' | 'loaded' | 'failed' = 'idle';
+  const createLazy = () =>
+    React.lazy(() =>
+      importWithRetry(0).then(
+        (mod) => {
+          status = 'loaded';
+          return mod;
+        },
+        (err: unknown) => {
+          status = 'failed';
+          throw err;
+        },
+      ),
+    );
+  let current = createLazy();
+  const subscribers = new Set<() => void>();
 
-  // Wrapper component that holds the current lazy component in state and
-  // swaps it when a retry is requested. Suspense still works because the
-  // inner component is a true React.lazy (throws promise).
+  const retry = () => {
+    if (status !== 'failed') return;
+    status = 'idle';
+    current = createLazy();
+    subscribers.forEach((notify) => notify());
+  };
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener(RETRY_EVENT, retry);
+    window.addEventListener('vite:preloadError', retry as EventListener);
+  }
+
+  // Wrapper renders whichever lazy component is current. It re-renders only
+  // when a retry swaps the component.
   const Wrapper = (props: any) => {
-    const [LazyComp, setLazyComp] = React.useState(() => createLazy());
-    const retryTokenRef = React.useRef(0);
-
+    const [, forceRender] = React.useReducer((n: number) => n + 1, 0);
     React.useEffect(() => {
-      const onRetry = () => {
-        retryTokenRef.current += 1;
-        setLazyComp(() => createLazy());
+      subscribers.add(forceRender);
+      return () => {
+        subscribers.delete(forceRender);
       };
-      const onPreloadError = () => {
-        // Vite preload error already triggers a reload guard in main.tsx;
-        // also bump the lazy to give immediate retry a chance before reload.
-        onRetry();
-      };
-      if (typeof window !== 'undefined') {
-        window.addEventListener(RETRY_EVENT, onRetry);
-        window.addEventListener('vite:preloadError', onPreloadError as EventListener);
-        return () => {
-          window.removeEventListener(RETRY_EVENT, onRetry);
-          window.removeEventListener('vite:preloadError', onPreloadError as EventListener);
-        };
-      }
-      return undefined;
     }, []);
-
-    return React.createElement(LazyComp as any, props);
+    return React.createElement(current as any, props);
   };
 
   // Preserve displayName for debugging

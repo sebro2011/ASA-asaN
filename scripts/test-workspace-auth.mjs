@@ -131,6 +131,11 @@ function installDom() {
   });
   const { window } = dom;
   window.scrollTo = () => {};
+  // AuthProvider defers its config fetch to idle time (src/auth/AuthProvider.tsx). Browsers with
+  // requestIdleCallback run it almost immediately; jsdom lacks it, so the app falls back to a
+  // 900 ms timer that outlasts this file's short settle windows. Model the browser here.
+  window.requestIdleCallback = (cb) => window.setTimeout(cb, 0);
+  window.cancelIdleCallback = (id) => window.clearTimeout(id);
   window.matchMedia = (query) => ({
     matches: false,
     media: query,
@@ -206,6 +211,17 @@ async function mount(elementFactory) {
       });
     },
   };
+}
+
+/** Poll until a condition holds (bounded). Used instead of fixed delays. */
+async function until(act, check, label, timeoutMs = 3000) {
+  const started = Date.now();
+  while (!check()) {
+    if (Date.now() - started > timeoutMs) throw new Error(`timed out waiting for: ${label}`);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    });
+  }
 }
 
 async function settle(act, ms = 30) {
@@ -588,3 +604,46 @@ test('the panel is fully translated in Sinhala and Tamil', async () => {
     dom.window.close();
   }
 });
+
+test('regression: the auth status moves loading → unconfigured with its reason', async () => {
+  const dom = installDom();
+  try {
+    const { AuthProvider, useAuth } = await import('../src/auth/AuthProvider.tsx');
+    const React = (await import('react')).default;
+    const seen = [];
+    function Probe() {
+      const auth = useAuth();
+      const key = `${auth.status}|${auth.reason ?? 'none'}`;
+      if (seen[seen.length - 1] !== key) seen.push(key);
+      return null;
+    }
+    const app = await mount((R) =>
+      R.createElement(AuthProvider, { createClient: async () => null }, R.createElement(Probe)),
+    );
+    await until(app.act, () => seen.includes('unconfigured|not-configured'), 'unconfigured status');
+    assert.equal(seen[0], 'loading|none', 'the first state is loading');
+    assert.equal(seen[seen.length - 1], 'unconfigured|not-configured');
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('regression: without requestIdleCallback the deferred bootstrap still resolves (fallback timer)', async () => {
+  const dom = installDom();
+  try {
+    delete window.requestIdleCallback;
+    delete window.cancelIdleCallback;
+    const { AuthProvider } = await import('../src/auth/AuthProvider.tsx');
+    const { default: AuthPanel } = await import('../src/auth/AuthPanel.tsx');
+    const app = await mount((React) =>
+      React.createElement(AuthProvider, { createClient: async () => null }, React.createElement(AuthPanel)),
+    );
+    await until(app.act, () => /Cloud workspace is not configured/.test(app.text()), 'unconfigured panel via fallback timer');
+    assert.equal(document.querySelector('input[type="email"]'), null, 'no form once unconfigured');
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+});
+

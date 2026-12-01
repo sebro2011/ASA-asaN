@@ -195,6 +195,22 @@ test('the contrast numbers written in nova-tokens.css still match the tokens', (
   assert.deepEqual(problems, [], problems.join('\n'));
 });
 
+/* NOVA chip text must follow the theme. A fixed hex in a chip rule cannot pass in both
+ * themes (the verdict chip was 2.46:1 on white in light theme). */
+test('C-chip. NOVA chip rules use theme tokens, not fixed hex text colours', () => {
+  const css = readFileSync('src/styles/workspace.css', 'utf8');
+  const rules = [...css.matchAll(/(\.nova-chip[^{]*)\{([^}]*)\}/g)];
+  const problems = [];
+  for (const [, selector, body] of rules) {
+    const colour = body.match(/(?:^|;|\s)color:\s*([^;]+);/);
+    if (colour && /#[0-9a-f]{3,8}\b/i.test(colour[1])) problems.push(`${selector.trim()} sets a fixed text colour: ${colour[1].trim()}`);
+  }
+  const ok = rules.find(([, sel]) => sel.trim() === '.nova-chip--ok');
+  assert.ok(ok, 'expected a .nova-chip--ok rule');
+  assert.match(ok[2], /color:\s*var\(--color-ws-success\)/, '.nova-chip--ok text must use --color-ws-success');
+  assert.deepEqual(problems, [], problems.join('\n'));
+});
+
 /* --------------------------------------------------------------------- helper */
 
 function sourceFiles(dir = 'src') {

@@ -323,7 +323,7 @@
   color: #ffffff;
 }
 .nova-btn--primary:hover {
-  background: color-mix(in srgb, var(--color-ws-accent-solid) 86%, var(--color-ws-text));
+  background: color-mix(in srgb, var(--color-ws-accent-solid) 86%, #000000);
 }
 
 .nova-btn--secondary {
@@ -2259,7 +2259,7 @@ button.nova-chip:hover {
 .nova-btn--primary {
   background-image: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--color-ws-accent-solid) 88%, #ffffff),
+    color-mix(in srgb, var(--color-ws-accent-solid) 95%, #ffffff),
     var(--color-ws-accent-solid)
   );
   box-shadow: 0 10px 24px -18px var(--color-ws-accent);
@@ -2527,9 +2527,12 @@ button.nova-chip:hover {
   border-color: color-mix(in srgb, var(--color-ws-accent) 55%, transparent);
   color: var(--color-ws-accent-ink);
 }
+/* Theme-aware: the text uses --color-ws-success, which is #4ade9b in dark
+   (10.9:1 on the surface) and #0f7a4d in light (5.4:1 on white). The previous
+   fixed #39d98a gave 2.46:1 on white in the light theme (WCAG AA needs 4.5:1). */
 .nova-chip--ok {
-  border-color: color-mix(in srgb, #39d98a 45%, transparent);
-  color: color-mix(in srgb, #39d98a 85%, var(--color-ws-text));
+  border-color: color-mix(in srgb, var(--color-ws-success) 45%, transparent);
+  color: var(--color-ws-success);
 }
 
 .nova-record__table th {

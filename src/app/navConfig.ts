@@ -10,6 +10,7 @@
  * "not available yet" surface. Nothing is presented as working before it is.
  */
 import {
+  Atom,
   BookOpen,
   Brain,
   CheckSquare,
@@ -156,6 +157,15 @@ export const WORKSPACE_NAV: WorkspaceNavItem[] = [
     descriptionKey: 'wsIntelSubtitle',
   },
   {
+    id: 'reality-lab',
+    route: 'reality-lab',
+    href: '/reality-lab',
+    labelKey: 'wsMenuRealityLab',
+    icon: Atom,
+    status: 'live',
+    descriptionKey: 'wsRealityLabDesc',
+  },
+  {
     id: 'guardian',
     route: 'guardian',
     href: '/guardian',
@@ -225,6 +235,49 @@ export const ROUTE_LABEL_KEYS: Partial<Record<RouteName, string>> = {
   profile: 'wsProfile',
   explore: 'wsExplore',
   intelligence: 'wsMenuIntelligence',
+  'reality-lab': 'wsMenuRealityLab',
   guardian: 'wsMenuGuardian',
   workspace: 'wsNavWorkspace',
 };
+
+/* ------------------------------------------------------------------ sections */
+
+/**
+ * The seven navigation sections (COSMORA V3, 11.7). They group the existing
+ * destinations; they do not add or rename routes. Every destination in
+ * WORKSPACE_NAV, EXPLORE_NAV and ACCOUNT_NAV belongs to exactly one section.
+ * The Account section is rendered as the sidebar footer, so the main navigation
+ * shows the first six.
+ */
+export const NAV_SECTION_IDS = ['home', 'explore', 'lab', 'nova', 'modules', 'guardian', 'account'] as const;
+export type NavSectionId = (typeof NAV_SECTION_IDS)[number];
+
+export interface NavSection {
+  id: NavSectionId;
+  labelKey: string;
+  /** Destination ids (see WorkspaceNavItem.id), in display order. */
+  itemIds: readonly string[];
+}
+
+export const NAV_SECTIONS: readonly NavSection[] = [
+  { id: 'home', labelKey: 'navSecHome', itemIds: ['workspace'] },
+  { id: 'explore', labelKey: 'navSecExplore', itemIds: ['explore', 'news'] },
+  { id: 'lab', labelKey: 'navSecLab', itemIds: ['reality-lab'] },
+  { id: 'nova', labelKey: 'navSecNova', itemIds: ['chat', 'intelligence'] },
+  { id: 'modules', labelKey: 'navSecModules', itemIds: ['projects', 'documents', 'writing', 'research', 'code', 'knowledge', 'tasks'] },
+  { id: 'guardian', labelKey: 'navSecGuardian', itemIds: ['guardian'] },
+  { id: 'account', labelKey: 'navSecAccount', itemIds: ['settings', 'profile'] },
+];
+
+/** Resolve the sections to their destinations. Throws if a section names an unknown destination. */
+export function navSections(): Array<{ id: NavSectionId; labelKey: string; items: WorkspaceNavItem[] }> {
+  return NAV_SECTIONS.map((section) => ({
+    id: section.id,
+    labelKey: section.labelKey,
+    items: section.itemIds.map((id) => {
+      const item = findNavItem(id);
+      if (!item) throw new Error(`Navigation section "${section.id}" names unknown destination "${id}".`);
+      return item;
+    }),
+  }));
+}

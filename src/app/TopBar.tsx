@@ -97,14 +97,20 @@ export default function TopBar({
         type="button"
         onClick={onOpenSearch}
         className="nova-btn nova-btn--secondary"
-        aria-label={t('wsOpenCommandPalette')}
+        aria-label={
+          isMobile
+            ? `${t('wsSearch')} — ${t('wsOpenCommandPalette')}`
+            : `${t('wsSearch')} ⌘K — ${t('wsOpenCommandPalette')}`
+        }
+        aria-keyshortcuts="Meta+K Control+K"
         title={t('wsOpenCommandPalette')}
         style={{ height: '2rem', gap: '0.5rem', paddingInline: isMobile ? '0.5rem' : '0.625rem' }}
       >
         <Search size={14} strokeWidth={1.9} aria-hidden="true" />
         {isMobile ? null : <span className="text-[12px] text-ws-text-2">{t('wsSearch')}</span>}
+        {isMobile ? null : ' '}
         {isMobile ? null : (
-          <span className="ml-1 flex items-center gap-0.5">
+          <span className="ml-1 flex items-center gap-0.5" aria-hidden="true">
             <kbd className="nova-kbd">⌘</kbd>
             <kbd className="nova-kbd">K</kbd>
           </span>
