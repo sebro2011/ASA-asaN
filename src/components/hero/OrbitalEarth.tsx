@@ -38,6 +38,7 @@ import {
   STARFIELD_FRAGMENT_GLSL,
   STARFIELD_VERTEX_GLSL,
 } from '../../three/shaders';
+import { idleWindow } from '../../lib/idleWindow';
 
 const TWO_PI = Math.PI * 2;
 const EARTH_ROTATION_SPEED = 0.018;
@@ -168,10 +169,10 @@ function Planet({ config, reducedMotion, pointerRef }: PlanetProps) {
   ]);
   const [deferredReady, setDeferredReady] = useState(false);
   useEffect(() => {
-    const idle = (window as any).requestIdleCallback as undefined | ((cb: () => void, opts?: { timeout: number }) => number);
+    const idle = idleWindow().requestIdleCallback as undefined | ((cb: () => void, opts?: { timeout: number }) => number);
     if (idle) {
       const id = idle(() => setDeferredReady(true), { timeout: 2500 });
-      return () => (window as any).cancelIdleCallback?.(id);
+      return () => idleWindow().cancelIdleCallback?.(id);
     }
     const t = setTimeout(() => setDeferredReady(true), 1200);
     return () => clearTimeout(t);

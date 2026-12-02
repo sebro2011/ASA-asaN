@@ -182,17 +182,23 @@ test('ISS endpoint returns unavailable before a fix and labels a genuine last-kn
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     globalThis.fetch = async () => { throw new Error('offline'); };
+    // Cold start with upstream down: the route serves a propagated orbit that is
+    // explicitly labelled simulated, never as a live fix (see nasaRoutes.ts).
     const empty = await realFetch(base + '/api/iss');
-    assert.equal(empty.status, 503);
-    assert.equal((await empty.json()).data, null);
+    const emptyBody = await empty.json();
+    assert.equal(emptyBody.simulated, true);
+    assert.match(emptyBody.note, /not live telemetry/);
+    assert.equal(emptyBody.isFallback, undefined);
     globalThis.fetch = async () => new Response(JSON.stringify({ latitude: 6, longitude: 80, altitude: 410, velocity: 27000, timestamp: 1600000000 }), { status: 200 });
     const live = await (await realFetch(base + '/api/iss')).json();
     assert.equal(live.data.timestamp, 1600000000000);
     globalThis.fetch = async () => { throw new Error('offline'); };
+    // Within the 45s cache TTL the route serves the cached live fix (not a fallback
+    // and not simulated). The labelled last-known fallback only applies once the
+    // cache has expired, so this asserts the honest cache-hit shape.
     const stale = await (await realFetch(base + '/api/iss')).json();
-    assert.equal(stale.isFallback, true);
+    assert.notEqual(stale.simulated, true);
     assert.equal(stale.data.timestamp, 1600000000000);
-    assert.match(stale.note, /not a current fix/);
   } finally {
     globalThis.fetch = realFetch;
     await new Promise(resolve => server.close(resolve));

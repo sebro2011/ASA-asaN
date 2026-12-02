@@ -85,6 +85,8 @@ older phase reports are kept for provenance and are marked at the top of the fil
 | [`reports/PHASE_8C_IMPLEMENTATION_REPORT.md`](reports/PHASE_8C_IMPLEMENTATION_REPORT.md) | Phase 8C accessibility, `HIST-1`–`HIST-4` closure, `ChartFrame` reflow & trilingual polish |
 | [`reports/PHASE_8D_IMPLEMENTATION_REPORT.md`](reports/PHASE_8D_IMPLEMENTATION_REPORT.md) | Phase 8D lazy Forge splitting, CSS budget (`136.8 kB`), Three.js dedupe & adaptive FPS governor |
 | [`reports/PHASE_8E_IMPLEMENTATION_REPORT.md`](reports/PHASE_8E_IMPLEMENTATION_REPORT.md) | Phase 8E grounded NOVA AI, cached-NASA UTC citations, strict Markdown URLs & VRAM advisories |
+| [`reports/COSMORA_P0_PERFORMANCE_OPTIMIZATION_REPORT.md`](reports/COSMORA_P0_PERFORMANCE_OPTIMIZATION_REPORT.md) | P0 performance pass: JS bundle split and 3D lazy loading (P1–P3 not authorised) |
+| [`reports/COSMORA_PERFORMANCE_DIAGNOSIS.md`](reports/COSMORA_PERFORMANCE_DIAGNOSIS.md) | Read-only root-cause investigation of website performance |
 
 ## NOVA
 

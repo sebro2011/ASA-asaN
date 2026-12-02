@@ -18,7 +18,8 @@ test('P8A-1: vercel.json and Express share identical production CSP without unsa
   const originCsp = buildCsp({ isSecure: true });
 
   assert.equal(csp, originCsp, 'CDN edge CSP must exactly match origin CSP');
-  assert.match(csp, /script-src 'self'(?:;|$)/);
+  // Allows the Vercel Live toolbar host (see server/securityHeaders.ts); no unsafe-* script keyword.
+  assert.match(csp, /script-src 'self'(?: https:\/\/vercel\.live)?(?:;|$)/);
   assert.doesNotMatch(csp, /unsafe-eval/);
   assert.match(csp, /frame-src 'self' https:\/\/www\.youtube\.com https:\/\/www\.youtube-nocookie\.com https:\/\/player\.vimeo\.com/);
   assert.match(csp, /object-src 'none'/);

@@ -111,7 +111,7 @@ export function lazyWithRetry<T extends React.ComponentType<any>>(
 
   // Wrapper renders whichever lazy component is current. It re-renders only
   // when a retry swaps the component.
-  const Wrapper = (props: any) => {
+  const Wrapper = (props: Record<string, unknown>) => {
     const [, forceRender] = React.useReducer((n: number) => n + 1, 0);
     React.useEffect(() => {
       subscribers.add(forceRender);
@@ -119,7 +119,7 @@ export function lazyWithRetry<T extends React.ComponentType<any>>(
         subscribers.delete(forceRender);
       };
     }, []);
-    return React.createElement(current as any, props);
+    return React.createElement(current as unknown as React.ComponentType<Record<string, unknown>>, props);
   };
 
   // Preserve displayName for debugging
@@ -139,12 +139,12 @@ export const LAZY_RETRY_EVENT = RETRY_EVENT;
 export function dispatchLazyRetry(): void {
   if (typeof window === 'undefined') return;
   try {
-    const CE: any = (window as any).CustomEvent || CustomEvent;
+    const CE: typeof CustomEvent = window.CustomEvent || CustomEvent;
     window.dispatchEvent(new CE(RETRY_EVENT));
   } catch {
     // JSDOM vs Node CustomEvent mismatch or restricted context — non-fatal
     try {
-      const evt: any = document.createEvent?.('CustomEvent');
+      const evt = document.createEvent?.('CustomEvent') as CustomEvent | undefined;
       if (evt) {
         evt.initCustomEvent(RETRY_EVENT, false, false, null);
         window.dispatchEvent(evt);

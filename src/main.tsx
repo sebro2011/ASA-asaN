@@ -76,9 +76,9 @@ if (typeof window !== 'undefined') {
         .then((regs) => {
           for (const reg of regs) {
             const url =
-              (reg.active && (reg.active as any).scriptURL) ||
-              (reg.installing && (reg.installing as any).scriptURL) ||
-              (reg.waiting && (reg.waiting as any).scriptURL) ||
+              (reg.active && reg.active.scriptURL) ||
+              (reg.installing && reg.installing.scriptURL) ||
+              (reg.waiting && reg.waiting.scriptURL) ||
               '';
             if (url.includes('dev-sw')) {
               reg.unregister().catch(() => {});

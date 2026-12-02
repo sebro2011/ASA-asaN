@@ -298,7 +298,8 @@ test('QA7-1: opening saved threads does not announce historical replies or error
     await act(async () => {
       mounted.root.render(renderApp());
     });
-    await settle(40);
+    // AuthProvider defers its bootstrap to idle (setTimeout 900ms in jsdom); wait for it.
+    await settle(1100);
 
     const getSrStatus = () =>
       (mounted.container.querySelector('.sr-only[role="status"]')?.textContent || '').trim();
@@ -727,7 +728,8 @@ test('QA7-4: /chat/:id -> /forge -> original /chat/:id, /workspace, direct /forg
     await act(async () => {
       mounted.root.render(renderChat(1));
     });
-    await settle(40);
+    // AuthProvider defers its bootstrap to idle (setTimeout 900ms in jsdom); wait for it.
+    await settle(1100);
 
     // 1. /chat/:id -> /forge -> Back to Chat restores /chat/:id
     const openBtn = mounted.container.querySelector('.nova-chat-mode');
