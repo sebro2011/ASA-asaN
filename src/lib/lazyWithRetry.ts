@@ -52,10 +52,22 @@ export interface LazyWithRetryOptions {
   interval?: number;
 }
 
-export function lazyWithRetry<T extends React.ComponentType<any>>(
+/**
+ * Props of a component type. T itself is unconstrained: a `ComponentType<any>`
+ * bound would need an explicit `any`, and a `ComponentType<never>` bound makes
+ * `.then((m) => ({ default: m.X }))` infer a union at every call site.
+ */
+type PropsOf<T> = T extends React.JSXElementConstructor<infer P> ? P : never;
+
+export type LazyWithRetryComponent<T> = React.ExoticComponent<PropsOf<T>> & { readonly _result: T };
+
+/** Module shape `React.lazy` receives. Internal only; the real component type is `T`. */
+type LazyModule = { default: React.FC };
+
+export function lazyWithRetry<T>(
   factory: () => Promise<{ default: T }>,
   opts: LazyWithRetryOptions = {},
-): React.LazyExoticComponent<T> {
+): LazyWithRetryComponent<T> {
   const retries = opts.retries ?? 2;
   const interval = opts.interval ?? 900;
 
@@ -86,7 +98,7 @@ export function lazyWithRetry<T extends React.ComponentType<any>>(
       importWithRetry(0).then(
         (mod) => {
           status = 'loaded';
-          return mod;
+          return mod as unknown as LazyModule;
         },
         (err: unknown) => {
           status = 'failed';
@@ -128,7 +140,7 @@ export function lazyWithRetry<T extends React.ComponentType<any>>(
   // Cast to LazyExoticComponent so call sites can keep `const X = lazyWithRetry(...)`
   // and still satisfy existing type annotations. The wrapper itself suspends via
   // its inner lazy, so Suspense boundaries work identically.
-  return Wrapper as unknown as React.LazyExoticComponent<T>;
+  return Wrapper as unknown as LazyWithRetryComponent<T>;
 }
 
 export const LAZY_RETRY_EVENT = RETRY_EVENT;
