@@ -147,7 +147,7 @@ function WorkspaceSurface({ route }: { route: AppRoute }) {
 
   if (route.name === 'search') {
     return (
-      <RequireAuth>
+      <RequireAuth title={t('wsSearchPageTitle', 'Search your workspace')}>
         <Suspense fallback={<SurfaceLoading label={t('loadingSearch', 'Loading search…')} />}>
           <SearchSurface />
         </Suspense>
@@ -173,7 +173,7 @@ function WorkspaceSurface({ route }: { route: AppRoute }) {
 
   if (route.name === 'profile') {
     return (
-      <RequireAuth>
+      <RequireAuth title={t('wsProfileTitle', 'Profile')}>
         <Suspense fallback={<SurfaceLoading label={t('loadingProfile', 'Loading profile…')} />}>
           <ProfileSurface />
         </Suspense>
