@@ -318,10 +318,27 @@ async function fetchGuardian(topic: NewsTopic, query: string, limit: number): Pr
 }
 
 /* Keyless RSS feeds from the agencies themselves. Read-only; no key needed. */
+/*
+ * Each feed lists its URLs in preference order; the first one that answers with
+ * items wins. ESA's bare `Our_Activities` root stopped answering in production
+ * (state `error`), so ESA now falls back to the live sub-feeds. The topic filter
+ * in fetchRss still narrows what reaches the reader.
+ */
 const RSS_FEEDS = [
-  { id: 'nasa' as const, label: 'NASA', url: 'https://www.nasa.gov/feed/', docs: 'https://www.nasa.gov/rss-feeds/' },
-  { id: 'esa' as const, label: 'ESA', url: 'https://www.esa.int/rssfeed/Our_Activities', docs: 'https://www.esa.int/Public_Affairs/RSS_feeds' },
+  { id: 'nasa' as const, label: 'NASA', urls: ['https://www.nasa.gov/feed/'], docs: 'https://www.nasa.gov/rss-feeds/' },
+  {
+    id: 'esa' as const,
+    label: 'ESA',
+    urls: [
+      'https://www.esa.int/rssfeed/TopNews',
+      'https://www.esa.int/rssfeed/Our_Activities/Space_Science',
+    ],
+    docs: 'https://www.esa.int/Public_Affairs/RSS_feeds',
+  },
 ];
+
+/** Agencies can reject the default fetch user agent; identify the reader politely. */
+const RSS_HEADERS = { Accept: 'application/rss+xml, application/xml;q=0.9', 'User-Agent': 'NOVA-workspace/1.0 (astronomy reader)' };
 
 const NEWS_SOURCES: NewsSource[] = [
   {
@@ -358,7 +375,7 @@ const NEWS_SOURCES: NewsSource[] = [
     label: feed.label,
     envVar: null,
     docs: feed.docs,
-    fetch: (topic, query, limit) => fetchRss(feed.id, feed.url, topic, query, limit),
+    fetch: (topic, query, limit) => fetchRss(feed.id, feed.urls, topic, query, limit),
   })),
 ];
 
@@ -443,17 +460,28 @@ function rssMatches(item: NewsItem, term: string): boolean {
 
 async function fetchRss(
   sourceId: NewsSourceId,
-  feedUrl: string,
+  feedUrls: string[],
   topic: NewsTopic,
   query: string,
   limit: number,
 ): Promise<NewsItem[]> {
   const label = RSS_FEEDS.find((feed) => feed.id === sourceId)?.label ?? sourceId;
-  const xml = await getText(feedUrl, { Accept: 'application/rss+xml, application/xml;q=0.9' });
   const term = query || TOPICS[topic];
-  return parseRssFeed(xml, sourceId, label)
-    .filter((item) => rssMatches(item, term))
-    .slice(0, limit);
+  let lastError: unknown = new Error(`${label}: no feed URL configured`);
+  for (const feedUrl of feedUrls) {
+    try {
+      const xml = await getText(feedUrl, RSS_HEADERS);
+      const items = parseRssFeed(xml, sourceId, label);
+      if (items.length === 0) {
+        lastError = new Error(`${label}: feed had no items`);
+        continue;
+      }
+      return items.filter((item) => rssMatches(item, term)).slice(0, limit);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
 }
 
 /* ----------------------------------------------------------------- arXiv */

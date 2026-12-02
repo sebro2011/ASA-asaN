@@ -118,6 +118,8 @@ export const workspaceCopyTa: Copy = {
   wsNewsTopicUniverse: 'பிரபஞ்சம்',
   wsNewsTopicEarth: 'பூமி',
   wsNewsRefresh: 'புதுப்பி',
+  wsNewsSourceFilter: 'மூலம்',
+  wsNewsSourceAll: 'அனைத்து மூலங்களும்',
   wsNewsLoading: 'செய்திகள் ஏற்றப்படுகின்றன…',
   wsNewsEmpty: 'இப்போது செய்திகள் இல்லை',
   wsNewsEmptyBody: 'அமைக்கப்பட்ட எந்த மூலமும் கட்டுரையை வழங்கவில்லை. பரப்பை விரிவாக்க சேவையகத்தில் செய்தி விசையைச் சேர்க்கவும் — உங்களுக்காக எதுவும் நிரப்பப்படுவதில்லை.',

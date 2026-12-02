@@ -118,6 +118,8 @@ export const workspaceCopyEn: Copy = {
   wsNewsTopicUniverse: 'Universe',
   wsNewsTopicEarth: 'Earth',
   wsNewsRefresh: 'Refresh',
+  wsNewsSourceFilter: 'Source',
+  wsNewsSourceAll: 'All sources',
   wsNewsLoading: 'Loading headlines…',
   wsNewsEmpty: 'No headlines right now',
   wsNewsEmptyBody: 'No configured source returned an article. Add a news key on the server to widen coverage — nothing is filled in for you.',

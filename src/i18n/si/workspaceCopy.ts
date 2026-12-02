@@ -118,6 +118,8 @@ export const workspaceCopySi: Copy = {
   wsNewsTopicUniverse: 'විශ්වය',
   wsNewsTopicEarth: 'පෘථිවිය',
   wsNewsRefresh: 'නැවුම් කරන්න',
+  wsNewsSourceFilter: 'මූලාශ්‍රය',
+  wsNewsSourceAll: 'සියලු මූලාශ්‍ර',
   wsNewsLoading: 'ප්‍රවෘත්ති පූරණය වෙමින්…',
   wsNewsEmpty: 'දැන් ප්‍රවෘත්ති නොමැත',
   wsNewsEmptyBody: 'සකස් කළ මූලාශ්‍රයකින් ලිපියක් ලැබුණේ නැහැ. ආවරණය වැඩි කරන්න සේවාදායකයේ පුවත් යතුරක් එකතු කරන්න — ඔබ වෙනුවට කිසිවක් පිරවෙන්නේ නැහැ.',
