@@ -3,6 +3,105 @@
 Newest first. Every entry states what changed, which files, and how it was verified.
 Nothing here is a plan; if it was not executed it is not listed.
 
+## 2026-12-02 — "This destination failed to load" after the 13:21Z deploy (branch `arena/d660932e-asa-asan`)
+
+A reader on Android hit the route-level error screen (`err-mx6catxn-020519`) in
+several destinations at 16:28Z — three hours after `cosmorax.vercel.app` went
+READY on `27ae539` (13:21Z). The reference timestamp decodes as
+`2026-12-02T16:28:05Z`; the crash was in whatever destination they opened, with
+no other detail visible on the device.
+
+### What the screen is
+
+`SurfaceErrorFallback`, rendered by the route-level `ErrorBoundary`
+(`src/ui/ErrorBoundary.tsx`, `src/App.tsx`). It means a lazy chunk failed to
+import, or a module threw during mount without an inner boundary — on this
+build there was no inner boundary for five lazy modules and two raw WebGL
+`<Canvas>` subtrees.
+
+### What the mechanism was, and why a reload did not fix it
+
+Vercel serves the SPA with `/(.*) -> /index.html` rewrites. After a deploy,
+chunk URLs from the previous release no longer exist on the server; the rewrite
+answers the `import()` with `200 text/html`, which rejects as "Failed to fetch
+dynamically imported module". The old `vite:preloadError` handler in `main.tsx`
+then did a plain `window.location.reload()` — but the page was controlled by
+the old service worker, whose `navigateFallback` re-served the OLD cached
+`index.html` pointing at the SAME missing chunk hashes. The session reload flag
+then blocked a second attempt. A first visit to any not-yet-cached lazy route
+after a deploy was a dead end the reader could not escape from inside the app.
+
+Additionally, on this build, any of these could independently trip the same
+screen because they had no inner boundary: `ImageryMap`, `Globe3D`,
+`AiEarthViewer` (Earth Intelligence Lab), `ForgeSurface` (chat), `RealityScene3D`
+(Reality Lab), and the `<Canvas>` trees in `ExoplanetLab` and `RealityScene3D`.
+
+### What changed
+
+- `src/lib/pwaUpdate.ts` — new `activateWaitingWorkerForChunkFailure()`: finds
+  the installed-but-waiting worker (the banner's cached reference, or the
+  registration looked up directly) and posts `SKIP_WAITING`. `sw.js` already
+  handles that message (verified in the build output).
+- `src/main.tsx` — `vite:preloadError` now activates the waiting worker first;
+  the existing `controllerchange` listener reloads into the NEW shell with
+  CURRENT chunk hashes. If no worker is waiting or activation does not complete
+  within 10 s, it falls back to the previous one-bounded plain reload per
+  session.
+- Five plain `React.lazy` imports converted to `lazyWithRetry` so a failed
+  import re-imports on retry: `EarthIntelligenceLab.jsx` (`ImageryMap`,
+  `Globe3D`, `AiEarthViewer`), `ChatSurface.tsx` (`ForgeSurface`),
+  `RealityLabSurface.tsx` (`RealityScene3D`).
+- Inner isolation boundaries so one failing module cannot take a destination:
+  Earth Lab map/globe/AI-viewer panels (`PanelRetryBoundary`, trilingual
+  `earthPanelErrorTitle`/`earthPanelErrorBody` in `i18n/*/earthIntelligence.ts`,
+  rendered via the existing `ErrorBlock`), Hypothesis Forge in chat
+  (`HypothesisForgeSurface`, back-to-chat escape), Reality Lab 3D
+  (`RealityScene3D` inner + canvas-level boundary), and the `ExoplanetLab`
+  Canvas, which now degrades to the existing 2D comparative-scale diagram
+  instead of the route boundary.
+- `src/ui/SurfaceErrorFallback.tsx` — new "Copy diagnostics" button next to the
+  reference code: copies a privacy-safe bundle (error id, route, redacted
+  in-memory error ring via `getRecentClientEvents`). New `copyErrorReport` /
+  `errorReportCopied` keys in en/si/ta `interfaceCopy`.
+- Test infrastructure: `scripts/test-phase8b-pwa.mjs` P8B-5 now builds `dist/`
+  on demand instead of failing on a clean checkout (it previously aborted
+  `npm test` 40+ suites early on fresh clones and in CI).
+  `scripts/test-phase8d-perf-3d.mjs` and `scripts/test-forge-dom.mjs` updated
+  to the `lazyWithRetry` wiring. `scripts/test-a11y-icon-buttons.mjs` caught
+  one button missing an accessible name in the new fallback UI (fixed).
+- `package-lock.json` — `npm audit fix`: cross-spawn 7.0.6 -> patched
+  (critical), terser -> patched. `npm audit --audit-level=high` now reports
+  0 vulnerabilities (CI's audit gate can pass again).
+- Trilingual keys added: `earthPanelErrorTitle`, `earthPanelErrorBody`
+  (en/si/ta earthIntelligence); `copyErrorReport`, `errorReportCopied`
+  (en/si/ta interfaceCopy). Key parity maintained.
+
+### Verification
+
+- `npm run lint` (tsc --noEmit) clean; `npm run build` clean (client bundle,
+  `api/index.js` unchanged and in sync — `npm run check:bundle` ok, `check:pwa`
+  ok: 109 precached entries, 2.11 MiB).
+- `npm test` — full chain green on the final tree (see the run recorded in
+  this session); COSMORA_AI_v3 Python suite: 107 tests OK (venv, numpy 2.4.6 /
+  pandas 3.1.2 / scikit-learn 1.9.1 / xgboost 3.2.0).
+- Production causality is INFERRED, not proven: no device console is available
+  in this environment. The 13:21Z deploy + 16:28Z crash + this build's missing
+  inner boundaries support the mechanism above, and the fix converges the
+  failure to a self-healing reload regardless of which specific exception the
+  boundary caught.
+
+### Honest limits
+
+- No real browser exists in this environment: browser-level rendering was NOT
+  verified. `npm run test:e2e` reports NOT MEASURED (Playwright/Chromium not
+  installable here). The fix is verified at jsdom/unit level plus production
+  mechanism analysis only.
+- The very first visit to a heavy lazy route right after a deploy can still
+  show one error screen, but it now self-heals via the waiting-worker
+  activation (no manual cache clearing).
+- `npm test` requires or builds `dist/`; the P8B-5 build-on-demand means CI
+  and clean clones can no longer fail early and mask later suites.
+
 ## 2026-11-13 — The Near-Earth objects tile stops saying "UNAVAILABLE" (branch `arena/3b059f6d-asa-asan`)
 
 The home strip showed **Near-Earth objects: UNAVAILABLE** next to three working

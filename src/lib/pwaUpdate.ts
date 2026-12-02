@@ -140,6 +140,31 @@ export function applyPendingPwaUpdate(): boolean {
   }
 }
 
+/**
+ * Non-interactive counterpart to applyPendingPwaUpdate, used when a lazy chunk
+ * fails to load because this tab is running a stale shell after a deployment.
+ * A broken destination cannot be recovered in place, so activating the waiting
+ * worker is the correct recovery — and it is strictly better than guessing with
+ * reload-into-the-same-old-shell. When no worker is waiting (or detection has
+ * not completed yet), it looks up the registration directly instead of relying
+ * on the update banner's cached reference.
+ */
+export async function activateWaitingWorkerForChunkFailure(): Promise<boolean> {
+  if (waitingWorker) {
+    return applyPendingPwaUpdate();
+  }
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return false;
+  try {
+    const sw = navigator.serviceWorker;
+    const reg = await sw.getRegistration();
+    if (!reg?.waiting) return false;
+    waitingWorker = reg.waiting;
+    return applyPendingPwaUpdate();
+  } catch {
+    return false;
+  }
+}
+
 export function setNetworkStatus(online: boolean): void {
   const wasOffline = state.isOffline;
   const nextOffline = !online;

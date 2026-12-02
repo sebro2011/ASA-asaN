@@ -16,7 +16,7 @@ import { RouterProvider } from './app/router.tsx';
 import { AuthProvider } from './auth/AuthProvider.tsx';
 import App from './App.tsx';
 import { registerDevDiagnosticsHook } from './lib/diagnostics.ts';
-import { attachPwaLifecycle, isUpdateReloadApproved } from './lib/pwaUpdate.ts';
+import { attachPwaLifecycle, isUpdateReloadApproved, activateWaitingWorkerForChunkFailure } from './lib/pwaUpdate.ts';
 import './index.css';
 
 /* ------------------------------------------------------------------ *
@@ -30,9 +30,12 @@ import './index.css';
  * without the user touching DevTools:
  *
  *  1. `vite:preloadError` — Vite fires it when a lazy chunk import fails;
- *     reload once so the new index.html references the current hashes. A
- *     session flag prevents an infinite reload loop if the chunk is genuinely
- *     broken on the server.
+ *     reload so the new index.html references the current hashes. If a
+ *     replacement service worker is installed and waiting, it is activated
+ *     first (`activateWaitingWorkerForChunkFailure`) so the reload boots the
+ *     NEW shell — activating nothing would re-serve the OLD cached
+ *     index.html from the still-controlling worker and the missing chunk
+ *     would fail again. A session flag bounds plain reloads to one per session.
  *  2. service-worker `controllerchange` — when a freshly installed worker
  *     takes control (skipWaiting + clientsClaim), reload so the new precache
  *     manifest and the page agree on asset hashes.
@@ -41,13 +44,31 @@ const PRELOAD_RELOAD_FLAG = 'asa.preload-reloaded';
 
 if (typeof window !== 'undefined') {
   window.addEventListener('vite:preloadError', () => {
-    try {
-      if (sessionStorage.getItem(PRELOAD_RELOAD_FLAG)) return;
-      sessionStorage.setItem(PRELOAD_RELOAD_FLAG, '1');
-    } catch {
-      // Storage unavailable (private mode): fall through and reload anyway.
-    }
-    window.location.reload();
+    // A chunk that no longer exists means this tab is running a stale shell.
+    // If the freshly installed worker is waiting, activate it now: the
+    // `controllerchange` listener below then reloads into the new shell with
+    // current chunk hashes. Without this, the reload kept being answered by
+    // the old cached index.html and the missing chunk failed again.
+    const reloadOnceBounded = () => {
+      try {
+        if (sessionStorage.getItem(PRELOAD_RELOAD_FLAG)) return;
+        sessionStorage.setItem(PRELOAD_RELOAD_FLAG, '1');
+      } catch {
+        // Storage unavailable (private mode): reload anyway.
+      }
+      window.location.reload();
+    };
+    activateWaitingWorkerForChunkFailure()
+      .then((recoveryStarted) => {
+        if (!recoveryStarted) {
+          reloadOnceBounded();
+          return;
+        }
+        // If activation never completes (worker never takes control within
+        // 10 s), fall back to one bounded plain reload.
+        window.setTimeout(reloadOnceBounded, 10_000);
+      })
+      .catch(reloadOnceBounded);
   });
 
   // A fully successful load means the current chunks work; clear the guard so

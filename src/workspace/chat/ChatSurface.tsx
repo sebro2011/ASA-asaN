@@ -17,7 +17,7 @@
  *  - a message that could not be persisted is marked "not saved";
  *  - the model and provider that actually answered are recorded on the bubble.
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Aperture,
@@ -81,12 +81,14 @@ import {
 } from './thinking';
 import { DEEP_SCIENCE_PROMPT, SCIENCE_PROMPTS, type SciencePromptId } from './sciencePrompts';
 import { displayModelName } from '../../lib/modelLabels';
+import { lazyWithRetry } from '../../lib/lazyWithRetry';
+import ErrorBoundary from '../../ui/ErrorBoundary';
 import NovaOrb from '../home/NovaOrb';
 import {
   clearUnsavedDraft,
   registerUnsavedDraft,
 } from '../../lib/pwaUpdate';
-const ForgeSurface = lazy(() => import('../../features/hypothesis-forge/ForgeSurfaceRoute'));
+const ForgeSurface = lazyWithRetry(() => import('../../features/hypothesis-forge/ForgeSurfaceRoute'));
 
 function providerStatusChipKey(kind: ProviderChipKind): string {
   switch (kind) {
@@ -623,15 +625,46 @@ export default function ChatSurface() {
     return (
       <div className="nova-chat-shell nova-chat-shell--forge">
         <section className="nova-chat-main" aria-label={t('hfTitle')}>
-          <Suspense
-            fallback={
-              <div className="nova-card m-auto p-5 text-[12.5px] text-ws-text-3" role="status">
-                {t('hfLoadingSurface', 'Loading Hypothesis Forge…')}
+          <ErrorBoundary
+            name="HypothesisForgeSurface"
+            fallbackRender={(context) => (
+              <div className="nova-card m-auto max-w-md p-6 text-center" role="alert">
+                <p className="text-[13px] font-semibold text-ws-text">{t('hfTitle')}</p>
+                <p className="mt-1.5 text-[12px] text-ws-text-3">
+                  {t('destinationErrorBody')}
+                </p>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  {context.canRetry ? (
+                    <button
+                      type="button"
+                      onClick={context.retry}
+                      className="rounded-lg px-3.5 py-2 text-[12px] font-medium"
+                      style={{ background: 'var(--color-ws-accent-solid, #38bdf8)', color: '#03060e' }}
+                    >
+                      {t('retry')}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    onClick={exitForge}
+                    className="rounded-lg border border-ws-border px-3.5 py-2 text-[12px] font-medium text-ws-text"
+                  >
+                    {t('hfModeChat')}
+                  </button>
+                </div>
               </div>
-            }
+            )}
           >
-            <ForgeSurface onExitToChat={exitForge} />
-          </Suspense>
+            <Suspense
+              fallback={
+                <div className="nova-card m-auto p-5 text-[12.5px] text-ws-text-3" role="status">
+                  {t('hfLoadingSurface', 'Loading Hypothesis Forge…')}
+                </div>
+              }
+            >
+              <ForgeSurface onExitToChat={exitForge} />
+            </Suspense>
+          </ErrorBoundary>
         </section>
       </div>
     );

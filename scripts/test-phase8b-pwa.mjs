@@ -7,6 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import {
   applyPendingPwaUpdate,
   clearUnsavedDraft,
@@ -136,6 +137,14 @@ test('P8B-4: Chat, Forge, Earth Lab wire unsaved-draft guards and PwaStatusBanne
 });
 
 test('P8B-5: built SW precache stays <= 4.5 MiB with 0 legacy .woff files and keeps NetworkOnly private exclusions', () => {
+  // This is a post-build check: it asserts on dist/sw.js. `npm test` does not
+  // build first (and CI runs tests before the build step), so a clean checkout
+  // used to fail here and abort every suite that followed this one. Build on
+  // demand instead of failing vacuously — the budget assertion still runs for
+  // real against the fresh output.
+  if (!existsSync('dist/sw.js')) {
+    execSync('npm run build', { stdio: 'inherit', timeout: 15 * 60 * 1000 });
+  }
   assert.ok(existsSync('dist/sw.js'), 'dist/sw.js must exist after build');
   const sw = readFileSync('dist/sw.js', 'utf8');
   const urls = [...sw.matchAll(/(?:^|[{,])url:"([^"]+)"/g)].map((m) => m[1]);

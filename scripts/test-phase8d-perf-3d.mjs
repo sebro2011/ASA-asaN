@@ -22,8 +22,8 @@ test('P8D-1: ChatSurface lazy-loads ForgeSurface via ForgeSurfaceRoute with loca
   const src = readFileSync('src/workspace/chat/ChatSurface.tsx', 'utf8');
   assert.match(
     src,
-    /const ForgeSurface = lazy\(\(\) => import\('\.\.\/\.\.\/features\/hypothesis-forge\/ForgeSurfaceRoute'\)\)/,
-    'ChatSurface must lazy-load ForgeSurfaceRoute',
+    /const ForgeSurface = lazyWithRetry\(\(\) => import\('\.\.\/\.\.\/features\/hypothesis-forge\/ForgeSurfaceRoute'\)\)/,
+    'ChatSurface must lazy-load ForgeSurfaceRoute (via lazyWithRetry so a failed chunk is re-imported after deploys)',
   );
   assert.doesNotMatch(
     src,

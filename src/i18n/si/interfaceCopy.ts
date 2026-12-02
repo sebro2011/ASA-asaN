@@ -158,6 +158,8 @@ export const interfaceCopySi: Copy = {
   errorRetryLimitBody: 'කිහිප වතාවක් උත්සාහ කළද මෙම දර්ශනය පූරණය නොවීය. පිටුව නැවත පූරණය කරන්න හෝ වෙනත් අංශයකට මාරු වන්න.',
   errorReloadPage: 'පිටුව නැවත පූරණය කරන්න',
   errorReferenceLabel: 'යොමුව',
+  copyErrorReport: 'රෝග විනිශ්චය පිටපත් කරන්න',
+  errorReportCopied: 'පිටපත් කළා',
   errorOfflineHint: 'ඔබේ උපාංගය අන්තර්ජාලයෙන් විසන්ධි වී ඇති බව පෙනේ. නැවත සම්බන්ධ වී උත්සාහ කරන්න.',
   apodReadNasa: 'NASA දිනකට එක් ඡායාරූපයක් ප්‍රකාශයට පත් කරයි. වෙනත් ආකාරයක් සඳහන් නොවේ නම් පරිවර්තනය යන්ත්‍රගතය.',
 

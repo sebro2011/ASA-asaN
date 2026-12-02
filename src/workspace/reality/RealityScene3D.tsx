@@ -17,6 +17,7 @@ import { OrbitControls } from '@react-three/drei';
 import { Spherical, Vector3 } from 'three';
 import { useReducedMotion } from 'framer-motion';
 import { useDevicePerformance } from '../../hooks/useDevicePerformance';
+import ErrorBoundary from '../../ui/ErrorBoundary';
 import { sceneFrame, type SceneFrame } from '../../lib/realityFork/scene';
 import type { RunResult } from '../../lib/realityFork/nbody';
 
@@ -201,7 +202,15 @@ export default function RealityScene3D({ run, cursor }: { run: RunResult; cursor
       </div>
       <div className="h-[360px] w-full overflow-hidden rounded-md border border-ws-text-3/20 bg-black/40">
         <Suspense fallback={<p className="p-4 text-[12px] text-ws-text-3">Loading 3D view…</p>}>
-          <Canvas
+          <ErrorBoundary
+            name="RealityScene3DCanvas"
+            fallback={
+              <p role="status" className="flex h-full items-center justify-center p-4 text-center text-[12px] text-ws-text-3">
+                The 3D scene could not start on this device. The 2D plot shows the same engine data.
+              </p>
+            }
+          >
+            <Canvas
             camera={{ position: [0, -7, 5], fov: 45, near: 0.01, far: 200 }}
             dpr={[1, 1.5]}
             frameloop={reducedMotion ? 'demand' : 'always'}
@@ -209,7 +218,8 @@ export default function RealityScene3D({ run, cursor }: { run: RunResult; cursor
             role="img"
           >
             <Scene frame={frame} reducedMotion={reducedMotion} bridge={bridge} />
-          </Canvas>
+            </Canvas>
+          </ErrorBoundary>
         </Suspense>
       </div>
       <figcaption className="mt-1 text-center text-[11px] leading-relaxed text-ws-text-3">

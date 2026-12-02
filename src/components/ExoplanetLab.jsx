@@ -12,6 +12,7 @@ import {
   Info,
 } from 'lucide-react';
 import { useDevicePerformance } from '../hooks/useDevicePerformance';
+import ErrorBoundary from '../ui/ErrorBoundary';
 import { EARTH_TEXTURES } from '../three/earthConfig';
 import {
   classifyExoplanetVisual,
@@ -31,6 +32,17 @@ import {
   createExoplanetSurfaceTextures,
   createFallbackPlanetaryTexture,
 } from '../three/textures/proceduralTextures';
+
+/* Isolation boundary: if the WebGL scene crashes (context refused, shader
+   compile failure), the lab falls back to the 2D comparative diagram instead
+   of taking the whole destination down. The fallback flips a state flag via
+   useEffect so we never call setState during React's commit phase. */
+function CanvasCrashFallback({ onCrash }) {
+  useEffect(() => {
+    onCrash();
+  }, [onCrash]);
+  return null;
+}
 
 const LAB_SUN_DIR = new THREE.Vector3(8, 6, 8).normalize();
 
@@ -126,6 +138,7 @@ function ExoplanetLab({ lang = 'en' }) {
   const [isInView, setIsInView] = useState(true);
   const [tabVisible, setTabVisible] = useState(true);
   const [contextLost, setContextLost] = useState(false);
+  const [canvasCrashed, setCanvasCrashed] = useState(false);
   const [earthMap, setEarthMap] = useState(null);
 
   const containerRef = useRef(null);
@@ -322,7 +335,7 @@ function ExoplanetLab({ lang = 'en' }) {
   const t = UI[lang] || UI.en;
   const canMeasureCanvas = typeof ResizeObserver !== 'undefined';
   const showWebGL =
-    canMeasureCanvas && supportsWebGL && labConfig.enableWebGL && !isOptimizedModeActive && !contextLost;
+    canMeasureCanvas && supportsWebGL && labConfig.enableWebGL && !isOptimizedModeActive && !contextLost && !canvasCrashed;
 
   // Dynamic horizontal spacing so Earth (radius 1.0) and Target never collide
   const earthX = -1.65;
@@ -406,6 +419,10 @@ function ExoplanetLab({ lang = 'en' }) {
 
             {showWebGL ? (
               <div className="w-full h-full cursor-grab active:cursor-grabbing">
+                <ErrorBoundary
+                  name="ExoplanetLabCanvas"
+                  fallback={<CanvasCrashFallback onCrash={() => setCanvasCrashed(true)} />}
+                >
                 <Canvas
                   frameloop={!isInView || !tabVisible ? 'never' : reducedMotion ? 'demand' : 'always'}
                   dpr={[1, adaptiveDprMax]}
@@ -509,6 +526,7 @@ function ExoplanetLab({ lang = 'en' }) {
                     vignetteDarkness={0.38}
                   />
                 </Canvas>
+                </ErrorBoundary>
               </div>
             ) : (
               /* Zero-WebGL Tier-0 Eco Comparative Scale Diagram */

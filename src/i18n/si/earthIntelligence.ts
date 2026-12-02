@@ -363,5 +363,8 @@ export const earthIntelligenceSi: EarthIntelligenceStrings = {
   earthAnalystSuggestion5: 'සක්‍රීය ස්ථාන අතර දේශගුණික රටා සහ අසාමාන්‍යතා සංසන්දනය කරන්න.',
   earthAnalystSuggestion6: 'මෙම කාල පරාසයේ අසාමාන්‍ය මාසික උෂ්ණත්ව හෝ වර්ෂා නිරීක්ෂණ (≥2σ) තිබේද?',
 
-  earthInspectStatsBtn: 'Mann–Kendall, Pettitt & SPI-12 තේරුම් ගන්න →'
+  earthInspectStatsBtn: 'Mann–Kendall, Pettitt & SPI-12 තේරුම් ගන්න →',
+
+  earthPanelErrorTitle: 'මෙම පැනලය ආරම්භ කළ නොහැකි විය',
+  earthPanelErrorBody: 'සිතියම හෝ ත්‍රිමාණ මොඩියුලය බාගැනීමට හෝ ක්‍රියාත්මක වීමට නොහැකි විය. පෘථිවි බුද්ධි රසායනාගාරයේ ඉතිරි කොටසට බලපෑමක් නැත.'
 };

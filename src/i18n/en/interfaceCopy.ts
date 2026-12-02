@@ -167,6 +167,8 @@ export const interfaceCopyEn: Copy = {
   errorRetryLimitBody: 'This view failed after multiple retry attempts. Reload the page or switch to another destination.',
   errorReloadPage: 'Reload page',
   errorReferenceLabel: 'Reference',
+  copyErrorReport: 'Copy diagnostics',
+  errorReportCopied: 'Copied',
   errorOfflineHint: 'Your device appears to be offline. Reconnect and try again, or switch to an available view.',
   apodReadNasa: 'NASA publishes one image per day with an astronomer-written caption. Translation is machine-generated unless stated.',
 

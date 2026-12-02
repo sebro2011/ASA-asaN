@@ -6,12 +6,14 @@
  * Playback moves a cursor through samples the engine has already computed; the
  * page says so, because the integrator runs as one batch pass.
  */
-import { lazy, Suspense, useEffect, useMemo, useReducer, useState } from 'react';
+import { Suspense, useEffect, useMemo, useReducer, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ensureLocale } from '../../i18n';
+import { lazyWithRetry } from '../../lib/lazyWithRetry';
+import ErrorBoundary from '../../ui/ErrorBoundary';
 
 // The 3D view pulls in three.js; load it only when someone asks for it.
-const RealityScene3D = lazy(() => import('./RealityScene3D'));
+const RealityScene3D = lazyWithRetry(() => import('./RealityScene3D'));
 import { Pause, Play, RotateCcw, GitFork, Gauge } from 'lucide-react';
 import {
   AU_M,
@@ -84,7 +86,7 @@ interface FormState {
 }
 
 export default function RealityLabSurface() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [form, setForm] = useState<FormState>({
     presetId: DEFAULT_LAB_CONFIG.presetId,
     durationDays: String(DEFAULT_LAB_CONFIG.durationDays),
@@ -480,9 +482,28 @@ export default function RealityLabSurface() {
                 {viewMode === '2d' ? (
                   <OrbitPlot run={run} cursor={cursor} halfWidthAU={zoom.halfWidthAU} overlay={comparison?.fork.run ?? null} />
                 ) : (
-                  <Suspense fallback={<p className="mt-4 text-[12px] text-ws-text-3">Loading 3D view…</p>}>
-                    <RealityScene3D run={run} cursor={cursor} />
-                  </Suspense>
+                  <ErrorBoundary
+                    name="RealityScene3D"
+                    fallbackRender={(context) => (
+                      <div className="mt-4 rounded-md border border-ws-border p-4 text-center" role="alert">
+                        <p className="text-[12px] text-ws-text-2">{t('destinationErrorBody')}</p>
+                        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                          {context.canRetry ? (
+                            <button type="button" className="nova-btn nova-btn--secondary" onClick={context.retry}>
+                              {t('retry')}
+                            </button>
+                          ) : null}
+                          <button type="button" className="nova-btn nova-btn--secondary" aria-label="2D plot" onClick={() => setViewMode('2d')}>
+                            2D
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  >
+                    <Suspense fallback={<p className="mt-4 text-[12px] text-ws-text-3">Loading 3D view…</p>}>
+                      <RealityScene3D run={run} cursor={cursor} />
+                    </Suspense>
+                  </ErrorBoundary>
                 )}
               </>
             ) : (
