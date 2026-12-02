@@ -18,6 +18,7 @@ import { Button } from '../../ui/primitives';
 import ErrorBoundary from '../../ui/ErrorBoundary';
 import { PosterEarth } from '../../components/hero/PosterEarth';
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
+import { idleWindow } from '../../lib/idleWindow';
 
 const OrbitalEarth = lazyWithRetry(() => import('../../components/hero/OrbitalEarth'));
 
@@ -26,10 +27,10 @@ function useDeferUntilIdle(timeoutMs = 1800): boolean {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const idle = (window as any).requestIdleCallback as undefined | ((cb: () => void, opts?: { timeout: number }) => number);
+    const idle = idleWindow().requestIdleCallback as undefined | ((cb: () => void, opts?: { timeout: number }) => number);
     if (idle) {
       const id = idle(() => setReady(true), { timeout: timeoutMs });
-      return () => (window as any).cancelIdleCallback?.(id);
+      return () => idleWindow().cancelIdleCallback?.(id);
     }
     const t = setTimeout(() => setReady(true), 900);
     return () => clearTimeout(t);

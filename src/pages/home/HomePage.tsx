@@ -18,6 +18,7 @@ import { loadApod, loadEarthPreview, loadIss, loadNeo } from './homeData';
 import HomeHero from './Hero';
 import SignalStrip from './SignalStrip';
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
+import { idleWindow } from '../../lib/idleWindow';
 
 const MissionOverview = lazyWithRetry(() => import('./MissionOverview'));
 const EarthPreview = lazyWithRetry(() => import('./EarthPreview'));
@@ -29,8 +30,8 @@ function BelowFoldSkeleton() {
 function useIdleReady(timeout = 2200): boolean {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, opts: { timeout: number }) => number);
-    if (ric) { const id = ric(() => setReady(true), { timeout }); return () => (window as any).cancelIdleCallback?.(id); }
+    const ric = idleWindow().requestIdleCallback as undefined | ((cb: () => void, opts: { timeout: number }) => number);
+    if (ric) { const id = ric(() => setReady(true), { timeout }); return () => idleWindow().cancelIdleCallback?.(id); }
     const t = setTimeout(() => setReady(true), 700);
     return () => clearTimeout(t);
   }, [timeout]);
@@ -51,10 +52,10 @@ export default function HomePage({
   // only one concurrent API request instead of 4.
   const [deferredEnabled, setDeferredEnabled] = useState(false);
   useEffect(() => {
-    const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, opts: { timeout: number }) => number);
+    const ric = idleWindow().requestIdleCallback as undefined | ((cb: () => void, opts: { timeout: number }) => number);
     if (ric) {
       const id = ric(() => setDeferredEnabled(true), { timeout: 2400 });
-      return () => (window as any).cancelIdleCallback?.(id);
+      return () => idleWindow().cancelIdleCallback?.(id);
     }
     const t = setTimeout(() => setDeferredEnabled(true), 800);
     return () => clearTimeout(t);

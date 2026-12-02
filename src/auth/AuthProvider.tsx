@@ -61,6 +61,7 @@ import {
   type MigrationMarker,
 } from '../data/legacyImport';
 import type { ProfileRow } from '../data/types';
+import { idleWindow } from '../lib/idleWindow';
 
 export type AuthStatus = 'loading' | 'unconfigured' | 'signed-out' | 'signed-in';
 
@@ -235,12 +236,12 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
     // workspace/chat pay zero network cost until idle or until they navigate
     // to an auth-gated route.
     const schedule = (cb: () => void) => {
-      const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, opts?: { timeout: number }) => number);
+      const ric = idleWindow().requestIdleCallback as undefined | ((cb: () => void, opts?: { timeout: number }) => number);
       if (ric) return ric(cb, { timeout: 2500 });
       return window.setTimeout(cb, 900) as unknown as number;
     };
     const cancel = (id: number) => {
-      const cic = (window as any).cancelIdleCallback as undefined | ((id: number) => void);
+      const cic = idleWindow().cancelIdleCallback as undefined | ((id: number) => void);
       if (cic) return cic(id);
       clearTimeout(id);
     };

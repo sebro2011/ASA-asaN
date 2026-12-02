@@ -52,10 +52,22 @@ export interface LazyWithRetryOptions {
   interval?: number;
 }
 
-export function lazyWithRetry<T extends React.ComponentType<any>>(
+/**
+ * Props of a component type. T itself is unconstrained: a `ComponentType<any>`
+ * bound would need an explicit `any`, and a `ComponentType<never>` bound makes
+ * `.then((m) => ({ default: m.X }))` infer a union at every call site.
+ */
+type PropsOf<T> = T extends React.JSXElementConstructor<infer P> ? P : never;
+
+export type LazyWithRetryComponent<T> = React.ExoticComponent<PropsOf<T>> & { readonly _result: T };
+
+/** Module shape `React.lazy` receives. Internal only; the real component type is `T`. */
+type LazyModule = { default: React.FC };
+
+export function lazyWithRetry<T>(
   factory: () => Promise<{ default: T }>,
   opts: LazyWithRetryOptions = {},
-): React.LazyExoticComponent<T> {
+): LazyWithRetryComponent<T> {
   const retries = opts.retries ?? 2;
   const interval = opts.interval ?? 900;
 
@@ -86,7 +98,7 @@ export function lazyWithRetry<T extends React.ComponentType<any>>(
       importWithRetry(0).then(
         (mod) => {
           status = 'loaded';
-          return mod;
+          return mod as unknown as LazyModule;
         },
         (err: unknown) => {
           status = 'failed';
@@ -111,7 +123,7 @@ export function lazyWithRetry<T extends React.ComponentType<any>>(
 
   // Wrapper renders whichever lazy component is current. It re-renders only
   // when a retry swaps the component.
-  const Wrapper = (props: any) => {
+  const Wrapper = (props: Record<string, unknown>) => {
     const [, forceRender] = React.useReducer((n: number) => n + 1, 0);
     React.useEffect(() => {
       subscribers.add(forceRender);
@@ -119,7 +131,7 @@ export function lazyWithRetry<T extends React.ComponentType<any>>(
         subscribers.delete(forceRender);
       };
     }, []);
-    return React.createElement(current as any, props);
+    return React.createElement(current as unknown as React.ComponentType<Record<string, unknown>>, props);
   };
 
   // Preserve displayName for debugging
@@ -128,7 +140,7 @@ export function lazyWithRetry<T extends React.ComponentType<any>>(
   // Cast to LazyExoticComponent so call sites can keep `const X = lazyWithRetry(...)`
   // and still satisfy existing type annotations. The wrapper itself suspends via
   // its inner lazy, so Suspense boundaries work identically.
-  return Wrapper as unknown as React.LazyExoticComponent<T>;
+  return Wrapper as unknown as LazyWithRetryComponent<T>;
 }
 
 export const LAZY_RETRY_EVENT = RETRY_EVENT;
@@ -139,12 +151,12 @@ export const LAZY_RETRY_EVENT = RETRY_EVENT;
 export function dispatchLazyRetry(): void {
   if (typeof window === 'undefined') return;
   try {
-    const CE: any = (window as any).CustomEvent || CustomEvent;
+    const CE: typeof CustomEvent = window.CustomEvent || CustomEvent;
     window.dispatchEvent(new CE(RETRY_EVENT));
   } catch {
     // JSDOM vs Node CustomEvent mismatch or restricted context — non-fatal
     try {
-      const evt: any = document.createEvent?.('CustomEvent');
+      const evt = document.createEvent?.('CustomEvent') as CustomEvent | undefined;
       if (evt) {
         evt.initCustomEvent(RETRY_EVENT, false, false, null);
         window.dispatchEvent(evt);

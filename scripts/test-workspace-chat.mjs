@@ -272,7 +272,8 @@ async function mountChat({ client, path = '/chat' }) {
       ),
     );
   });
-  await settle(act, 80);
+  // AuthProvider defers its bootstrap to idle (setTimeout 900ms in jsdom).
+  await settle(act, 1100);
 
   return {
     act,

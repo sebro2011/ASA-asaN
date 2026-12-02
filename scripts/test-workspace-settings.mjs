@@ -222,7 +222,8 @@ async function mountSettings({ client }) {
     );
   });
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    // AuthProvider defers its bootstrap to idle (setTimeout 900ms in jsdom).
+    await new Promise((resolve) => setTimeout(resolve, 1100));
   });
 
   return {
