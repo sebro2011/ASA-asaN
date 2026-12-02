@@ -335,6 +335,27 @@ test('the news route validates topic, limit and query', async () => {
   });
 });
 
+test('ESA falls back to a live sub-feed when the first URL fails', async () => {
+  const esaXml = `<rss><channel><item><title>ESA Sentinel launch update</title><link>https://www.esa.int/Applications/sentinel-update/</link><description>Space telescope science news.</description><pubDate>Tue, 01 Dec 2026 09:00:00 GMT</pubDate></item></channel></rss>`;
+  const upstream = (url) => {
+    if (url.includes('spaceflightnewsapi')) return json(spaceflightBody);
+    if (url.includes('nasa.gov')) return new Response('<rss><channel></channel></rss>', { status: 200 });
+    if (url.endsWith('/rssfeed/TopNews')) return new Response('down', { status: 503 });
+    if (url.endsWith('/rssfeed/Our_Activities/Space_Science')) return new Response(esaXml, { status: 200 });
+    return new Response('not found', { status: 404 });
+  };
+  await withServer({ keys: {}, upstream }, async (get, calls) => {
+    const body = await (await get('/?topic=all&limit=10')).json();
+    const esa = body.sources.find((source) => source.id === 'esa');
+    assert.equal(esa.state, 'ok');
+    assert.equal(esa.count, 1);
+    assert.ok(body.items.some((item) => item.sourceId === 'esa'));
+    const esaCalls = calls.filter((call) => call.url.includes('esa.int'));
+    assert.equal(esaCalls.length, 2, 'the first URL failed, so exactly one fallback was tried');
+    assert.ok(esaCalls.every((call) => call.options?.headers?.['User-Agent']), 'RSS requests send a user agent');
+  });
+});
+
 test('identical requests are served from the server cache', async () => {
   await withServer({ keys: {}, upstream: () => json(spaceflightBody) }, async (get, calls) => {
     const first = await (await get('/?limit=5')).json();

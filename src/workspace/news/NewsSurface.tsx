@@ -151,6 +151,7 @@ export default function NewsSurface() {
     items: [],
   });
   const [attempt, setAttempt] = useState(0);
+  const [sourceFilter, setSourceFilter] = useState<string>('all');
 
   useEffect(() => {
     let alive = true;
@@ -209,6 +210,15 @@ export default function NewsSurface() {
   }, [attempt]);
 
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
+
+  // Source chips come from the stories actually received, so a source that is
+  // down or unkeyed simply has no chip here (its status is shown above).
+  const sourceOptions = Array.from(
+    new Map(news.items.map((item) => [item.sourceId, item.sourceLabel || item.sourceId])).entries(),
+  );
+  // A filter that no longer matches (after a topic change or refresh) falls back to all.
+  const activeSource = sourceOptions.some(([id]) => id === sourceFilter) ? sourceFilter : 'all';
+  const visibleItems = activeSource === 'all' ? news.items : news.items.filter((item) => item.sourceId === activeSource);
 
   const updated = news.generatedAt
     ? t('wsNewsUpdated', {
@@ -297,9 +307,34 @@ export default function NewsSurface() {
         </div>
       ) : null}
 
-      {news.status === 'ready' && news.items.length > 0 ? (
+      {news.status === 'ready' && sourceOptions.length > 1 ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label={t('wsNewsSourceFilter')}>
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ws-text-3">{t('wsNewsSourceFilter')}</span>
+          <button
+            type="button"
+            className={`nova-chip ${activeSource === 'all' ? 'nova-chip--active' : ''}`}
+            aria-pressed={activeSource === 'all'}
+            onClick={() => setSourceFilter('all')}
+          >
+            {t('wsNewsSourceAll')}
+          </button>
+          {sourceOptions.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={`nova-chip ${activeSource === id ? 'nova-chip--active' : ''}`}
+              aria-pressed={activeSource === id}
+              onClick={() => setSourceFilter(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {news.status === 'ready' && visibleItems.length > 0 ? (
         <ul className="nova-news-grid mt-4 list-none p-0">
-          {news.items.map((item) => {
+          {visibleItems.map((item) => {
             const prompt = fillTemplate(t('wsNewsAskPrompt'), {
               source: item.sourceLabel || item.sourceId,
               date: formatDate(item.publishedAt, language) || '—',
