@@ -20751,28 +20751,43 @@ function createGuardianRouter(runtime) {
     next();
   });
   async function gate(req, res, bucket, limit, windowMs) {
-    const key2 = callerKey(req.headers, req.ip || "unknown");
-    const decision = await runtime.limiter.check(`${bucket}:${key2}`, { limit, windowMs });
-    if (decision.allowed) return true;
-    res.setHeader("Retry-After", String(Math.max(1, Math.ceil((decision.resetAt - now()) / 1e3))));
-    failure(res, 429, "RATE_LIMITED", "Too many Guardian requests from this caller.");
-    return false;
+    const failClosed = () => {
+      failure(res, 503, "RATE_LIMITER_UNAVAILABLE", "The rate limiter could not verify this request. Try again shortly.");
+      return false;
+    };
+    try {
+      const key2 = callerKey(req.headers, req.ip || "unknown");
+      const decision = await runtime.limiter.check(`${bucket}:${key2}`, { limit, windowMs });
+      if (decision.allowed) return true;
+      res.setHeader("Retry-After", String(Math.max(1, Math.ceil((decision.resetAt - now()) / 1e3))));
+      failure(res, 429, "RATE_LIMITED", "Too many Guardian requests from this caller.");
+      return false;
+    } catch (error) {
+      console.error("[Guardian] Rate limiter check failed:", error);
+      return failClosed();
+    }
   }
   const readOK = (req, res) => gate(req, res, "guardian:read", 120, 6e4);
   async function requireAdmin(req, res) {
-    const auth = authorizeAdmin(req.headers, env);
-    if (auth.ok) return auth.actor;
-    await store.appendAudit({
-      at: now(),
-      actor: "anonymous",
-      action: "auth-failure",
-      target: `${req.method} ${req.path}`,
-      severity: "warning",
-      detail: { code: auth.code, ip: callerKey(req.headers, "unknown") }
-    }).catch(() => {
-    });
-    failure(res.status(auth.status), auth.status, auth.code, auth.message);
-    return null;
+    try {
+      const auth = authorizeAdmin(req.headers, env);
+      if (auth.ok) return auth.actor;
+      await store.appendAudit({
+        at: now(),
+        actor: "anonymous",
+        action: "auth-failure",
+        target: `${req.method} ${req.path}`,
+        severity: "warning",
+        detail: { code: auth.code, ip: callerKey(req.headers, "unknown") }
+      }).catch(() => {
+      });
+      failure(res.status(auth.status), auth.status, auth.code, auth.message);
+      return null;
+    } catch (error) {
+      console.error("[Guardian] Admin authorisation failed:", error);
+      failure(res, 503, "AUTH_CHECK_UNAVAILABLE", "The authorisation check could not be completed. Try again shortly.");
+      return null;
+    }
   }
   router.get("/health", async (req, res) => {
     if (!await readOK(req, res)) return;
