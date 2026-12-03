@@ -155,6 +155,17 @@ function AsteroidRadar({ lang = 'en' }) {
   });
   const [activeCloseApproachAlert, setActiveCloseApproachAlert] = useState(null);
   const notifiedAsteroidsRef = useRef(new Set());
+  // One shared AudioContext for every ping/chime: creating a fresh context per
+  // click exhausts the browser's live-context budget (~6) and silences audio.
+  const audioCtxRef = useRef(null);
+  const getAudioCtx = () => {
+    if (typeof window === 'undefined') return null;
+    if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') return audioCtxRef.current;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    audioCtxRef.current = new AudioCtx();
+    return audioCtxRef.current;
+  };
 
   // Load previously notified asteroid IDs from localStorage
   useEffect(() => {
@@ -181,9 +192,9 @@ function AsteroidRadar({ lang = 'en' }) {
   const playRadarPing = (isHazardous = false) => {
     if (typeof window === 'undefined') return;
     try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
@@ -202,9 +213,9 @@ function AsteroidRadar({ lang = 'en' }) {
   const playCloseApproachAlertSound = () => {
     if (typeof window === 'undefined') return;
     try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
       const now = ctx.currentTime;
 
       // Pulse 1
@@ -361,6 +372,17 @@ function AsteroidRadar({ lang = 'en' }) {
       handleRequestNotificationPermission();
     }
   };
+
+  // Close the shared AudioContext when the radar unmounts so it does not
+  // outlive the surface that created it.
+  useEffect(() => () => {
+    try {
+      audioCtxRef.current?.close().catch(() => {});
+    } catch {
+      /* already closed */
+    }
+    audioCtxRef.current = null;
+  }, []);
 
   const handleSelectAsteroid = (ast) => {
     setSelectedAsteroid(ast);
