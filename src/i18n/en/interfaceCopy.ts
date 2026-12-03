@@ -215,7 +215,7 @@ export const interfaceCopyEn: Copy = {
   pwaBackOnlineNotice: 'Connection restored. Live NASA feeds can refresh now.',
   pwaDismissNotice: 'Dismiss notification',
   pwaUpdateAvailableTitle: 'A new version of COSMORA is ready.',
-  pwaUpdateDraftProtected: 'Unsaved drafts detected — COSMORA will not reload automatically until you save or choose Reload.',
+  pwaUpdateDraftProtected: 'Unsaved drafts detected — COSMORA will not reload automatically. Save first, or choose Reload when you are ready.',
   pwaUpdateReloadAction: 'Reload to update',
   pwaUpdateReloading: 'Reloading…',
   pwaUpdateLaterAction: 'Later',

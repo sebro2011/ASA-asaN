@@ -425,6 +425,8 @@ export const workspaceCopySi: Copy = {
   wsSettingsContrastBody: 'දැන් තියෙන වර්ණ පටිපාටියට උඩින් පෙළ සහ මායිම් වඩා පැහැදිලි කරයි.',
   wsSettingsMotion: 'චලනය අඩු කරන්න',
   wsSettingsMotionBody: 'අත්‍යවශ්‍ය නොවන සජීවිකරණ නවත්වයි. පද්ධති මනාපය ස්වයංක්‍රීයව ගරු කෙරේ.',
+  wsSettingsAutoUpdate: 'ස්වයංක්‍රීය යාවත්කාලීන',
+  wsSettingsAutoUpdateBody: 'COSMORA නව අනුවාදයක් නිකුත් වූ විට විනාඩි පහක් පමණ ඇතුළත තමාම යාවත්කාලීන වේ. ඔබට සුරැකූ නොවූ වැඩ තිබේ නම් නැවත පූරණයට පෙර ඔබෙන් අසනු ලැබේ.',
   wsChatLocalOnly: 'කතාබහ මෙම උපාංගයේම තබන්න',
   wsChatLocalOnlyBody: 'ඔබ පිවිසී සිටියත් සංවාද මෙම බ්‍රව්සරයේම රැඳේ. ඔබේ ගිණුමට කිසිවක් උඩුගත නොවේ; මෙය අක්‍රිය කිරීම දැනටමත් මෙහි ඇති දේ මකා නොදමයි.',
   wsSettingsLanguage: 'භාෂාව',

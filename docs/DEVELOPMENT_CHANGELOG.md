@@ -3,6 +3,53 @@
 Newest first. Every entry states what changed, which files, and how it was verified.
 Nothing here is a plan; if it was not executed it is not listed.
 
+## 2026-12-02 — Hands-off updates: COSMORA refreshes itself when a deploy goes live (branch `arena/d660932e-asa-asan`)
+
+Follow-up to the stale-shell incident: the recovery path existed for a BROKEN
+destination, but a healthy open tab still ran the old build until the user
+happened to tap "Reload to update" on the banner. This adds a quiet automatic
+path while keeping the draft protection that motivated prompt-mode in Phase 8B.
+
+### What changed
+
+- `src/lib/pwaUpdate.ts` — the lifecycle now auto-activates a waiting worker
+  via `maybeAutoApplyPwaUpdate()` when ALL of these hold: the device
+  preference allows it (`nova_auto_update` in localStorage, default ON,
+  `'off'` opts out), no unsaved drafts are registered, and no activation is
+  already in flight. `updateDismissed` ("Later") silences the banner UI only;
+  it does not block the automatic path, so a long-lived tab cannot be
+  stranded on a stale build. The automatic path is checked on: waiting-worker
+  detection (`notifyWaitingWorker`), the last `clearUnsavedDraft()` call, a
+  5-minute `registration.update()` interval, `visibilitychange` → visible, and
+  the `online` event. `applyPendingPwaUpdate()` now guards against double
+  activation (one `SKIP_WAITING` per waiting worker).
+- Draft protection is unchanged and absolute: with any draft registered
+  (Chat / Hypothesis Forge / Earth Lab / Workspace), an automatic activation
+  NEVER happens; the banner with the explicit Reload action is the only path.
+- `src/workspace/settings/SettingsSurface.tsx` — new Appearance toggle
+  "Automatic updates" (`wsSettingsAutoUpdate`, trilingual en/si/ta in
+  `workspaceCopy`), persisted on the device. Turning it on re-checks and
+  applies a pending update immediately.
+- `vite.config.ts` keeps `registerType: 'prompt'` — the runtime layer
+  decides; VitePWA never force-reloads by itself.
+- `scripts/test-phase8b-pwa.mjs` — P8B-2 rewritten to the new semantics
+  (auto-activates when the last draft clears; never with drafts open) plus a
+  new P8B-6 covering the opt-out and re-arm behaviour.
+- i18n draft-protection copy (`pwaUpdateDraftProtected`) reworded in en/si/ta —
+  it no longer promises "stays until you tap", because with the toggle on,
+  saving your drafts is now what triggers the update.
+
+### Honest limits
+
+- Auto-reload can still interrupt a visible, draft-free tab (e.g. reading
+  long text). It loses nothing (all editable surfaces register drafts), but
+  it is a visible page reload. The Settings toggle turns it off for the
+  device; a reload-indicator-first UX would be a follow-up.
+- The 5-minute interval only runs while the tab is open; a suspended PWA
+  picks the update up on its next check after waking.
+- Real-browser behaviour (SW lifecycle end-to-end) remains unverifiable in
+  this environment; `test:e2e` stays NOT MEASURED.
+
 ## 2026-12-02 — "This destination failed to load" after the 13:21Z deploy (branch `arena/d660932e-asa-asan`)
 
 A reader on Android hit the route-level error screen (`err-mx6catxn-020519`) in

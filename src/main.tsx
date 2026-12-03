@@ -38,7 +38,10 @@ import './index.css';
  *     would fail again. A session flag bounds plain reloads to one per session.
  *  2. service-worker `controllerchange` — when a freshly installed worker
  *     takes control (skipWaiting + clientsClaim), reload so the new precache
- *     manifest and the page agree on asset hashes.
+ *     manifest and the page agree on asset hashes. A worker can now take
+ *     control without a user gesture: `src/lib/pwaUpdate.ts` auto-activates a
+ *     waiting worker when the reader opted in (default) and has no unsaved
+ *     drafts open; `isUpdateReloadApproved()` is set by that path too.
  * ------------------------------------------------------------------ */
 const PRELOAD_RELOAD_FLAG = 'asa.preload-reloaded';
 

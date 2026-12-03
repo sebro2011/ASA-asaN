@@ -206,7 +206,7 @@ export const interfaceCopyTa: Copy = {
   pwaBackOnlineNotice: 'இணைப்பு மீட்டமைக்கப்பட்டது. நேரடி NASA தரவுகளை இப்போது புதுப்பிக்கலாம்.',
   pwaDismissNotice: 'அறிவிப்பை மூடு',
   pwaUpdateAvailableTitle: 'COSMORA-இன் புதிய பதிப்பு தயாராக உள்ளது.',
-  pwaUpdateDraftProtected: 'சேமிக்கப்படாத வரைவுகள் உள்ளன — நீங்கள் சேமிக்கும் வரை அல்லது மீண்டும் ஏற்று என்பதைத் தேர்ந்தெடுக்கும் வரை COSMORA தானாக மீண்டும் ஏற்றாது.',
+  pwaUpdateDraftProtected: 'சேமிக்கப்படாத வரைவுகள் உள்ளன — COSMORA தானாக மீண்டும் ஏற்றாது. முதலில் சேமிக்கவும், அல்லது நீங்கள் தயாராக இருக்கும்போது மீண்டும் ஏற்று என்பதைத் தேர்ந்தெடுக்கவும்.',
   pwaUpdateReloadAction: 'புதுப்பிக்க மீண்டும் ஏற்று',
   pwaUpdateReloading: 'மீண்டும் ஏற்றப்படுகிறது…',
   pwaUpdateLaterAction: 'பின்னர்',

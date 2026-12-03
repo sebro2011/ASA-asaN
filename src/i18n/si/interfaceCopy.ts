@@ -206,7 +206,7 @@ export const interfaceCopySi: Copy = {
   pwaBackOnlineNotice: 'සම්බන්ධතාව යළි ස්ථාපනය විය. සජීවී NASA දත්ත දැන් නැවුම් කළ හැක.',
   pwaDismissNotice: 'දැනුම්දීම ඉවත් කරන්න',
   pwaUpdateAvailableTitle: 'COSMORA හි නව අනුවාදයක් සූදානම්ය.',
-  pwaUpdateDraftProtected: 'සුරැකි නැති කෙටුම්පත් හඳුනාගැණිනි — ඔබ සුරකින තෙක් හෝ නැවත පූරණය තෝරන තෙක් COSMORA ස්වයංක්‍රීයව නැවත පූරණය නොවේ.',
+  pwaUpdateDraftProtected: 'සුරැකි නැති කෙටුම්පත් ඇත — COSMORA ස්වයංක්‍රීයව නැවත පූරණය නොවේ. පළමුව සුරකින්න, හෝ ඔබ සූදානම් වූ විට නැවත පූරණය තෝරන්න.',
   pwaUpdateReloadAction: 'යාවත්කාලීන කිරීමට නැවත පූරණය කරන්න',
   pwaUpdateReloading: 'නැවත පූරණය වෙමින්…',
   pwaUpdateLaterAction: 'පසුව',
