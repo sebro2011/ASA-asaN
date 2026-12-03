@@ -76,14 +76,43 @@ screen because they had no inner boundary: `ImageryMap`, `Globe3D`,
   (en/si/ta earthIntelligence); `copyErrorReport`, `errorReportCopied`
   (en/si/ta interfaceCopy). Key parity maintained.
 
+Folded into the same incident follow-up, from the wider full-app audit:
+
+- `src/features/space-shorts/SpaceShortsPage.tsx` — a corrupt "all"-tab
+  continuation token in app state previously made `JSON.parse` throw out of
+  `fetchPage` (feeding the destination error screen); it now resets to page 1
+  with per-field validation.
+- `src/components/AsteroidRadar.jsx` — the sonar ping and close-approach chime
+  created a brand-new `AudioContext` per click (browsers cap live contexts at
+  roughly six, after which audio dies). Both now share one lazily created,
+  suspended-state-resumed context, closed on unmount.
+- `server/guardian/routes.ts` — `gate()` (rate limiter) and `requireAdmin()`
+  (auth + audit append) now catch their own failures and answer 503 with a
+  coded body. Express 4 does not catch rejected async handlers, so a throw
+  there previously produced an unhandled rejection and a request that never
+  answered.
+- `vercel.json` — `/assets/*` (Vite fingerprinted) now served with
+  `Cache-Control: public, max-age=31536000, immutable`; `sw.js` /
+  `registerSW.js` remain `max-age=0, must-revalidate`.
+
 ### Verification
 
 - `npm run lint` (tsc --noEmit) clean; `npm run build` clean (client bundle,
-  `api/index.js` unchanged and in sync — `npm run check:bundle` ok, `check:pwa`
-  ok: 109 precached entries, 2.11 MiB).
-- `npm test` — full chain green on the final tree (see the run recorded in
-  this session); COSMORA_AI_v3 Python suite: 107 tests OK (venv, numpy 2.4.6 /
-  pandas 3.1.2 / scikit-learn 1.9.1 / xgboost 3.2.0).
+  `api/index.js` regenerated and in sync — `npm run check:bundle` ok,
+  `check:pwa` ok: 109 precached entries, 2.11 MiB, 0 .woff, SW 9.7 kB).
+- `npm test` — full chain green on the final tree (run 6, completed after the
+  last code change: 1,355 tests, 1,355 pass, 0 fail across every suite
+  including `test:guardian`, `test:design`, `test:api-routes`,
+  `test:space-build-security`, `test:lazy-retry`); COSMORA_AI_v3 Python suite:
+  107 tests OK (venv, numpy 2.4.6 / pandas 3.1.2 / scikit-learn 1.9.1 /
+  xgboost 3.2.0). The i18n audit reports key parity (en/si/ta bundles all
+  1,874 keys; every used key exists in all three languages).
+- Server smoke-checks on the built app (`npm start`, 0.0.0.0:3000):
+  `/`, `/workspace`, `/chat`, `/cosmovision`, `/explore/earth-intelligence`,
+  `/explore/3d`, `/api/health` → 200; `/api/guardian/health` → 200;
+  `/api/guardian/config` → 403 (admin required, no hang); `/api/news` → 502
+  with an explicit "every configured provider failed" body rather than invented
+  content.
 - Production causality is INFERRED, not proven: no device console is available
   in this environment. The 13:21Z deploy + 16:28Z crash + this build's missing
   inner boundaries support the mechanism above, and the fix converges the
