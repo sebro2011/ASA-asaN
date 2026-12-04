@@ -222,7 +222,9 @@ export const ApodViewer: React.FC<ApodViewerProps> = React.memo(({ lang, onOpenE
   return (
     <div className="space-y-5">
       {/* Controls --------------------------------------------------------- */}
-      <Panel className="flex flex-col gap-4 p-4 sm:p-5">
+      {/* The glass Panel creates a stacking context. Raise the controls above
+          later APOD cards so the archive popover isn't covered by the image. */}
+      <Panel className="relative z-10 flex flex-col gap-4 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <IconButton

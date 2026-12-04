@@ -112,7 +112,7 @@
   display: flex;
   align-items: center;
   gap: 0.375rem;
-  overflow-x: auto;
+  flex-wrap: wrap;
   padding: 0.375rem;
   border-radius: 14px;
   border: 1px solid rgba(148, 178, 214, 0.15);
@@ -148,7 +148,7 @@
   background: rgba(20, 36, 58, 0.45);
 }
 
-.earth-mode-tab[aria-selected="true"] {
+.earth-mode-tab[aria-pressed="true"] {
   color: var(--color-ink);
   border-color: rgba(94, 211, 242, 0.36);
   background: linear-gradient(180deg, rgba(22, 44, 72, 0.85) 0%, rgba(12, 26, 46, 0.92) 100%);
@@ -326,3 +326,45 @@
     border: 1px solid CanvasText;
   }
 }
+
+/* A plain-language starting point; advanced tools remain available below. */
+.earth-guide-intro { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 1.25rem; padding: clamp(1.25rem, 3vw, 2rem); }
+.earth-guide-copy { max-width: 42rem; min-width: 0; }
+.earth-guide-eyebrow { display: flex; align-items: center; gap: .5rem; color: var(--color-atmo-soft); font-size: .72rem; font-weight: 700; letter-spacing: .06em; }
+.earth-guide-copy h3 { margin-top: .6rem; color: var(--color-ink); font-size: clamp(1.45rem, 2.4vw, 2rem); line-height: 1.25; font-weight: 700; letter-spacing: -.025em; }
+.earth-guide-copy > p:last-child { margin-top: .6rem; color: var(--color-ink-2); font-size: .9rem; line-height: 1.7; }
+.earth-guide-place { display: grid; gap: .3rem; min-width: 12rem; max-width: 100%; padding: .9rem 1rem; border: 1px solid rgba(94,211,242,.22); border-radius: 12px; background: rgba(8,24,38,.65); }
+.earth-guide-place > span, .earth-guide-place small { color: var(--color-ink-3); font-size: .72rem; }
+.earth-guide-place strong { display: flex; align-items: center; gap: .45rem; overflow-wrap: anywhere; color: var(--color-ink); font-size: .875rem; }
+.earth-guide-place svg { flex: none; color: var(--color-atmo); }
+.earth-guide-start, .earth-guide-summary { padding: 0 clamp(1.25rem, 3vw, 2rem) 1.25rem; }
+.earth-guide-heading h4, .earth-guide-summary-header h4 { color: var(--color-ink); font-size: .95rem; font-weight: 700; }
+.earth-guide-heading p, .earth-guide-summary-header p { margin-top: .25rem; color: var(--color-ink-3); font-size: .78rem; line-height: 1.5; }
+.earth-guide-options { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: .65rem; margin-top: .8rem; }
+.earth-guide-option { display: flex; align-items: flex-start; gap: .7rem; min-width: 0; min-height: 96px; padding: .9rem; border: 1px solid rgba(148,178,214,.2); border-radius: 12px; background: rgba(8,20,35,.78); text-align: left; color: var(--color-ink); transition: border-color .18s, background .18s, transform .18s; }
+.earth-guide-option:hover { border-color: rgba(94,211,242,.6); background: rgba(21,47,65,.8); transform: translateY(-2px); }
+.earth-guide-option:focus-visible, #earth-place-section:focus-visible { outline: 2px solid var(--color-atmo); outline-offset: 3px; }
+.earth-guide-option-icon, .earth-guide-active-icon { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: var(--color-atmo-soft); background: rgba(94,211,242,.1); }
+.earth-guide-option strong { display: block; font-size: .84rem; line-height: 1.4; }
+.earth-guide-option small { display: block; margin-top: .35rem; color: var(--color-ink-3); font-size: .73rem; line-height: 1.5; }
+.earth-guide-arrow { margin-left: auto; color: var(--color-atmo); }
+.earth-guide-summary { border-top: 1px solid rgba(148,178,214,.15); padding-top: 1.25rem; }
+.earth-guide-summary-header { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .75rem; }
+.earth-guide-data-state { flex: none; padding: .3rem .6rem; border-radius: 999px; border: 1px solid rgba(148,178,214,.22); color: var(--color-ink-2); font-size: .7rem; }
+.earth-guide-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .6rem; margin-top: .8rem; }
+.earth-guide-stat { display: grid; align-content: start; gap: .35rem; min-width: 0; padding: .85rem; border: 1px solid rgba(148,178,214,.13); border-radius: 11px; background: rgba(5,14,26,.64); }
+.earth-guide-stat > span { color: var(--color-ink-2); font-size: .75rem; }
+.earth-guide-stat strong { color: var(--color-ink); font-size: 1.2rem; font-weight: 700; overflow-wrap: anywhere; }
+.earth-guide-stat small, .earth-guide-summary-foot { color: var(--color-ink-3); font-size: .72rem; line-height: 1.5; }
+.earth-guide-summary-foot { margin-top: .75rem; }
+.earth-guide-source-note { display: flex; align-items: start; gap: .65rem; padding: 1rem clamp(1.25rem, 3vw, 2rem); border-top: 1px solid rgba(148,178,214,.15); color: var(--color-ink-2); font-size: .78rem; line-height: 1.65; }
+.earth-guide-source-note svg { flex: none; margin-top: .15rem; color: var(--color-atmo); }
+.earth-guide-source-note strong { color: var(--color-ink); }
+.earth-guide-active { display: flex; gap: .75rem; align-items: flex-start; padding: 1rem; border: 1px solid rgba(94,211,242,.2); border-radius: 12px; background: rgba(12,32,48,.72); color: var(--color-ink-2); font-size: .8rem; line-height: 1.6; }
+.earth-guide-active strong { display: block; margin-bottom: .15rem; color: var(--color-ink); }
+.earth-guide-selection { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem; color: var(--color-ink-2); font-size: .8rem; }
+.earth-guide-selection svg { color: var(--color-atmo); }
+.earth-guide-selection strong { color: var(--color-ink); overflow-wrap: anywhere; }
+@media (max-width: 800px) { .earth-guide-options { grid-template-columns: 1fr; } .earth-guide-option { min-height: 0; } }
+@media (max-width: 480px) { .earth-guide-stats { grid-template-columns: 1fr; } .earth-guide-stat { grid-template-columns: 1fr auto; } .earth-guide-stat small { grid-column: 1 / -1; } }
+@media (prefers-reduced-motion: reduce) { .earth-guide-option { transition: none; } .earth-guide-option:hover { transform: none; } }

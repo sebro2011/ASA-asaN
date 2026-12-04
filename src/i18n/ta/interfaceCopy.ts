@@ -165,6 +165,17 @@ export const interfaceCopyTa: Copy = {
 
   /* welcome screen & version management */
   welcomeEyebrow: 'COSMORA',
+  welcomeSwipe: 'ஆராய ஸ்வைப் செய்யுங்கள்',
+  welcomeSwipeHint: 'தொடங்க அம்புக்குறியை வலதுபுறம் இழுக்கவும். அம்பு விசைகள் அல்லது Enter விசையையும் பயன்படுத்தலாம்.',
+  welcomeSwipeAlternative: 'ஸ்வைப் செய்யாமல் நுழையுங்கள்',
+  welcomeBrandCaption: 'விண்வெளி ஆய்வுத் தளம்',
+  welcomeHeaderNote: 'ஆராய ஒரு பிரபஞ்சம்',
+  welcomeKicker: 'உங்கள் பயணம் இங்கே தொடங்குகிறது',
+  welcomeTopicsLabel: 'ஆய்வுத் தலைப்புகள்',
+  welcomeEarth: 'பூமி',
+  welcomeMissions: 'விண்வெளிப் பயணங்கள்',
+  welcomeDeepSpace: 'ஆழ் விண்வெளி',
+  welcomeArtwork: 'கற்பனை ஓவியம்',
   welcomeTitle: 'உங்கள் விண்வெளி கண்காணிப்பு மையத்திற்கு வரவேற்கிறோம்',
   welcomeBody:
     'உண்மையான NASA படங்கள், பூமி காலநிலை பதிவுகள், பூமியை அணுகும் பொருள்கள் மற்றும் வரலாற்றுப் பயணங்களை ஆராயுங்கள் — ஒவ்வொரு எண்ணும் அதன் மூலத்துடன் இணைக்கப்பட்டுள்ளது, English, සිංහල மற்றும் தமிழ் மொழிகளில்.',

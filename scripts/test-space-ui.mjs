@@ -1,4 +1,7 @@
-/** Optional Chromium smoke: mocks the YouTube player and community service. */
+/** Optional Chromium smoke: mocks the YouTube player and community service.
+ * Run against a production-mode server (npm run build, then NODE_ENV=production
+ * npm start) to verify the actual CSP, not Vite's permissive development CSP.
+ */
 import assert from 'node:assert/strict';
 import { chromium as playwright } from 'playwright-core';
 
@@ -45,13 +48,27 @@ const playerApi = `
 `;
 const browser = await playwright.launch({ executablePath, args, headless: true });
 const errors = [];
+const cspErrors = [];
+const apiRequests = [];
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
 await context.addInitScript(() => localStorage.setItem('nasa_welcome_preference_v1', JSON.stringify({ showOnStartup: false, dismissedAt: null })));
 const page = await context.newPage();
 page.on('pageerror', (error) => errors.push(error.message));
+page.on('console', (message) => { if (/content security policy/i.test(message.text())) cspErrors.push(message.text()); });
+// Mock the official loader's dynamically inserted scripts, not just YT itself.
+// This exercises the production CSP for both the current widget location and
+// the historical ytimg location without claiming to test live YouTube playback.
+const apiUrl = 'https://www.youtube.com/iframe_api';
+const widgetUrl = 'https://www.youtube.com/s/player/test/www-widgetapi.js';
+const legacyWidgetUrl = 'https://s.ytimg.com/yts/jsbin/test/www-widgetapi.js';
+const injectScript = (url) => `const s = document.createElement('script'); s.src = ${JSON.stringify(url)}; document.head.appendChild(s);`;
 await page.route('**/*', (route) => {
   const url = route.request().url();
-  if (url === 'https://www.youtube.com/iframe_api') return route.fulfill({ status: 200, contentType: 'application/javascript', body: playerApi });
+  if ([apiUrl, widgetUrl, legacyWidgetUrl].includes(url)) {
+    apiRequests.push(url);
+    const body = url === apiUrl ? injectScript(widgetUrl) : url === widgetUrl ? injectScript(legacyWidgetUrl) : playerApi;
+    return route.fulfill({ status: 200, contentType: 'application/javascript', body });
+  }
   if (url.startsWith(base) || url.startsWith('data:')) return route.continue();
   return route.abort();
 });
@@ -73,7 +90,11 @@ async function checkAxe(scope = '.space-shorts') {
 try {
   // The pre-rename alias still opens the short-video feed, and lands on the
   // canonical URL rather than lingering on a second address.
-  await page.goto(`${base}/space-shorts`, { waitUntil: 'domcontentloaded' });
+  const response = await page.goto(`${base}/space-shorts`, { waitUntil: 'domcontentloaded' });
+  const csp = response?.headers()['content-security-policy'] || '';
+  const scriptDirective = csp.split(';').find((part) => part.trim().startsWith('script-src')) || '';
+  assert.ok(scriptDirective.includes(apiUrl), 'run this smoke against the production CSP');
+  assert.ok(!scriptDirective.includes("'unsafe-inline'"), 'run this smoke against production, not dev mode');
   await page.locator('.ss-short-panel').waitFor({ timeout: 60000 });
   await page.waitForFunction(() => window.location.pathname === '/cosmovision');
   assert.equal(await page.locator('h1').innerText(), 'CosmoVision');
@@ -91,6 +112,8 @@ try {
   await page.keyboard.press('ArrowUp');
   await page.locator('.ss-poster').click(); await page.waitForFunction(() => window.__spacePlayers?.played === 1);
   let state = await page.evaluate(() => window.__spacePlayers);
+  assert.deepEqual(apiRequests, [apiUrl, widgetUrl, legacyWidgetUrl], 'production CSP must allow the complete dynamically loaded YouTube API chain');
+  assert.deepEqual(cspErrors, [], 'YouTube player scripts must not trigger CSP violations');
   assert.equal(state.created[0].id, '1ifqd3n6ZFY'); assert.equal(state.created[0].host, 'https://www.youtube-nocookie.com');
   assert.equal(state.created[0].vars.mute, 1); assert.equal(state.muted, 1);
   assert.equal(state.created[0].vars.controls, 0, 'the CosmoVision chrome replaces the YouTube chrome');

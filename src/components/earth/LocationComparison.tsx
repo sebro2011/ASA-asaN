@@ -37,6 +37,7 @@ import {
 } from '../../ui/primitives';
 import { ChartFrame } from '../../ui/ChartFrame';
 import { fetchPowerDataset, parameterMeta, POWER_PARAMETERS } from '../../lib/earth/power';
+import { powerMatchesArea } from '../../lib/earth/guide';
 import { compareLocations, multiLocationCsv } from '../../lib/earth/climateEngine';
 import { downloadTextFile, type ComparisonPowerEntry } from '../../lib/earth/context';
 import { SRI_LANKA_PLACES, WORLD_PLACES } from '../../lib/earth/geocode';
@@ -221,6 +222,7 @@ export default function LocationComparison({
       abortRef.current = controller;
       setLoading(true);
       setFetchErr(null);
+      onComparisonsResolved?.([]);
 
       try {
         const fetched = await Promise.all(
@@ -276,15 +278,15 @@ export default function LocationComparison({
       allTargets
         .map((target) => {
           const data = results[target.id]?.data;
-          if (!data) return null;
+          if (!data || !powerMatchesArea(data, target) || data.startYear !== startYear || data.endYear !== endYear) return null;
           return { id: target.id, label: target.label, dataset: data };
         })
         .filter((item): item is { id: string; label: string; dataset: PowerDataset } => Boolean(item)),
-    [allTargets, results]
+    [allTargets, results, startYear, endYear]
   );
 
   const comparison = useMemo(
-    () => (resolvedInputs.length >= 2 ? compareLocations(resolvedInputs, paramCode) : null),
+    () => (resolvedInputs.length >= 2 && resolvedInputs.some((item) => item.id === 'primary') ? compareLocations(resolvedInputs, paramCode) : null),
     [resolvedInputs, paramCode]
   );
 

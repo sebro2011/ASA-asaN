@@ -32,6 +32,19 @@ test('production allows no inline script', () => {
   assert.doesNotMatch(csp, /unsafe-eval/, 'nowhere at all');
 });
 
+test('YouTube IFrame API and its versioned widget paths are allowed without broad script hosts', () => {
+  for (const isSecure of [true, false]) {
+    const directive = scriptSrc(buildCsp({ isSecure }));
+    const allowed = directive.split(/\s+/);
+    for (const source of ['https://www.youtube.com/iframe_api', 'https://www.youtube.com/s/player/', 'https://s.ytimg.com/yts/jsbin/']) {
+      assert.ok(allowed.includes(source), `${source} must load`);
+    }
+    assert.ok(!allowed.includes('https://www.youtube.com'));
+    assert.ok(!allowed.includes('https://s.ytimg.com'));
+    assert.ok(!allowed.includes('https:'));
+  }
+});
+
 test('development still allows what Vite needs', () => {
   const directive = scriptSrc(buildCsp({ isSecure: false }));
   assert.match(directive, /unsafe-inline/, 'Vite injects its HMR client inline');

@@ -21051,7 +21051,8 @@ function buildPermissionsPolicy(pathname) {
   return `${cameraPolicy}, microphone=(), geolocation=(), payment=(), usb=()`;
 }
 function buildCsp({ isSecure: isSecure2 }) {
-  const scriptSrc = isSecure2 ? "script-src 'self' https://vercel.live" : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://vercel.live";
+  const youtubeScripts = "https://www.youtube.com/iframe_api https://www.youtube.com/s/player/ https://s.ytimg.com/yts/jsbin/";
+  const scriptSrc = isSecure2 ? `script-src 'self' https://vercel.live ${youtubeScripts}` : `script-src 'self' 'unsafe-inline' 'unsafe-eval' https://vercel.live ${youtubeScripts}`;
   return [
     "default-src 'self'",
     scriptSrc,
@@ -21356,10 +21357,10 @@ var package_default = {
     "test:phase7": "node --import tsx --test --test-force-exit scripts/test-phase7-experience.mjs",
     "test:phase7-1": "node --import tsx --test --test-force-exit scripts/test-phase7-1-remediation.mjs",
     "test:ai-viewer": "node --import tsx --test scripts/test-ai-earth-viewer.mjs",
-    "test:apod": "node --import tsx --test --test-force-exit scripts/test-apod-media.mjs && node --import tsx --test --test-force-exit scripts/test-apod-unavailable-dom.mjs && node --import tsx --test --test-force-exit scripts/test-apod-science.mjs",
+    "test:apod": "node --import tsx --test --test-force-exit scripts/test-apod-media.mjs && node --import tsx --test --test-force-exit scripts/test-apod-unavailable-dom.mjs && node --import tsx --test --test-force-exit scripts/test-apod-picker-dom.mjs && node --import tsx --test --test-force-exit scripts/test-apod-science.mjs",
     "test:api-routes": "node --import tsx --test --test-force-exit scripts/test-api-routes.mjs && node --import tsx --test --test-force-exit scripts/test-neows-integrity.mjs && node --import tsx --test --test-force-exit scripts/test-translation-chat.mjs && node --import tsx --test --test-force-exit scripts/test-mars-photos.mjs && node --import tsx --test scripts/test-news-feed-integrity.mjs",
     "test:community": "node --import tsx --test scripts/test-community.mjs scripts/test-community-sql.mjs scripts/test-community-foundation-sql.mjs scripts/test-community-dm-sql.mjs scripts/test-community-safety-ui.mjs",
-    "test:earth": "node --import tsx --test scripts/test-earth-intelligence.mjs",
+    "test:earth": "node --import tsx --test scripts/test-earth-intelligence.mjs scripts/test-earth-guide.mjs && node --import tsx --test --test-force-exit scripts/test-earth-guide-dom.mjs",
     "test:stats": "node --import tsx --test scripts/test-climate-statistics.mjs",
     "test:stats-calibration": "node scripts/research/trend-method-calibration.mjs",
     "test:method-consistency": "node --import tsx --test scripts/test-method-consistency.mjs",
@@ -21398,7 +21399,7 @@ var package_default = {
     "test:charts": "node --import tsx --test --test-force-exit scripts/test-chart-contracts.mjs",
     "test:design": "node --import tsx --test --test-force-exit scripts/test-design-tokens.mjs && node --import tsx --test --test-force-exit scripts/test-liquid-glass.mjs && node --import tsx --test --test-force-exit scripts/test-phase3-ui.mjs",
     "test:brand": "node --import tsx --test --test-force-exit scripts/test-brand.mjs",
-    "test:welcome": "node --import tsx --test scripts/test-welcome-screen.mjs",
+    "test:welcome": "node --import tsx --test scripts/test-welcome-screen.mjs && node --import tsx --test --test-force-exit scripts/test-welcome-screen-dom.mjs",
     "test:workspace": "node --import tsx --test --test-force-exit scripts/test-workspace-shell.mjs && node --import tsx --test --test-force-exit scripts/test-workspace-dom.mjs && npm run test:workspace-sql && npm run test:workspace-auth && npm run test:workspace-sync && npm run test:workspace-import && npm run test:workspace-cloud-config && npm run test:workspace-config && npm run test:workspace-security && npm run test:workspace-home && npm run test:workspace-news && npm run test:workspace-chat && npm run test:nova-retrieval && npm run test:workspace-settings && npm run test:workspace-search && npm run test:workspace-astronomy && npm run test:workspace-modules && npm run test:workspace-intelligence && npm run test:life",
     "test:workspace-astronomy": "node --import tsx --test --test-force-exit scripts/test-workspace-astronomy.mjs",
     "test:workspace-auth": "node --import tsx --test --test-force-exit scripts/test-workspace-auth.mjs",

@@ -56,6 +56,7 @@ import {
 } from '../../ui/primitives';
 import { ChartFrame } from '../../ui/ChartFrame';
 import { parameterMeta, POWER_PARAMETERS, fetchPowerDataset } from '../../lib/earth/power';
+import { powerMatchesArea } from '../../lib/earth/guide';
 import {
   computeAnomalies,
   computeDatasetHydrology,
@@ -275,7 +276,8 @@ export default function TrendDetective({ area, onAreaChange, onPowerResolved, re
     setCustomLon(String(area.longitude));
   }, [area.latitude, area.longitude]);
 
-  const dataset = sourced?.data || null;
+  const dataset = powerMatchesArea(sourced?.data, area) && sourced?.data?.startYear === startYear && sourced.data.endYear === endYear ? sourced.data : null;
+  const loadingCurrent = loading || Boolean(sourced?.data && !dataset);
   const primaryCode = activeParams[0] || 'T2M';
   const primaryUnit = parameterMeta(primaryCode)?.unit || '';
   const availableParameters = dataset?.available || [];
@@ -433,11 +435,11 @@ export default function TrendDetective({ area, onAreaChange, onPowerResolved, re
               ) : null}
               <DataStateBadge
                 state={
-                  sourced?.status === 'cached'
+                  dataset && sourced?.status === 'cached'
                     ? 'cached'
-                    : sourced?.data
+                    : dataset
                       ? 'live'
-                      : loading
+                      : loadingCurrent
                         ? 'loading'
                         : 'unavailable'
                 }
@@ -665,13 +667,13 @@ export default function TrendDetective({ area, onAreaChange, onPowerResolved, re
       </Panel>
 
       {/* ------------------------------------------------------------ states */}
-      {loading && !dataset ? (
+      {loadingCurrent && !dataset ? (
         <Panel className="earth-glass-panel">
           <LoadingState label={t('earthLoadingSeries')} detail="power.larc.nasa.gov · monthly/point" rows={3} />
         </Panel>
       ) : null}
 
-      {!loading && !dataset ? (
+      {!loadingCurrent && !dataset ? (
         <Panel className="earth-glass-panel">
           <ErrorState
             title={t('earthSeriesError')}

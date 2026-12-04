@@ -120,9 +120,8 @@ const { WelcomeScreen } = await import('../src/components/WelcomeScreen.tsx');
 const { default: AppFooter } = await import('../src/ui/AppFooter.tsx');
 
 for (const lang of ['en', 'si', 'ta']) {
-  await i18n.changeLanguage(lang);
-
-  test(`welcome screen renders in ${lang} with dialog semantics and real labels`, () => {
+  test(`welcome screen renders in ${lang} with dialog semantics and real labels`, async () => {
+    await i18n.changeLanguage(lang);
     let dismissed = 0;
     const html = renderToString(
       React.createElement(WelcomeScreen, { lang, onDismiss: () => (dismissed += 1) })
@@ -135,7 +134,7 @@ for (const lang of ['en', 'si', 'ta']) {
     assert.match(html, /aria-describedby="welcome-body"/);
 
     // All required controls exist with translated, non-empty copy.
-    for (const key of ['welcomeEyebrow', 'welcomeTitle', 'welcomeBody', 'welcomeBegin', 'welcomeSkip', 'welcomeShowOnStartup']) {
+    for (const key of ['welcomeEyebrow', 'welcomeBrandCaption', 'welcomeKicker', 'welcomeTitle', 'welcomeBody', 'welcomeSwipe', 'welcomeSwipeHint', 'welcomeSwipeAlternative', 'welcomeShowOnStartup', 'welcomeEarth', 'welcomeMissions', 'welcomeDeepSpace', 'welcomeArtwork']) {
       const value = i18n.t(key);
       assert.ok(value && value !== key, `${lang}: key ${key} resolves`);
       assert.ok(flat.includes(value), `${lang}: renders ${key}`);
@@ -146,8 +145,10 @@ for (const lang of ['en', 'si', 'ta']) {
     assert.doesNotMatch(html, /space-explorer-lockup/);
     assert.doesNotMatch(flat, /NASA Space Explorer/i);
 
-    // One primary action, one visible skip, the preference checkbox, version.
+    // Swipe slider plus an accessible non-drag alternative; no skip button.
     assert.match(html, /id="welcome-begin"/);
+    assert.match(html, /role="slider"/);
+    assert.doesNotMatch(html, /welcome-screen__skip/);
     assert.match(html, /type="checkbox"/);
     assert.ok(flat.includes(APP_VERSION_LABEL));
     assert.doesNotMatch(flat, /stable/i);

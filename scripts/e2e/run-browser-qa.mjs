@@ -143,6 +143,108 @@ async function checkWorkspaceOverlays(page, port, width) {
   await palette.waitFor({ state: 'hidden' });
 }
 
+async function checkWelcome(page, port, width) {
+  await page.setViewportSize({ width, height: 720 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  try {
+    await page.goto(`http://127.0.0.1:${port}/explore`, { waitUntil: 'domcontentloaded' });
+    await page.evaluate(() => {
+      localStorage.removeItem('nasa_welcome_preference_v1');
+      localStorage.setItem('i18nextLng', 'en');
+    });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const dialog = page.locator('.welcome-screen[role="dialog"]');
+    await dialog.waitFor({ state: 'visible' });
+    const begin = dialog.locator('#welcome-begin');
+    await begin.waitFor({ state: 'visible' });
+    const layout = await dialog.evaluate((element) => ({
+      overflow: element.scrollWidth - element.clientWidth,
+      background: getComputedStyle(element.querySelector('.welcome-screen__art')).backgroundImage,
+    }));
+    if (layout.overflow > 1 || !layout.background.includes('welcome-cosmos.webp')) throw new Error(`Welcome artwork or reflow failed: ${JSON.stringify(layout)}`);
+    if (await dialog.locator('.welcome-screen__skip').count()) throw new Error('Skip button must not be shown');
+    await dialog.locator('input[type="checkbox"]').check();
+    await begin.scrollIntoViewIfNeeded();
+    const rect = await begin.boundingBox();
+    if (!rect) throw new Error('Swipe control is not visible');
+    const start = { x: rect.x + 32, y: rect.y + rect.height / 2 };
+    // A mouse drag covers desktop; CDP touch events cover actual mobile pointer
+    // capture and touch-action rather than dispatching synthetic DOM events.
+    if (width === 320) {
+      const cdp = await page.context().newCDPSession(page);
+      try {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: rect.x + rect.width - 32, y: start.y }] });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } finally { await cdp.detach(); }
+    } else {
+      await page.mouse.move(start.x, start.y);
+      await page.mouse.down();
+      await page.mouse.move(rect.x + rect.width - 32, start.y, { steps: 12 });
+      await page.mouse.up();
+    }
+    await dialog.waitFor({ state: 'hidden' });
+    if (!(await page.evaluate(() => JSON.parse(localStorage.getItem('nasa_welcome_preference_v1') || '{}').showOnStartup))) throw new Error('Welcome opt-in was not saved');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await dialog.waitFor({ state: 'visible' });
+    await dialog.locator('input[type="checkbox"]').uncheck();
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    if (await page.evaluate(() => JSON.parse(localStorage.getItem('nasa_welcome_preference_v1') || '{}').showOnStartup !== false)) throw new Error('Escape did not save welcome opt-out');
+  } finally {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+  }
+}
+
+// Exercise the archive against a deterministic image record, not a live NASA
+// response. Hit-test the overlap: DOM-only tests cannot catch stacking bugs.
+async function checkApodArchive(page, port, width) {
+  await page.setViewportSize({ width, height: 720 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const apiPattern = '**/api/apod**';
+  const imagePattern = '**/apod-test-image.svg';
+  await page.route(apiPattern, async (route) => {
+    const date = new URL(route.request().url()).searchParams.get('date') || new Date().toISOString().slice(0, 10);
+    await route.fulfill({ json: { date, title: 'Test APOD', url: 'https://apod.nasa.gov/apod-test-image.svg', media_type: 'image', explanation: 'Test record' } });
+  });
+  await page.route(imagePattern, (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600"><rect width="800" height="600" fill="navy"/></svg>' }));
+  try {
+    await page.goto(`http://127.0.0.1:${port}/explore/apod`, { waitUntil: 'domcontentloaded' });
+    const image = page.locator('[data-testid="apod-image"]');
+    await image.waitFor({ state: 'visible' });
+    const trigger = page.getByRole('button', { name: 'Select NASA APOD date' });
+    await trigger.click();
+    const archive = page.getByRole('region', { name: 'NASA APOD Archive' });
+    await archive.waitFor({ state: 'visible' });
+    await archive.scrollIntoViewIfNeeded();
+    const layout = await page.evaluate(() => {
+      const popover = document.querySelector('[role="region"][aria-label="NASA APOD Archive"]');
+      const imagePanel = document.querySelector('[data-testid="apod-image"]').closest('section');
+      const p = popover.getBoundingClientRect();
+      const i = imagePanel.getBoundingClientRect();
+      const left = Math.max(p.left, i.left, 0), right = Math.min(p.right, i.right, innerWidth);
+      const top = Math.max(p.top, i.top, 0), bottom = Math.min(p.bottom, i.bottom, innerHeight);
+      const overlap = left < right && top < bottom;
+      const hit = overlap && popover.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+      return { left: p.left, right: p.right, overflow: document.documentElement.scrollWidth - innerWidth, overlap, hit };
+    });
+    if (layout.left < -1 || layout.right > width + 1 || layout.overflow > 1) throw new Error(`Archive overflows viewport: ${JSON.stringify(layout)}`);
+    if (width === 1280 && (!layout.overlap || !layout.hit)) throw new Error(`Archive is not on top of the image card: ${JSON.stringify(layout)}`);
+    const selectors = archive.locator('select');
+    await selectors.nth(1).selectOption('2024');
+    await selectors.nth(0).selectOption('0');
+    await archive.getByRole('button', { name: '9', exact: true }).click();
+    if (await trigger.getAttribute('aria-expanded') !== 'false' || !(await trigger.textContent()).includes('2024-01-09')) throw new Error('Selecting a date did not update and close the archive');
+    await trigger.click();
+    await page.keyboard.press('Escape');
+    if (await trigger.getAttribute('aria-expanded') !== 'false' || !(await trigger.evaluate((el) => document.activeElement === el))) throw new Error('Escape did not close the archive and restore focus');
+  } finally {
+    await page.unroute(apiPattern);
+    await page.unroute(imagePattern);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+  }
+}
+
 async function checkWorkspaceHome(page, port, width) {
   await page.setViewportSize({ width, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -216,6 +318,8 @@ async function runSuite({ strict = false } = {}) {
   const results = [];
   const overlayChecks = [];
   const homeChecks = [];
+  const apodArchiveChecks = [];
+  const welcomeChecks = [];
   let failures = 0;
 
   try {
@@ -298,6 +402,24 @@ async function runSuite({ strict = false } = {}) {
         overlayChecks.push({ width, status: 'FAIL', error: String(error) });
       }
     }
+    for (const width of [320, 390, 1280]) {
+      try {
+        await checkWelcome(page, port, width);
+        welcomeChecks.push({ width, status: 'PASS' });
+      } catch (error) {
+        failures += 1;
+        welcomeChecks.push({ width, status: 'FAIL', error: String(error) });
+      }
+    }
+    for (const width of [320, 1280]) {
+      try {
+        await checkApodArchive(page, port, width);
+        apodArchiveChecks.push({ width, status: 'PASS' });
+      } catch (error) {
+        failures += 1;
+        apodArchiveChecks.push({ width, status: 'FAIL', error: String(error) });
+      }
+    }
     for (const width of [320, 1280]) {
       try {
         await checkWorkspaceHome(page, port, width);
@@ -320,6 +442,8 @@ async function runSuite({ strict = false } = {}) {
     axeExecuted: Boolean(AxeBuilder),
     overlayChecks,
     homeChecks,
+    apodArchiveChecks,
+    welcomeChecks,
     results,
   };
   console.log(JSON.stringify(report, null, 2));

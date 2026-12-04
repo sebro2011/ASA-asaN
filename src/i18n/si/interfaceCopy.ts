@@ -165,6 +165,17 @@ export const interfaceCopySi: Copy = {
 
   /* welcome screen & version management */
   welcomeEyebrow: 'COSMORA',
+  welcomeSwipe: 'ගවේෂණයට ස්වයිප් කරන්න',
+  welcomeSwipeHint: 'ආරම්භ කිරීමට ඊතලය දකුණට අදින්න. යතුරු පුවරුවේ ඊතල හෝ Enter යතුරද භාවිත කළ හැකියි.',
+  welcomeSwipeAlternative: 'ස්වයිප් නොකර ඇතුළු වන්න',
+  welcomeBrandCaption: 'අභ්‍යවකාශ ගවේෂණ වේදිකාව',
+  welcomeHeaderNote: 'ගවේෂණයට විශ්වයක්',
+  welcomeKicker: 'ඔබේ ගමන මෙතැනින් ඇරඹේ',
+  welcomeTopicsLabel: 'ගවේෂණ මාතෘකා',
+  welcomeEarth: 'පෘථිවිය',
+  welcomeMissions: 'මෙහෙයුම්',
+  welcomeDeepSpace: 'ගැඹුරු අභ්‍යවකාශය',
+  welcomeArtwork: 'නිර්මාණාත්මක රූපයකි',
   welcomeTitle: 'ඔබේ අභ්‍යවකාශ නිරීක්ෂණ මධ්‍යස්ථානයට සාදරයෙන් පිළිගනිමු',
   welcomeBody:
     'සත්‍ය NASA ඡායාරූප, පෘථිවි දේශගුණ වාර්තා, පෘථිවියට ආසන්න වස්තු සහ ඓතිහාසික මෙහෙයුම් ගවේෂණය කරන්න — සෑම අගයකම මූලාශ්‍රය දක්වා ඇත, English, සිංහල සහ தமிழ் භාෂාවලින්.',

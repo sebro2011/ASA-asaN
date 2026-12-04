@@ -28,3 +28,5 @@ npm run test:e2e -- --strict
 4. WCAG 2.1 A/AA critical & serious accessibility checks via `@axe-core/playwright` (when installed).
 5. Workspace drawer navigation, close button and backdrop, plus command-palette input and Escape, using real pointer hit-testing at phone and tablet widths.
 6. Workspace home composer interaction and reflow at phone and desktop widths, with a still poster instead of video under reduced motion.
+7. APOD archive viewport reflow, date selection, Escape, and real pointer hit-testing over the image card using a mocked APOD record.
+8. Welcome screen reflow and artwork plus the startup preference, begin action and Escape at phone and desktop widths.
