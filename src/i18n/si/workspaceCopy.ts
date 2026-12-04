@@ -68,6 +68,8 @@ export const workspaceCopySi: Copy = {
   wsGoodAfternoon: 'සුබ දහවලක්',
   wsGoodEvening: 'සුබ සවසක්',
   wsHomeEyebrow: 'තාරකා විද්‍යා වැඩ අවකාශය',
+  wsHomePauseVideo: 'පසුබිම් වීඩියෝව නවත්වන්න',
+  wsHomePlayVideo: 'පසුබිම් වීඩියෝව වාදනය කරන්න',
   wsHomeSubtitle: 'ඔබේ තාරකා විද්‍යා වැඩ අවකාශය — මෙහෙයුම්, අහසේ සිදුවීම් සහ නාසා දත්ත ගැන NOVA ගෙන් අසන්න; සංවාද මෙම උපාංගයේ හෝ cloud එකේ තබා ගන්න.',
   wsHomeComposerPlaceholder: 'අහස, මෙහෙයුමක් හෝ නාසා දත්ත කට්ටලයක් ගැන NOVA ගෙන් අසන්න…',
   wsHomeComposerHint: 'Enter යවන්න · Shift+Enter නව පේළියක්',

@@ -129,6 +129,29 @@ test('Navigation & shell source invariants: no duplicate scroll lock, no rogue i
   assert.ok(mobileDrawer.includes('lg-backdrop') && mobileDrawer.includes('lg-elevated'), 'MobileDrawer uses Liquid Glass classes');
 });
 
+test('workspace overlay backdrops are explicitly layered below their interactive panels', () => {
+  for (const [file, panelClass] of [
+    ['src/app/MobileDrawer.tsx', 'lg-elevated'],
+    ['src/app/CommandPalette.tsx', 'lg-modal'],
+  ]) {
+    const source = read(file);
+    assert.match(source, /className="lg-backdrop[^"\n]*\bz-0\b/, `${file}: backdrop is at local z-index 0`);
+    assert.match(source, new RegExp(`className="[^"\\n]*\\b${panelClass}\\b[^"\\n]*\\bz-10\\b`), `${file}: panel is above backdrop`);
+  }
+});
+
+test('workspace navigation refresh preserves active states and respects reduced motion', () => {
+  const css = read('src/styles/workspace.css');
+  const drawer = read('src/app/MobileDrawer.tsx');
+  const mobileBar = read('src/app/MobileBar.tsx');
+  assert.ok(drawer.includes('nova-drawer') && !drawer.includes("animation: 'nova-drawer-in"));
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*?:root:not\(\[data-nova-motion='reduced'\]\) \[data-state='open'\] > \.nova-drawer/);
+  assert.match(css, /\[data-state='closing'\] > \.nova-drawer/);
+  assert.ok(drawer.includes('inert={!open}'), 'closing animation is not interactive');
+  assert.match(css, /\.nova-mobile-bar__item\[aria-current='page'\]/);
+  assert.ok(mobileBar.includes('aria-expanded={menuOpen}'));
+});
+
 test('Hero consolidation preserves scientific honesty while applying Liquid Glass surfaces', () => {
   const hero = read('src/pages/home/Hero.tsx');
   assert.ok(hero.includes('lg-surface') && hero.includes('lg-btn'), 'HomeHero uses centralized Liquid Glass surfaces');
@@ -140,6 +163,20 @@ test('Hero consolidation preserves scientific honesty while applying Liquid Glas
   const homeSurface = read('src/workspace/home/HomeSurface.tsx');
   assert.ok(homeSurface.includes('lg-panel') && homeSurface.includes('lg-specular'), 'NOVA HomeSurface hero uses adaptive Liquid Glass panel');
   assert.ok(homeSurface.includes('aria-labelledby="nova-home-greeting"'), 'NOVA HomeSurface hero has explicit accessible landmark heading');
+});
+
+test('home ambient video retains its poster, controls and reduced-motion preferences', () => {
+  const home = read('src/workspace/home/HomeSurface.tsx');
+  const video = read('src/workspace/home/NovaAmbientVideo.tsx');
+  const css = read('src/styles/workspace.css');
+  assert.match(home, /<NovaAmbientVideo/);
+  assert.match(home, /id="nova-home-greeting"/);
+  assert.match(home, /<HomeComposer/);
+  assert.match(video, /!reducedMotion && !systemReducedMotion/);
+  assert.match(video, /poster="\/media\/nova-ai-poster\.jpg"/);
+  assert.match(video, /autoPlay[\s\S]*?muted[\s\S]*?loop[\s\S]*?playsInline/);
+  assert.match(video, /wsHomePauseVideo/);
+  assert.match(css, /\.nova-ambient__media\s*\{[^}]*pointer-events:\s*none/s);
 });
 
 test('All 7 Phase 3 overlays match migration & preservation decisions without breaking AR/WebXR/PWA', () => {

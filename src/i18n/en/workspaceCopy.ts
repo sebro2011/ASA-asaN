@@ -68,6 +68,8 @@ export const workspaceCopyEn: Copy = {
   wsGoodAfternoon: 'Good afternoon',
   wsGoodEvening: 'Good evening',
   wsHomeEyebrow: 'Astronomy workspace',
+  wsHomePauseVideo: 'Pause ambient video',
+  wsHomePlayVideo: 'Play ambient video',
   wsHomeSubtitle: 'Your astronomy workspace — ask NOVA about missions, sky events and NASA data, and keep every conversation on this device or in the cloud.',
   wsHomeComposerPlaceholder: 'Ask NOVA about the sky, a mission or a NASA dataset…',
   wsHomeComposerHint: 'Enter to send · Shift+Enter for a new line',

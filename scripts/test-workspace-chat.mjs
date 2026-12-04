@@ -367,6 +367,42 @@ function conversation(id, title, extra = {}) {
 
 /* --------------------------------------------------------------------- tests */
 
+test('message times use the stored timestamp and omit invalid dates', async () => {
+  const { formatMessageTime } = await import('../src/workspace/chat/messageTime.ts');
+  const iso = '2026-03-01T10:00:00.000Z';
+  const date = new Date(iso);
+  for (const locale of ['en', 'si', 'ta']) {
+    const result = formatMessageTime(iso, locale);
+    assert.equal(result.short, new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(date));
+    assert.equal(result.full, new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date));
+  }
+  assert.equal(formatMessageTime('', 'en'), null);
+  assert.equal(formatMessageTime('invalid', 'en'), null);
+  assert.ok(formatMessageTime(iso, 'not_a_locale'), 'invalid locale safely falls back');
+});
+
+test('saved message bubbles show their own real timestamp', async () => {
+  const dom = installDom();
+  try {
+    stubFetch();
+    const { client } = createFakeClient({
+      conversations: [conversation('c1', 'Lagrange points')],
+      messages: [message('m1', 'c1', 'user', 'Question'), message('m2', 'c1', 'assistant', 'Answer')],
+    });
+    const app = await mountChat({ client, path: '/chat/c1' });
+    const times = [...document.querySelectorAll('.nova-msg time')];
+    assert.equal(times.length, 2);
+    for (const time of times) {
+      assert.equal(time.getAttribute('datetime'), '2026-03-01T10:00:00.000Z');
+      assert.ok(time.textContent.trim());
+      assert.equal(time.getAttribute('aria-label'), time.getAttribute('title'));
+    }
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+});
+
 test('the signed-in list shows conversations and an honest empty state', async () => {
   const dom = installDom();
   try {
@@ -382,6 +418,32 @@ test('the signed-in list shows conversations and an honest empty state', async (
     await app.unmount();
   } finally {
     dom.window.close();
+  }
+});
+
+test('reduced motion shows the complete reply immediately rather than typing it out', async () => {
+  for (const preference of ['app', 'system']) {
+    const dom = installDom();
+    try {
+      if (preference === 'app') window.localStorage.setItem('nova_motion', 'reduced');
+      if (preference === 'system') {
+        const original = window.matchMedia;
+        window.matchMedia = (query) => ({ ...original(query), matches: query.includes('prefers-reduced-motion') });
+      }
+      const answer = 'A complete answer about the stars. '.repeat(100);
+      stubFetch({ chatResponse: { body: { text: answer, provider: 'Arena', model: 'example/model' } } });
+      const { client } = createFakeClient();
+      const app = await mountChat({ client });
+      await typeInto(app.act, document.querySelector('#nova-chat-composer'), 'Tell me about stars');
+      await submit(app.act, document.querySelector('form'));
+      const body = document.querySelector('.nova-msg--assistant .nova-prose');
+      assert.ok(body, `${preference}: full markdown is rendered without typewriter`);
+      assert.equal(body.textContent.trim(), answer.trim());
+      assert.equal(document.querySelector('.nova-msg--revealing'), null);
+      await app.unmount();
+    } finally {
+      dom.window.close();
+    }
   }
 });
 

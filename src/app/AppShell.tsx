@@ -149,7 +149,7 @@ export default function AppShell({ route, children }: { route: AppRoute; childre
         </main>
       </div>
 
-      <MobileBar route={route} onOpenMenu={() => setDrawerOpen(true)} />
+      <MobileBar route={route} menuOpen={drawerOpen} onOpenMenu={() => setDrawerOpen(true)} />
       <MobileDrawer open={drawerOpen} route={route} onClose={() => setDrawerOpen(false)} />
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <PwaStatusBanner />

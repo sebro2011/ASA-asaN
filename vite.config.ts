@@ -80,7 +80,8 @@ export default defineConfig(({ mode }) => {
         // /registerSW.js keeps the CSP at 'self' and is the single authoritative
         // Service Worker registrar.
         injectRegister: 'script',
-        includeAssets: ['favicon.ico', 'manifest.json'],
+        // Keep the lightweight still available offline; the ambient video is on demand.
+        includeAssets: ['favicon.ico', 'manifest.json', 'media/nova-ai-poster.jpg'],
         manifest: false, // Use public/manifest.json directly
         workbox: {
           cleanupOutdatedCaches: true,

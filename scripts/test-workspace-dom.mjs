@@ -406,6 +406,7 @@ test('responsive shell: desktop, tablet and phone expose different affordances',
         opened = panel
           ? {
               modal: panel.getAttribute('aria-modal'),
+              moreExpanded: bottomBar()?.querySelector('button[aria-label="More"]')?.getAttribute('aria-expanded'),
               hrefs: [...panel.querySelectorAll('a')].map((a) => a.getAttribute('href')),
               scrollKeyboard: panel.querySelector('.nova-scroll')?.getAttribute('tabindex') ?? null,
               text: panel.textContent || '',
@@ -417,12 +418,21 @@ test('responsive shell: desktop, tablet and phone expose different affordances',
           );
         });
       }
+      const exiting = document.querySelector('[data-state="closing"]');
+      const closedByEscape = !drawer();
+      const exitingIsInert = exiting?.hasAttribute('inert') && exiting.getAttribute('aria-hidden') === 'true';
+      await act(async () => {
+        trigger.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+      });
+      const reopened = Boolean(drawer());
       snapshot = {
         sidebar: Boolean(sidebar()),
         trigger: Boolean(trigger),
         bottomBar: Boolean(bottomBar()),
         opened,
-        closedByEscape: !drawer(),
+        closedByEscape,
+        exitingIsInert,
+        reopened,
       };
     } finally {
       await cleanup();
@@ -433,12 +443,15 @@ test('responsive shell: desktop, tablet and phone expose different affordances',
     assert.equal(snapshot.bottomBar, true, 'tablet shows the bottom bar');
     assert.ok(snapshot.opened, 'drawer opens on tablet');
     assert.equal(snapshot.opened.modal, 'true', 'drawer is a modal dialog');
+    assert.equal(snapshot.opened.moreExpanded, 'true', 'mobile navigation reflects the open drawer');
     for (const href of ['/chat', '/projects', '/documents', '/explore', '/settings']) {
       assert.ok(snapshot.opened.hrefs.includes(href), `drawer links ${href}`);
     }
     assert.match(snapshot.opened.text, /Research Journal/, 'drawer labels destinations');
     assert.equal(snapshot.opened.scrollKeyboard, '0', 'drawer scroll container is keyboard reachable');
     assert.equal(snapshot.closedByEscape, true, 'Escape closes the drawer');
+    assert.equal(snapshot.exitingIsInert, true, 'the closing visual is hidden from accessibility and pointer interactions');
+    assert.equal(snapshot.reopened, true, 'the drawer can reopen during its closing animation');
   }
 
   // Phone: drawer trigger + bottom bar, sidebar kept in the DOM for desktop

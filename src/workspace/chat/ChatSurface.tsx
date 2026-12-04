@@ -47,6 +47,9 @@ import {
 import { useAuth } from '../../auth/AuthProvider';
 import { knowledgeRepo } from '../../data/repositories';
 import { Link, navigate, readForgeReturnPath, useRoute } from '../../app/router';
+import { useMediaQuery } from '../../app/hooks';
+import { useTheme } from '../../app/theme';
+import { formatMessageTime } from './messageTime';
 import { useProviderConfig } from '../useProviderConfig';
 import {
   chatErrorKey,
@@ -189,6 +192,9 @@ function useTypewriter(text: string, enabled: boolean) {
 
 export default function ChatSurface() {
   const { t, i18n } = useTranslation();
+  const { reducedMotion } = useTheme();
+  const systemReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const shouldReduceMotion = reducedMotion || systemReducedMotion;
   const route = useRoute();
   const { client, user, profile, status: authStatus } = useAuth();
   const { providers, thinking: thinkingCatalogue } = useProviderConfig();
@@ -601,7 +607,7 @@ export default function ChatSurface() {
 
   const reveal = useTypewriter(
     revealingId && lastAssistant?.id === revealingId ? lastAssistant.content : '',
-    Boolean(revealingId && lastAssistant?.id === revealingId),
+    Boolean(revealingId && lastAssistant?.id === revealingId && !shouldReduceMotion),
   );
 
   // Once the reveal finishes, hand the message to the markdown renderer.
@@ -1031,13 +1037,14 @@ export default function ChatSurface() {
             <ul className="nova-msg-list">
               {thread.messages.map((row) => {
                 const isUser = row.role === 'user';
-                const isRevealing = row.id === revealingId && row.id === lastAssistant?.id;
+                const isRevealing = row.id === revealingId && row.id === lastAssistant?.id && !shouldReduceMotion;
+                const messageTime = formatMessageTime(row.created_at, locale);
                 return (
                   <li
                     key={row.id}
                     className={`nova-msg ${isUser ? 'nova-msg--user' : 'nova-msg--assistant'} ${
                       row.is_error ? 'nova-msg--error' : ''
-                    }`}
+                    } ${isRevealing ? 'nova-msg--revealing' : ''}`}
                     data-role={row.role}
                   >
                     <span className="nova-msg__avatar" aria-hidden="true">
@@ -1055,20 +1062,25 @@ export default function ChatSurface() {
                     <div className="nova-msg__body">
                       <div className="nova-msg__bubble">
                         {row.is_error ? (
-                          <p className="flex items-start gap-2 text-[12.5px] leading-relaxed text-ws-text">
+                          <p className="nova-msg__text flex items-start gap-2 text-ws-text">
                             <TriangleAlert size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
                             <span className="whitespace-pre-line">{row.content}</span>
                           </p>
                         ) : isUser ? (
-                          <p className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-ws-text">{row.content}</p>
+                          <p className="nova-msg__text whitespace-pre-wrap text-ws-text">{row.content}</p>
                         ) : isRevealing ? (
-                          <p className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-ws-text">{reveal.shown}</p>
+                          <p className="nova-msg__text whitespace-pre-wrap text-ws-text">{reveal.shown}</p>
                         ) : (
                           <MessageBody content={row.content} />
                         )}
                       </div>
 
                       <div className="nova-msg__meta">
+                        {messageTime ? (
+                          <time className="nova-msg__time" dateTime={row.created_at} title={messageTime.full} aria-label={messageTime.full}>
+                            {messageTime.short}
+                          </time>
+                        ) : null}
                         {!isUser && row.provider ? (
                           <>
                             <span

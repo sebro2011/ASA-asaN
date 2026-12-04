@@ -68,6 +68,8 @@ export const workspaceCopyTa: Copy = {
   wsGoodAfternoon: 'மதிய வணக்கம்',
   wsGoodEvening: 'மாலை வணக்கம்',
   wsHomeEyebrow: 'வானியல் பணியிடம்',
+  wsHomePauseVideo: 'பின்னணி காணொளியை நிறுத்து',
+  wsHomePlayVideo: 'பின்னணி காணொளியை இயக்கு',
   wsHomeSubtitle: 'உங்கள் வானியல் பணியிடம் — பயணங்கள், வான நிகழ்வுகள், நாசா தரவு பற்றி NOVA-விடம் கேளுங்கள்; உரையாடல்களை இந்தச் சாதனத்திலோ மேகக்கணியிலோ வைத்திருங்கள்.',
   wsHomeComposerPlaceholder: 'வானம், ஒரு பயணம் அல்லது நாசா தரவுத்தொகுப்பு பற்றி NOVA-விடம் கேளுங்கள்…',
   wsHomeComposerHint: 'Enter அனுப்பும் · Shift+Enter புதிய வரி',

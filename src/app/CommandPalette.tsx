@@ -212,12 +212,13 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
 
   return (
     <div className="fixed inset-0 z-[var(--lg-z-command)] flex items-start justify-center px-3 pt-[10vh] sm:pt-[14vh]">
+      {/* Override the shared backdrop's modal z-index within this overlay. */}
       <button
         type="button"
         aria-label={t('wsCommandClose')}
         onClick={onClose}
         tabIndex={-1}
-        className="lg-backdrop absolute inset-0 h-full w-full glass-inset"
+        className="lg-backdrop absolute inset-0 z-0 h-full w-full glass-inset"
       />
       <div
         ref={panelRef}
@@ -226,7 +227,7 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
         aria-label={t('wsCommandTitle')}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className="nova-panel lg-modal lg-specular relative w-full max-w-xl overflow-hidden shadow-[var(--ws-shadow-2)]"
+        className="nova-panel lg-modal lg-specular relative z-10 w-full max-w-xl overflow-hidden shadow-[var(--ws-shadow-2)]"
       >
         <div className="flex items-center gap-2.5 border-b border-ws-line px-3.5 py-3">
           <Search size={16} strokeWidth={1.9} aria-hidden="true" className="shrink-0 text-ws-text-3" />

@@ -26,3 +26,5 @@ npm run test:e2e -- --strict
 2. Zero Content-Security-Policy (CSP) console violations under production headers.
 3. Viewport reflow widths corresponding to `100%` (`1280px`), `200%` (`640px`), `300%` (`427px`), and `400%` (`320px`) check `document.documentElement.scrollWidth <= window.innerWidth`.
 4. WCAG 2.1 A/AA critical & serious accessibility checks via `@axe-core/playwright` (when installed).
+5. Workspace drawer navigation, close button and backdrop, plus command-palette input and Escape, using real pointer hit-testing at phone and tablet widths.
+6. Workspace home composer interaction and reflow at phone and desktop widths, with a still poster instead of video under reduced motion.

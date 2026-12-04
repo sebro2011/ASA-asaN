@@ -1,8 +1,8 @@
 /**
  * NOVA Home — the liquid-glass dashboard.
  *
- * Structure, top to bottom: the orb (stateful, purely decorative to assistive
- * tech), the greeting, a floating glass composer that hands a prompt to `/chat`,
+ * Structure, top to bottom: a decorative ambient video, the greeting, a
+ * floating glass composer that hands a prompt to `/chat`,
  * prompt suggestions, four quick actions, the live "Sky now" feeds (APOD, next
  * close approach, ISS), the astronomy studio, then the live/system cards.
  *
@@ -37,7 +37,7 @@ import { NovaMark } from '../../app/Brand';
 import { useProviderConfig } from '../useProviderConfig';
 import { useOptionalAuth } from '../../auth/AuthProvider';
 import SyncBadge from '../../auth/SyncBadge';
-import NovaOrb, { type OrbState } from './NovaOrb';
+import NovaAmbientVideo from './NovaAmbientVideo';
 import { queuePrompt, queueThinking } from '../chat/pendingPrompt';
 import ThinkingMenu from '../chat/ThinkingMenu';
 import {
@@ -183,12 +183,12 @@ function HomeComposer({
       <span className="sr-only" aria-live="polite">
         {focused ? t('wsOrbListening') : ''}
       </span>
-      <div className="hidden gap-1.5 pt-1.5 sm:flex">
+      <div className="nova-home-suggestions hidden gap-1.5 pt-1.5 sm:flex">
         {SUGGESTIONS.map((key) => (
           <button
             key={key}
             type="button"
-            className="nova-chip-glass max-w-full truncate"
+            className="nova-chip-glass max-w-full"
             onClick={() => applySuggestion(t(key))}
           >
             {t(key)}
@@ -204,11 +204,9 @@ export default function HomeSurface() {
   const hour = new Date().getHours();
   const auth = useOptionalAuth();
   const signedIn = auth?.status === 'signed-in';
-  const [orbState, setOrbState] = useState<OrbState>('idle');
   const [thinking, setThinking] = useState<ThinkingLevel>(readThinkingPreference);
   const { thinking: thinkingCatalogue } = useProviderConfig();
   const unavailable = unavailableThinkingLevels(thinkingCatalogue?.levels);
-  const resetTimer = useRef<number | null>(null);
 
   useEffect(() => {
     writeThinkingPreference(thinking);
@@ -226,10 +224,6 @@ export default function HomeSurface() {
     (text: string, level: ThinkingLevel = thinking) => {
       if (!queuePrompt(text)) return;
       queueThinking(unavailable.includes(level) ? 'auto' : level);
-      setOrbState('thinking');
-      if (resetTimer.current !== null) window.clearTimeout(resetTimer.current);
-      // The orb is left "thinking" just long enough to acknowledge the send.
-      resetTimer.current = window.setTimeout(() => setOrbState('idle'), 1_200);
       navigate('/chat');
     },
     [thinking, unavailable],
@@ -249,47 +243,45 @@ export default function HomeSurface() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+    <div className="nova-home mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       {/* ---------------------------------------------------------- hero */}
       <section
         aria-labelledby="nova-home-greeting"
-        className="nova-hero-wash lg-panel lg-specular relative overflow-hidden rounded-[26px] border border-ws-line"
+        className="nova-home-hero nova-hero-wash lg-panel lg-specular relative overflow-hidden rounded-[26px] border border-ws-line"
       >
-        <div className="relative flex flex-col items-center px-4 py-8 text-center sm:px-8 sm:py-11">
-          <div className="lg-surface inline-flex items-center gap-2 rounded-full px-3 py-1">
-            <NovaMark size={17} />
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ws-text-2">
-              {t('wsHomeEyebrow')}
-            </span>
-          </div>
+        <NovaAmbientVideo />
+        <div className="nova-home-hero__layout">
+          <div className="nova-home-hero__content">
+            <div className="nova-home-hero__eyebrow lg-surface inline-flex items-center gap-2 rounded-full px-3 py-1">
+              <NovaMark size={17} />
+              <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ws-text-2">
+                {t('wsHomeEyebrow')}
+              </span>
+            </div>
 
-          <NovaOrb state={orbState} size={148} className="mt-5 sm:mt-6" />
+            <h1 id="nova-home-greeting" className="nova-home-hero__title">
+              {t(greetingKey(hour))} <span aria-hidden="true">✌️</span>
+            </h1>
+            <p className="nova-home-hero__subtitle">
+              {t('wsHomeSubtitle')}
+            </p>
 
-          <h1
-            id="nova-home-greeting"
-            className="mt-5 text-[28px] font-semibold leading-[1.1] tracking-[-0.032em] text-ws-text sm:text-[38px]"
-          >
-            {t(greetingKey(hour))} <span aria-hidden="true">✌️</span>
-          </h1>
-          <p className="mt-2.5 max-w-[34rem] text-[13.5px] leading-relaxed text-ws-text-2 sm:text-[14.5px]">
-            {t('wsHomeSubtitle')}
-          </p>
-
-          <div className="mt-6 w-full max-w-[720px]">
-            <HomeComposer
-              onSend={sendPrompt}
-              thinking={thinking}
-              onThinkingChange={setThinking}
-              unavailable={unavailable}
-            />
-            {!signedIn && auth?.status !== 'unconfigured' ? (
-              <p className="mt-2.5 text-[11.5px] text-ws-text-3" role="note">
-                {t('wsHomeSignInNote')}{' '}
-                <Link to="/profile" className="text-ws-accent-ink underline-offset-2 hover:underline">
-                  {t('wsAuthSignIn')}
-                </Link>
-              </p>
-            ) : null}
+            <div className="nova-home-hero__composer w-full">
+              <HomeComposer
+                onSend={sendPrompt}
+                thinking={thinking}
+                onThinkingChange={setThinking}
+                unavailable={unavailable}
+              />
+              {!signedIn && auth?.status !== 'unconfigured' ? (
+                <p className="mt-2.5 text-[11.5px] text-ws-text-3" role="note">
+                  {t('wsHomeSignInNote')}{' '}
+                  <Link to="/profile" className="text-ws-accent-ink underline-offset-2 hover:underline">
+                    {t('wsAuthSignIn')}
+                  </Link>
+                </p>
+              ) : null}
+            </div>
           </div>
         </div>
       </section>
@@ -298,33 +290,30 @@ export default function HomeSurface() {
       <section aria-labelledby="nova-quick-heading" className="mt-6">
         <h2
           id="nova-quick-heading"
-          className="font-mono text-[10px] uppercase tracking-[0.16em] text-ws-text-3"
+          className="nova-section-title"
         >
           {t('wsHomeQuickTitle')}
         </h2>
-        <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {quickActions.map((action) => {
             const Icon = action.icon;
             return (
-              <Link key={action.id} to={action.to} className="nova-quick-card lg-specular group">
+              <Link key={action.id} to={action.to} data-accent={action.id} className="nova-quick-card lg-specular group">
                 <span className="flex items-center justify-between gap-2">
-                  <span
-                    className="grid h-8 w-8 place-items-center rounded-[10px] border border-ws-line text-ws-accent-ink"
-                    style={{ background: 'color-mix(in srgb, var(--color-ws-accent) 10%, transparent)' }}
-                  >
-                    <Icon size={15} strokeWidth={1.9} aria-hidden="true" />
+                  <span className="nova-quick-card__icon">
+                    <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
                   </span>
                   <ArrowUpRight
                     size={15}
                     strokeWidth={1.9}
                     aria-hidden="true"
-                    className="text-ws-text-3 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                    className="nova-quick-card__arrow"
                   />
                 </span>
-                <span className="mt-1 block text-[13px] font-medium text-ws-text">
+                <span className="nova-quick-card__title">
                   {t(action.titleKey)}
                 </span>
-                <span className="block text-[11.5px] leading-relaxed text-ws-text-3">
+                <span className="nova-quick-card__description">
                   {t(action.bodyKey)}
                 </span>
               </Link>
