@@ -113,7 +113,7 @@ export function openRouterThinkingFields(level) {
 
 /** Gemini generation config for one model + level (auto keeps the old shape). */
 export function geminiThinkingConfig(model, level) {
-  const isGemini3 = /^gemini-3/i.test(String(model || ''));
+  const isGemini3 = /^gemini-[34](?:[.-])/i.test(String(model || ''));
   const preset = thinkingPreset(level);
 
   if (level === 'auto') {

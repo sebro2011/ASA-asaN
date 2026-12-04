@@ -1,5 +1,17 @@
 # NOVA provider resilience — the 502 / 504 production repair
 
+> **Routing update (2026-12):** This document includes historical production
+> observations and older remediation advice, not a live status report. Current
+> chat routing uses `gemini-3.8-flash`, then `gemini-3.6-flash` and
+> `gemini-3.5-flash-lite` for routine requests. Auto-detected clearly deep
+> requests or explicit deep-thinking use paid `gemini-4-neon` (or `gemini-4-carbon`
+> for rigorous proofs); explicit non-deep levels stay on Flash. Availability,
+> billing and model access depend on the key/project. Fallbacks are time-bounded,
+> not guaranteed; the response reports the actual model. Do not follow historical
+> recommendations below to pin deprecated Gemini 2.5 models. Gemini is one
+> provider in the chain; Auto can select another provider before Gemini.
+
+
 **Status:** implemented, tested, **deployed and verified in production**
 (`4ec5998`, 2026-11-18T09:05Z).
 **Scope:** the online AI path only (`/api/nova/chat` → `server/novaChat.js`). The

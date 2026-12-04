@@ -1199,6 +1199,9 @@ export default function ChatSurface() {
               {t('wsChatSourcesHint')}
             </p>
           </div>
+          {provider === 'auto' || provider === 'gemini' ? (
+            <p className="px-2 pb-1 text-[10.5px] leading-relaxed text-ws-text-3">{t('wsGeminiRoutingNotice')}</p>
+          ) : null}
           <div className="nova-chat-composer__bar">
             <div className="nova-chat-composer__controls">
               <label className="nova-chat-composer__provider">

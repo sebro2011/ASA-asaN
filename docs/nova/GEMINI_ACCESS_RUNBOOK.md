@@ -1,5 +1,17 @@
 # Gemini access — console runbook (Sinhala)
 
+> **Routing update (2026-12):** This document includes historical production
+> observations and older remediation advice, not a live status report. Current
+> chat routing uses `gemini-3.8-flash`, then `gemini-3.6-flash` and
+> `gemini-3.5-flash-lite` for routine requests. Auto-detected clearly deep
+> requests or explicit deep-thinking use paid `gemini-4-neon` (or `gemini-4-carbon`
+> for rigorous proofs); explicit non-deep levels stay on Flash. Availability,
+> billing and model access depend on the key/project. Fallbacks are time-bounded,
+> not guaranteed; the response reports the actual model. Do not follow historical
+> recommendations below to pin deprecated Gemini 2.5 models. Gemini is one
+> provider in the chain; Auto can select another provider before Gemini.
+
+
 > **තත්ත්වය 2026-11-13:** NOVA production එකේ Gemini generation **වැඩ නොකරයි**. හේතුව මනිනු ලැබ ඇත — ප්‍රතික්ෂේපය **upstream** එකෙන්, අපගේ code, key හෝ config එකෙන් නොවේ.
 > මෙම ලේඛනය කේත වෙනසක් නොවේ; Vercel/Google console එකේ කළ යුතු **ක්‍රියා පිළිවෙල**යි. කේතය සම්පූර්ණ වී ඇත — `docs/API_STATUS_REPORT.md`, audit **M4** (`docs/audits/MASTER_AUDIT_REPORT.md`).
 

@@ -13,6 +13,7 @@
  * are unreachable, and a request with no local provider fails with a clear code.
  */
 import { detectHardware, contextBudget } from './hardware.js';
+import { GEMINI_DEEP_MODEL, geminiFlashModel } from '../geminiRouting.js';
 
 export class LifeError extends Error {
   constructor(code, message, { status = 400, provider = null, details = null } = {}) {
@@ -255,7 +256,9 @@ export function createModelFabric({
           return {
             provider: provider.id,
             kind: provider.kind,
-            model: model || provider.preferredModel('standard') || provider.defaultModel,
+            model: provider.id === 'gemini' && request.complexity !== 'complex'
+              ? geminiFlashModel(model || provider.preferredModel('standard'))
+              : model || provider.preferredModel(request.complexity || 'standard') || provider.defaultModel,
             contextWindow: provider.capabilities.contextWindow,
             timeoutMs: provider.capabilities.timeoutMs,
           };
@@ -634,7 +637,7 @@ function buildProviders(env, fetchImpl) {
       label: 'Google Gemini',
       kind: 'cloud',
       baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-      defaultModel: env.NOVA_GEMINI_MODEL || 'gemini-3.8-flash',
+      defaultModel: geminiFlashModel(env.NOVA_GEMINI_MODEL),
       capabilities: {
         stream: false,
         json: true,
@@ -646,10 +649,11 @@ function buildProviders(env, fetchImpl) {
         local: false,
       },
       configured: () => Boolean(geminiKey),
-      preferredModel: () => env.NOVA_GEMINI_MODEL || 'gemini-3.8-flash',
+      preferredModel: (complexity) => complexity === 'complex' ? GEMINI_DEEP_MODEL : geminiFlashModel(env.NOVA_GEMINI_MODEL),
       models: async () => {
         const response = await fetchImpl(
-          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(geminiKey)}`,
+          'https://generativelanguage.googleapis.com/v1beta/models',
+          { headers: { 'x-goog-api-key': geminiKey } },
         );
         if (!response.ok) throw new Error('MODELS_FAILED');
         const body = await response.json();
@@ -667,15 +671,15 @@ function buildProviders(env, fetchImpl) {
             parts: [{ text: String(message.content ?? '') }],
           }));
         const response = await fetchImpl(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
           {
             method: 'POST',
-            headers: { 'content-type': 'application/json' },
+            headers: { 'content-type': 'application/json', 'x-goog-api-key': geminiKey },
             body: JSON.stringify({
               ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
               contents,
               generationConfig: {
-                temperature,
+                ...(/^gemini-[34][.-]/i.test(model) ? { thinkingConfig: { thinkingLevel: 'low' } } : { temperature }),
                 maxOutputTokens: maxTokens,
                 ...(json ? { responseMimeType: 'application/json' } : {}),
               },
