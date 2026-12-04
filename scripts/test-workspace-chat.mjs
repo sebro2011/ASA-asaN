@@ -831,7 +831,7 @@ test('a provider refusal names the provider, the code and the HTTP status', asyn
   }
 });
 
-test('an offline answer says it is offline and lists the failed provider hops', async () => {
+test('a built-in fallback identifies itself and lists the failed provider hops', async () => {
   const dom = installDom();
   try {
     stubFetch({
@@ -857,7 +857,7 @@ test('an offline answer says it is offline and lists the failed provider hops', 
     await submit(app.act, document.querySelector('form'));
 
     assert.match(app.text(), /offline space engine/);
-    assert.match(app.text(), /Answered offline/);
+    assert.match(app.text(), /Built-in fallback response/);
     assert.match(app.text(), /Arena AI/);
     assert.match(app.text(), /PROVIDER_AUTH_ERROR/);
     assert.match(app.text(), /HTTP 401/);
@@ -895,7 +895,7 @@ test('a Local-mode fallback explains its local runtime failure without blaming h
     await typeInto(app.act, document.querySelector('#nova-chat-composer'), 'hi');
     await submit(app.act, document.querySelector('form'));
 
-    assert.match(app.text(), /Answered offline/);
+    assert.match(app.text(), /Built-in fallback response/);
     assert.match(app.text(), /Local model runtime/);
     assert.match(app.text(), /PROVIDER_UNREACHABLE/);
     assert.match(app.text(), /HTTP 503/);
@@ -1167,4 +1167,29 @@ test('"keep chats on this device" wins over the cloud, and the rail says so', as
     window.localStorage.removeItem('nova_chat_local_only');
     dom.window.close();
   }
+});
+
+test('optional NASA search sends only explicitly entered terms and shows dated results', async () => {
+  const dom = installDom();
+  try {
+    window.localStorage.setItem('nova_motion', 'reduced');
+    const fetches = stubFetch({ chatResponse: { body: {
+      text: 'An answer without a citation.', provider: 'Ollama (local)', model: 'candidate',
+      nasaSearch: { status: 'stale', retrievedAt: '2026-12-02T12:00:00.000Z' },
+      sources: [{ id: 'nasa1', source: 'nasa-live', title: 'NASA Moon', url: 'https://images.nasa.gov/details/PIA12345', createdAt: '2020-05-01T00:00:00.000Z', retrievedAt: '2026-12-02T12:00:00.000Z', stale: true }],
+    } } });
+    const { client } = createFakeClient({ conversations: [conversation('c1', 'Thread')] });
+    const app = await mountChat({ client, path: '/chat/c1' });
+    assert.match(app.text(), /Only these terms are sent to NASA Images and NASA Science/);
+    await typeInto(app.act, document.querySelector('#nova-nasa-search'), 'moon');
+    await typeInto(app.act, document.querySelector('#nova-chat-composer'), 'Private question about a moon image');
+    await submit(app.act, document.querySelector('form'));
+    const chat = fetches.find((call) => call.url.includes('/api/nova/chat'));
+    assert.equal(chat.body.nasaQuery, 'moon'); assert.equal(chat.body.messages.at(-1).content, 'Private question about a moon image');
+    assert.equal(document.querySelector('#nova-nasa-search').value, '');
+    assert.match(app.text(), /older cached result/i); assert.match(app.text(), /not necessarily used/);
+    assert.match(app.text(), /2020-05-01/); assert.match(app.text(), /2026-12-02T12:00:00.000Z/);
+    assert.ok(document.querySelector('a[href="https://images.nasa.gov/details/PIA12345"]'));
+    await app.unmount();
+  } finally { dom.window.close(); }
 });

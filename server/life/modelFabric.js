@@ -321,6 +321,7 @@ export function createModelFabric({
       timeoutMs = null,
       approvalId = null,
       approvalContext = null,
+      signal: clientSignal = null,
     } = request;
 
     const provider = providerId ? resolve(providerId) : byId.get(selectModel().provider);
@@ -335,7 +336,10 @@ export function createModelFabric({
       authorizeTransmission(approvalId, approvalContext);
     }
     const controller = new AbortController();
-    const id = `stream_${Date.now().toString(36)}`;
+    const abortFromClient = () => controller.abort(new Error('CANCELLED'));
+    if (clientSignal?.aborted) abortFromClient();
+    else clientSignal?.addEventListener('abort', abortFromClient, { once: true });
+    const id = `stream_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
     const budget = Math.min(MAX_TIMEOUT_MS, Number(timeoutMs) || provider.capabilities.timeoutMs);
     const timer = setTimeout(() => controller.abort(new Error('AI_TIMEOUT')), budget);
     inflight.set(id, { controller, provider: provider.id, startedAt: Date.now() });
@@ -350,8 +354,12 @@ export function createModelFabric({
       })) {
         yield { ...chunk, requestId: id, provider: provider.id };
       }
+      if (controller.signal.aborted) throw new Error('Stream aborted');
+    } catch (error) {
+      throw toLifeError(error, provider.id, controller.signal);
     } finally {
       clearTimeout(timer);
+      clientSignal?.removeEventListener('abort', abortFromClient);
       inflight.delete(id);
     }
   }
@@ -483,7 +491,7 @@ function buildProviders(env, fetchImpl) {
         });
         if (!response.ok || !response.body) throw new LifeError('PROVIDER_ERROR', `Ollama answered ${response.status}`);
         for await (const line of ndjsonLines(response.body, signal)) {
-          if (line.message?.content) yield { delta: line.message.content, done: Boolean(line.done) };
+          if (line.message?.content || line.done) yield { delta: line.message?.content || '', done: Boolean(line.done) };
         }
       },
       embed: async (text) => {
@@ -790,6 +798,7 @@ async function* ndjsonLines(body, signal) {
   let buffer = '';
   for await (const chunk of iterate(body, signal)) {
     buffer += decoder.decode(chunk, { stream: true });
+    if (buffer.length > 1_000_000) throw new LifeError('PROVIDER_ERROR', 'Streaming frame exceeded limit.', { status: 502 });
     let index = buffer.indexOf('\n');
     while (index >= 0) {
       const line = buffer.slice(0, index).trim();
@@ -818,6 +827,7 @@ async function* sseData(body, signal) {
   let buffer = '';
   for await (const chunk of iterate(body, signal)) {
     buffer += decoder.decode(chunk, { stream: true });
+    if (buffer.length > 1_000_000) throw new LifeError('PROVIDER_ERROR', 'Streaming frame exceeded limit.', { status: 502 });
     let index = buffer.indexOf('\n');
     while (index >= 0) {
       const line = buffer.slice(0, index).trim();
@@ -831,11 +841,16 @@ async function* sseData(body, signal) {
 async function* iterate(stream, signal) {
   const iterator = stream[Symbol.asyncIterator] ? stream[Symbol.asyncIterator]() : null;
   if (iterator) {
-    while (true) {
-      if (signal?.aborted) return;
-      const { value, done } = await iterator.next();
-      if (done) return;
-      yield value;
+    let finished = false;
+    try {
+      while (true) {
+        if (signal?.aborted) return;
+        const { value, done } = await iterator.next();
+        if (done) { finished = true; return; }
+        yield value;
+      }
+    } finally {
+      if (!finished && typeof iterator.return === 'function') await iterator.return();
     }
   }
 }

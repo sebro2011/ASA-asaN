@@ -252,8 +252,8 @@ export const interfaceCopyEn: Copy = {
 
   /* Phase 8E grounded NOVA AI resilience, status chips & local-model advisory */
   novaChipLiveProvider: 'Live AI',
-  novaChipLocalLoopback: 'Local Loopback',
-  novaChipOfflineEngine: 'Offline Engine',
+  novaChipLocalLoopback: 'Server model',
+  novaChipOfflineEngine: 'Built-in summary',
   novaChipFallbackActive: 'Fallback',
   novaCachedNasaHeading: 'Cached NASA observations on this device (UTC):',
   novaLocalAdvisoryTitle: 'Optional local model hardware guide (loopback only)',

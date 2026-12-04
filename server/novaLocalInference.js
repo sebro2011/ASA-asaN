@@ -195,9 +195,14 @@ export function createNovaLocalInference({
     fetchImpl: guardedLocalFetch(fetchImpl),
   });
 
+  // Per-process admission control protects a small local model from unbounded
+  // concurrent generations. A multi-process deployment also needs a proxy limit.
+  const configuredConcurrency = Number.parseInt(envString(env, 'NOVA_LOCAL_MAX_CONCURRENT'), 10);
+  const maxConcurrent = Number.isFinite(configuredConcurrency) ? Math.max(1, Math.min(8, configuredConcurrency)) : 2;
+  let active = 0;
   return {
     configuration: { ...configuration },
-    async generate({ messages = [], timeoutMs = 15_000 } = {}) {
+    async generate({ messages = [], timeoutMs = 15_000, onDelta = null, signal = null } = {}) {
       if (!configuration.configured) {
         return {
           ok: false,
@@ -207,15 +212,35 @@ export function createNovaLocalInference({
         };
       }
 
+      if (active >= maxConcurrent) return { ok: false, attempted: true, code: 'LOCAL_MODEL_BUSY', status: 503 };
+      active += 1;
       try {
-        const output = await fabric.generate({
+        const request = {
           provider: configuration.provider,
           model: configuration.model,
           messages,
           temperature: 0.2,
           maxTokens: 800,
           timeoutMs,
-        });
+        };
+        let output;
+        if (typeof onDelta === 'function' && typeof fabric.stream === 'function') {
+          let text = '';
+          let done = false;
+          for await (const chunk of fabric.stream({ ...request, signal })) {
+            if (signal?.aborted) throw Object.assign(new Error('CANCELLED'), { code: 'CANCELLED' });
+            if (chunk.provider !== configuration.provider) throw Object.assign(new Error('LOCAL_MODEL_PROVIDER_MISMATCH'), { code: 'LOCAL_MODEL_PROVIDER_MISMATCH' });
+            const delta = typeof chunk.delta === 'string' ? chunk.delta : '';
+            if (delta.length > 20_000 - text.length) throw Object.assign(new Error('Local model output exceeded limit'), { code: 'LOCAL_MODEL_OUTPUT_LIMIT', status: 502 });
+            if (delta) { text += delta; onDelta(delta); }
+            if (chunk.done) done = true;
+            if (text.length >= 20_000 && !done) throw Object.assign(new Error('Local model output exceeded limit'), { code: 'LOCAL_MODEL_OUTPUT_LIMIT', status: 502 });
+          }
+          if (!done) throw Object.assign(new Error('Incomplete local model stream'), { code: 'LOCAL_MODEL_STREAM_INCOMPLETE', status: 502 });
+          output = { kind: 'local', provider: configuration.provider, text };
+        } else {
+          output = await fabric.generate(request);
+        }
         // Treat an unexpected provider identity as a hard boundary violation.
         if (output?.kind !== 'local' || output?.provider !== configuration.provider) {
           return { ok: false, attempted: true, code: 'LOCAL_MODEL_PROVIDER_MISMATCH', status: 502 };
@@ -236,6 +261,8 @@ export function createNovaLocalInference({
           code: safeErrorCode(error),
           status: safeStatus(error),
         };
+      } finally {
+        active -= 1;
       }
     },
   };
