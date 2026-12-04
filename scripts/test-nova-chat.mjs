@@ -1403,10 +1403,10 @@ test('a configured model id the API rejects falls back, and says so', async () =
   const handler = createNovaChatHandler({
     getApiKey: () => '',
     getGeminiApiKey: () => TEST_API_KEY,
-    getGeminiModel: () => 'gemini-9.9-ultra', // no such model; the API 404s it
+    getGeminiModel: () => 'gemini-3.6-flash', // supported fallback id, unavailable to this key
     fetchImpl: async (url) => {
       urls.push(String(url));
-      if (String(url).includes('gemini-9.9-ultra')) {
+      if (String(url).includes('gemini-3.6-flash')) {
         return {
           ok: false,
           status: 404,
@@ -1425,7 +1425,7 @@ test('a configured model id the API rejects falls back, and says so', async () =
 
   assert.equal(response.status, 200, 'the answer is real, not an error page');
   assert.equal(response.body.model, DEFAULT_GEMINI_MODEL, 'the answering model is reported');
-  assert.equal(response.body.requestedModel, 'gemini-9.9-ultra', 'the configured id is not hidden');
+  assert.equal(response.body.requestedModel, 'gemini-3.6-flash', 'the configured id is not hidden');
   assert.equal(response.body.modelFallback, true);
   assert.equal(urls.length, 2, 'one retry, not a loop');
   assert.match(urls[1], new RegExp(`${DEFAULT_GEMINI_MODEL}:generateContent`));

@@ -4234,6 +4234,29 @@ function createCommunityRouter(options = {}) {
 }
 var communityVideosRouter = createCommunityRouter();
 
+// server/geminiRouting.js
+var GEMINI_FLASH_MODEL = "gemini-3.8-flash";
+var GEMINI_FLASH_FALLBACKS = ["gemini-3.6-flash", "gemini-3.5-flash-lite"];
+var GEMINI_DEEP_MODEL = "gemini-4-neon";
+var GEMINI_RIGOROUS_MODEL = "gemini-4-carbon";
+function classifyGeminiRequest(messages, thinking = "auto") {
+  const message = [...Array.isArray(messages) ? messages : []].reverse().find((item) => item?.role === "user");
+  const text2 = typeof message?.content === "string" ? message.content.toLowerCase().normalize("NFC") : "";
+  const rigorous = /\b(prove or disprove|derive from first principles)\b|\b(?:give|provide|write|construct|develop|present)\b.{0,60}\b(?:rigorous|formal|mathematical) proof\b|\bprove\b.{0,120}\b(theorem|lemma|conjecture|identity|equation|mathematically)\b|ගණිතමය\s*සාධන|විධිමත්\s*සාධන|සාධනය\s*කර|கணித\s*நிரூபணம்|முறையான\s*நிரூபணம்|நிரூபிக்க/u.test(text2);
+  const deep = rigorous || /\b(in[ -]depth analysis|deep analysis|deeply analy[sz]e|detailed multi[ -]step|comprehensive multi[ -]step|complex multi[ -]step|deep research|step[ -]by[ -]step derivation|rigorous derivation)\b|ගැඹුරින්\s*(විශ්ලේෂ|පරීක්ෂ)|ගැඹුරු\s*(විශ්ලේෂ|පර්යේෂ)|සංකීර්ණ\s*ගැටලුව.*විශ්ලේෂ|ஆழமான\s*(ஆய்வு|பகுப்பாய்வு)|ஆழமாக\s*(ஆராய|பகுப்பாய்வு)|சிக்கலான\s*பிரச்சினை.*பகுப்பாய்வு|\b(?:gaburu|gamburu)\b.{0,80}\b(?:vishleshan|vishleshana|analysis|prashna)\w*/u.test(text2);
+  const useDeep = thinking === "deep-thinking" || thinking === "auto" && deep;
+  return { tier: useDeep ? "deep" : "flash", rigorous: useDeep && rigorous };
+}
+function geminiFlashModel(configured) {
+  const model = typeof configured === "string" ? configured.trim() : "";
+  if (![GEMINI_FLASH_MODEL, ...GEMINI_FLASH_FALLBACKS].includes(model)) return GEMINI_FLASH_MODEL;
+  return model;
+}
+function selectGeminiModel(configured, route) {
+  if (route.tier !== "deep") return geminiFlashModel(configured);
+  return route.rigorous ? GEMINI_RIGOROUS_MODEL : GEMINI_DEEP_MODEL;
+}
+
 // src/utils/spaceLocalAiEngine.js
 function detectLanguage(text2 = "") {
   const str = String(text2);
@@ -5908,7 +5931,7 @@ function createModelFabric({
       return {
         provider: provider2.id,
         kind: provider2.kind,
-        model: model || provider2.preferredModel("standard") || provider2.defaultModel,
+        model: provider2.id === "gemini" && request.complexity !== "complex" ? geminiFlashModel(model || provider2.preferredModel("standard")) : model || provider2.preferredModel(request.complexity || "standard") || provider2.defaultModel,
         contextWindow: provider2.capabilities.contextWindow,
         timeoutMs: provider2.capabilities.timeoutMs
       };
@@ -6267,7 +6290,7 @@ function buildProviders(env, fetchImpl) {
       label: "Google Gemini",
       kind: "cloud",
       baseUrl: "https://generativelanguage.googleapis.com/v1beta",
-      defaultModel: env.NOVA_GEMINI_MODEL || "gemini-3.8-flash",
+      defaultModel: geminiFlashModel(env.NOVA_GEMINI_MODEL),
       capabilities: {
         stream: false,
         json: true,
@@ -6279,10 +6302,11 @@ function buildProviders(env, fetchImpl) {
         local: false
       },
       configured: () => Boolean(geminiKey),
-      preferredModel: () => env.NOVA_GEMINI_MODEL || "gemini-3.8-flash",
+      preferredModel: (complexity) => complexity === "complex" ? GEMINI_DEEP_MODEL : geminiFlashModel(env.NOVA_GEMINI_MODEL),
       models: async () => {
         const response = await fetchImpl(
-          `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(geminiKey)}`
+          "https://generativelanguage.googleapis.com/v1beta/models",
+          { headers: { "x-goog-api-key": geminiKey } }
         );
         if (!response.ok) throw new Error("MODELS_FAILED");
         const body = await response.json();
@@ -6295,15 +6319,15 @@ function buildProviders(env, fetchImpl) {
           parts: [{ text: String(message.content ?? "") }]
         }));
         const response = await fetchImpl(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(geminiKey)}`,
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
           {
             method: "POST",
-            headers: { "content-type": "application/json" },
+            headers: { "content-type": "application/json", "x-goog-api-key": geminiKey },
             body: JSON.stringify({
               ...system ? { systemInstruction: { parts: [{ text: system }] } } : {},
               contents,
               generationConfig: {
-                temperature,
+                .../^gemini-[34][.-]/i.test(model) ? { thinkingConfig: { thinkingLevel: "low" } } : { temperature },
                 maxOutputTokens: maxTokens,
                 ...json ? { responseMimeType: "application/json" } : {}
               }
@@ -6708,7 +6732,7 @@ function openRouterThinkingFields(level) {
   return fields;
 }
 function geminiThinkingConfig(model, level) {
-  const isGemini3 = /^gemini-3/i.test(String(model || ""));
+  const isGemini3 = /^gemini-[34](?:[.-])/i.test(String(model || ""));
   const preset = thinkingPreset(level);
   if (level === "auto") {
     if (isGemini3) {
@@ -6759,13 +6783,14 @@ function publicThinkingCatalog({ onlineConfigured = false, env = {} } = {}) {
 var OPENROUTER_CHAT_COMPLETIONS_URL = "https://openrouter.ai/api/v1/chat/completions";
 var GEMINI_GENERATE_CONTENT_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 var OPENROUTER_FREE_MODEL = "openrouter/free";
-var DEFAULT_GEMINI_MODEL = "gemini-3.8-flash";
-var GEMINI_MODEL_FALLBACKS = ["gemini-flash-latest", "gemini-2.5-pro", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
+var DEFAULT_GEMINI_MODEL = GEMINI_FLASH_MODEL;
+var GEMINI_MODEL_FALLBACKS = GEMINI_FLASH_FALLBACKS;
 var GEMINI_RETRYABLE_MODEL_STATUSES = /* @__PURE__ */ new Set([404, 422, 503]);
-function geminiModelCandidates(model) {
+function geminiModelCandidates(model, deep = false) {
   const requested = String(model || "").trim();
   const candidates = requested ? [requested] : [];
-  for (const fallback of [DEFAULT_GEMINI_MODEL, ...GEMINI_MODEL_FALLBACKS]) {
+  const deepFallbacks = deep ? [GEMINI_DEEP_MODEL, GEMINI_RIGOROUS_MODEL] : [];
+  for (const fallback of [...deepFallbacks, DEFAULT_GEMINI_MODEL, ...GEMINI_MODEL_FALLBACKS]) {
     if (!candidates.includes(fallback)) candidates.push(fallback);
   }
   return candidates;
@@ -7501,7 +7526,7 @@ function isRetired(model) {
   return true;
 }
 function pickGeminiChatModels(models) {
-  const usable = (Array.isArray(models) ? models : []).map((entry) => String(entry || "").trim().replace(/^models\//, "")).filter((id) => /^gemini-(3|4)[.-]/i.test(id)).filter((id) => !/(image|tts|audio|embedding|live|computer-use|deep-research|antigravity)/i.test(id));
+  const usable = (Array.isArray(models) ? models : []).map((entry) => String(entry || "").trim().replace(/^models\//, "")).filter((id) => /^gemini-3[.-].*flash/i.test(id)).filter((id) => !/(image|tts|audio|embedding|live|computer-use|deep-research|antigravity|(?:^|[-.])pro(?:[-.]|$)|neon|carbon)/i.test(id));
   const rank = (id) => /flash/i.test(id) ? 0 : /pro/i.test(id) ? 1 : 2;
   return [...new Set(usable)].sort((a, b) => rank(a) - rank(b) || a.length - b.length);
 }
@@ -7542,6 +7567,7 @@ async function callGemini({
   evidence = [],
   timeoutMs,
   deadline = null,
+  deep = false,
   discoverModels = discoverGeminiModels
 }) {
   const sourceContext = makeEvidenceMessage(evidence);
@@ -7558,7 +7584,7 @@ async function callGemini({
   let usedModel = model;
   let discoveries = 0;
   const tried = /* @__PURE__ */ new Set();
-  const queue = [...geminiModelCandidates(model)];
+  const queue = [...geminiModelCandidates(model, deep)];
   while (queue.length) {
     const left = remainingTime(hopDeadline);
     if (left !== Number.POSITIVE_INFINITY && left <= 0) break;
@@ -7594,6 +7620,10 @@ async function callGemini({
     if (!firstError) firstError = upstreamResult.error;
     const upstreamStatus = upstreamResult.error.body?.upstreamStatus;
     if (upstreamStatus === 404 || upstreamStatus === 422) geminiRetired.set(candidate, Date.now());
+    if (deep && upstreamStatus === 429 && (candidate === GEMINI_DEEP_MODEL || candidate === GEMINI_RIGOROUS_MODEL)) {
+      queue.splice(0, queue.length, ...geminiModelCandidates(DEFAULT_GEMINI_MODEL));
+      continue;
+    }
     if (!GEMINI_RETRYABLE_MODEL_STATUSES.has(upstreamStatus)) break;
     const leftAfter = remainingTime(hopDeadline);
     if (!queue.length && !discoveries && leftAfter !== Number.POSITIVE_INFINITY && leftAfter > MIN_ATTEMPT_BUDGET_MS * 2) {
@@ -7823,13 +7853,15 @@ function createNovaChatHandler({
       arena: readKey(getArenaApiKey)
     };
     const baseOpenRouterModel = cleanModelName(readKey(getOpenRouterModel), OPENROUTER_FREE_MODEL);
+    const geminiRoute = classifyGeminiRequest(validated.messages, validated.thinking);
+    const geminiThinking = geminiRoute.tier === "deep" && validated.thinking === "auto" ? "deep-thinking" : validated.thinking;
     const models = {
       openrouter: resolveOpenRouterModel({
         baseModel: baseOpenRouterModel,
         level: validated.thinking,
         readEnv: (key2) => getProcessEnv()[key2]
       }),
-      gemini: cleanModelName(readKey(getGeminiModel), DEFAULT_GEMINI_MODEL),
+      gemini: selectGeminiModel(cleanModelName(readKey(getGeminiModel), DEFAULT_GEMINI_MODEL), geminiRoute),
       arena: cleanModelName(readKey(getArenaModel), "arena_smart.aria")
     };
     const onlineOrder = ["arena", "openrouter", "gemini"].filter((provider) => Boolean(keys[provider]));
@@ -7859,7 +7891,8 @@ function createNovaChatHandler({
     for (const provider of providerOrder) {
       const remainingMs = remainingTime(chainDeadline);
       if (remainingMs < minHopMs) break;
-      const providerTimeout = Math.min(timeoutMs, remainingMs);
+      const hopTimeout = provider === "gemini" && geminiRoute.tier === "deep" && timeoutMs === UPSTREAM_TIMEOUT_MS ? Math.max(timeoutMs, 22e3) : timeoutMs;
+      const providerTimeout = Math.min(hopTimeout, remainingMs);
       const hopDeadline = Date.now() + providerTimeout;
       const shared = {
         fetchImpl,
@@ -7876,7 +7909,7 @@ function createNovaChatHandler({
       } else if (provider === "openrouter") {
         response = await callOpenRouter({ ...shared, apiKey: keys.openrouter, model: models.openrouter });
       } else {
-        response = await callGemini({ ...shared, apiKey: keys.gemini, model: models.gemini });
+        response = await callGemini({ ...shared, thinking: geminiThinking, deep: geminiRoute.tier === "deep", apiKey: keys.gemini, model: models.gemini });
       }
       if (response.status === 200) {
         if (chain.length === 0) return response;
@@ -21376,7 +21409,7 @@ var package_default = {
     "test:focus-trap": "node --import tsx --test --test-force-exit scripts/test-focus-trap.mjs",
     "test:nasa": "node --import tsx --test --test-force-exit scripts/test-nasa-cache.mjs && node --import tsx --test --test-force-exit scripts/test-solar-weather.mjs && node --import tsx --test --test-force-exit scripts/test-solar-weather-dom.mjs && node --import tsx --test --test-force-exit scripts/test-nasa-archive.mjs && node --import tsx --test --test-force-exit scripts/test-nasa-archive-client.mjs && node --import tsx --test --test-force-exit scripts/test-mars-archive-dom.mjs",
     "test:orbital-tracker": "node --import tsx --test --test-force-exit scripts/test-orbital-tracker.mjs",
-    "test:nova-chat": "node --test scripts/test-nova-chat.mjs",
+    "test:nova-chat": "node --test scripts/test-nova-chat.mjs scripts/test-gemini-routing.mjs",
     "test:nova-local-inference": "node --test scripts/test-nova-local-inference.mjs",
     "test:nova-retrieval": "node --experimental-strip-types --test scripts/test-nova-retrieval.mjs",
     "test:nova-diagnostics": "node --import tsx --test scripts/test-nova-diagnostics.mjs",

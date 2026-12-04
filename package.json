@@ -58,7 +58,7 @@
     "test:focus-trap": "node --import tsx --test --test-force-exit scripts/test-focus-trap.mjs",
     "test:nasa": "node --import tsx --test --test-force-exit scripts/test-nasa-cache.mjs && node --import tsx --test --test-force-exit scripts/test-solar-weather.mjs && node --import tsx --test --test-force-exit scripts/test-solar-weather-dom.mjs && node --import tsx --test --test-force-exit scripts/test-nasa-archive.mjs && node --import tsx --test --test-force-exit scripts/test-nasa-archive-client.mjs && node --import tsx --test --test-force-exit scripts/test-mars-archive-dom.mjs",
     "test:orbital-tracker": "node --import tsx --test --test-force-exit scripts/test-orbital-tracker.mjs",
-    "test:nova-chat": "node --test scripts/test-nova-chat.mjs",
+    "test:nova-chat": "node --test scripts/test-nova-chat.mjs scripts/test-gemini-routing.mjs",
     "test:nova-local-inference": "node --test scripts/test-nova-local-inference.mjs",
     "test:nova-retrieval": "node --experimental-strip-types --test scripts/test-nova-retrieval.mjs",
     "test:nova-diagnostics": "node --import tsx --test scripts/test-nova-diagnostics.mjs",

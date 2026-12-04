@@ -1,5 +1,17 @@
 # AI providers — how to find out why one is failing
 
+> **Routing update (2026-12):** This document includes historical production
+> observations and older remediation advice, not a live status report. Current
+> chat routing uses `gemini-3.8-flash`, then `gemini-3.6-flash` and
+> `gemini-3.5-flash-lite` for routine requests. Auto-detected clearly deep
+> requests or explicit deep-thinking use paid `gemini-4-neon` (or `gemini-4-carbon`
+> for rigorous proofs); explicit non-deep levels stay on Flash. Availability,
+> billing and model access depend on the key/project. Fallbacks are time-bounded,
+> not guaranteed; the response reports the actual model. Do not follow historical
+> recommendations below to pin deprecated Gemini 2.5 models. Gemini is one
+> provider in the chain; Auto can select another provider before Gemini.
+
+
 _"The AI APIs don't work" is not a diagnosis._ A key can be present and still be
 expired, out of free-tier credit, or attached to a model it may not call. This
 page explains the one command that turns the symptom into a named cause.
@@ -126,7 +138,7 @@ healthy key, and the report said exactly that.
 | --- | --- |
 | Arena | `ARENA_BASE_URL` is **not set**, so the code falls back to `https://api.arena.ai/v1/chat/completions` with model `arena_smart.aria`. Arena's own documentation shows the gateway at `https://api.arena.ai` (no `/v1`) with **workspace-specific model ids** (for example `coding-router-preview`). Neither the URL nor the model id has been confirmed for this key, so treat Arena as unverified until the probe says `OK`. |
 | OpenRouter | `openrouter/free` is a valid model id. The free tier is 20 requests/minute and **50 requests/day** (1,000/day after a one-off $10 top-up); a `429` here is a quota problem, not a broken key. |
-| Gemini | `gemini-3.8-flash` is the default and **exists** — verified live: a wrong id answers `404 NOT_FOUND`, this one answers `503 UNAVAILABLE` when it is busy. A `400`/`403` usually means the key is invalid or restricted. If the id is ever withdrawn, chat retries `gemini-flash-latest` then `gemini-2.5-flash`, reports which model answered (`model`), which was asked for (`requestedModel`) and `modelFallback: true`. |
+| Gemini | Routine chat starts with `gemini-3.8-flash` and can try `gemini-3.6-flash` and `gemini-3.5-flash-lite` when eligible and time permits. Deep requests may use paid Gemini 4. Model availability and project access are not guaranteed. Successful fallbacks report `model`, `requestedModel` and `modelFallback: true`. |
 | Local | Always available; it is the bundled space-knowledge engine, not a model provider. |
 
 ## 4. Fixing Arena properly

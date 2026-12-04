@@ -522,7 +522,7 @@ test('a model absent from the key list names the variable and the list', async (
 });
 
 test('the ids the key can actually call are probed first', async () => {
-  const { impl, calls } = modelListStub(['gemini-2.5-flash'], () => 503);
+  const { impl, calls } = modelListStub(['gemini-3.5-flash-lite'], () => 503);
   await createDiagnosticsHandler({ fetchImpl: impl, env: envWith() })({ probe: true });
 
   // OpenRouter is probed concurrently and also POSTs, so scope to Gemini.
@@ -530,7 +530,7 @@ test('the ids the key can actually call are probed first', async () => {
     .filter((call) => call.method === 'POST' && call.url.includes('generativelanguage'))
     .map((call) => call.url);
   assert.ok(posts.length > 1, 'the fallbacks were probed');
-  assert.match(posts[1], /gemini-2\.5-flash/, 'the listed model is tried before unlisted aliases');
+  assert.match(posts[1], /gemini-3\.5-flash-lite/, 'the listed model is tried before unlisted aliases');
   assert.equal(
     posts.filter((url) => url.includes('gemini-3.8-flash')).length,
     1,

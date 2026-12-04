@@ -1,3 +1,4 @@
+import { GEMINI_FLASH_MODEL, GEMINI_FLASH_FALLBACKS, GEMINI_DEEP_MODEL, GEMINI_RIGOROUS_MODEL, classifyGeminiRequest, selectGeminiModel } from './geminiRouting.js';
 import { generateLocalSpaceResponse } from '../src/utils/spaceLocalAiEngine.js';
 import { sanitizeUntrusted } from './life/security.js';
 import { createNovaLocalInference, getNovaLocalInferenceConfig } from './novaLocalInference.js';
@@ -15,32 +16,16 @@ import {
 export const OPENROUTER_CHAT_COMPLETIONS_URL = 'https://openrouter.ai/api/v1/chat/completions';
 export const GEMINI_GENERATE_CONTENT_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 export const OPENROUTER_FREE_MODEL = 'openrouter/free';
-// Verified against the live API: `gemini-3.8-flash` is a real model — a bad id
-// answers 404 NOT_FOUND, while this one answers 503 "high demand". So the id
-// stays, and the fallbacks below exist only for the case where the API starts
-// rejecting it (retired ids) — `gemini-flash-latest` is Google's moving alias.
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
-// Ordered by what the deployed key can actually reach. `GET /v1beta/models`
-// lists 47 generateContent models for this key, so a refusal on one id says
-// nothing about the next; the list is short because every entry costs a request.
-export const GEMINI_MODEL_FALLBACKS = ['gemini-flash-latest', 'gemini-2.5-pro', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'];
-
-// A model can answer 503 "currently experiencing high demand" while the key is
-// fine and other models still work — measured on production: `gemini-3.8-flash`
-// stayed 503 for over a day on both ids. Google's own wording scopes that error
-// to the model, so another id is worth one attempt, and the response says which
-// model answered.
+// Stable Flash models for routine work; premium Gemini 4 is reserved for deep requests.
+export const DEFAULT_GEMINI_MODEL = GEMINI_FLASH_MODEL;
+export const GEMINI_MODEL_FALLBACKS = GEMINI_FLASH_FALLBACKS;
 const GEMINI_RETRYABLE_MODEL_STATUSES = new Set([404, 422, 503]);
 
-// A configured model id that the API does not know is a configuration error, not
-// an outage. Rather than failing the whole chat, try the known-good ids in order
-// and say which one actually answered.
-export function geminiModelCandidates(model) {
+export function geminiModelCandidates(model, deep = false) {
   const requested = String(model || '').trim();
   const candidates = requested ? [requested] : [];
-  // The pinned default comes before the moving alias: if a configured id turns
-  // out to be retired, the known-good versioned id is the better first answer.
-  for (const fallback of [DEFAULT_GEMINI_MODEL, ...GEMINI_MODEL_FALLBACKS]) {
+  const deepFallbacks = deep ? [GEMINI_DEEP_MODEL, GEMINI_RIGOROUS_MODEL] : [];
+  for (const fallback of [...deepFallbacks, DEFAULT_GEMINI_MODEL, ...GEMINI_MODEL_FALLBACKS]) {
     if (!candidates.includes(fallback)) candidates.push(fallback);
   }
   return candidates;
@@ -1013,8 +998,8 @@ function isRetired(model) {
 export function pickGeminiChatModels(models) {
   const usable = (Array.isArray(models) ? models : [])
     .map((entry) => String(entry || '').trim().replace(/^models\//, ''))
-    .filter((id) => /^gemini-(3|4)[.-]/i.test(id))
-    .filter((id) => !/(image|tts|audio|embedding|live|computer-use|deep-research|antigravity)/i.test(id));
+    .filter((id) => /^gemini-3[.-].*flash/i.test(id))
+    .filter((id) => !/(image|tts|audio|embedding|live|computer-use|deep-research|antigravity|(?:^|[-.])pro(?:[-.]|$)|neon|carbon)/i.test(id));
   const rank = (id) => (/flash/i.test(id) ? 0 : /pro/i.test(id) ? 1 : 2);
   return [...new Set(usable)].sort((a, b) => rank(a) - rank(b) || a.length - b.length);
 }
@@ -1059,6 +1044,7 @@ async function callGemini({
   evidence = [],
   timeoutMs,
   deadline = null,
+  deep = false,
   discoverModels = discoverGeminiModels,
 }) {
   const sourceContext = makeEvidenceMessage(evidence);
@@ -1077,7 +1063,7 @@ async function callGemini({
   let usedModel = model;
   let discoveries = 0;
   const tried = new Set();
-  const queue = [...geminiModelCandidates(model)];
+  const queue = [...geminiModelCandidates(model, deep)];
 
   while (queue.length) {
     const left = remainingTime(hopDeadline);
@@ -1116,9 +1102,15 @@ async function callGemini({
     if (!upstreamResult.error) break;
     if (!firstError) firstError = upstreamResult.error;
     // Only a missing id, or a model Google itself calls overloaded, is worth
-    // another id. A 429, a rejected key or a generic 5xx is reported as it is.
+    // another id. A premium 429 may try Flash; other 429s, rejected keys and generic 5xx stop.
     const upstreamStatus = upstreamResult.error.body?.upstreamStatus;
     if (upstreamStatus === 404 || upstreamStatus === 422) geminiRetired.set(candidate, Date.now());
+    // A paid Gemini 4 quota refusal should not trigger another premium model.
+    // If the provider gives us time, try Flash instead and label the fallback.
+    if (deep && upstreamStatus === 429 && (candidate === GEMINI_DEEP_MODEL || candidate === GEMINI_RIGOROUS_MODEL)) {
+      queue.splice(0, queue.length, ...geminiModelCandidates(DEFAULT_GEMINI_MODEL));
+      continue;
+    }
     if (!GEMINI_RETRYABLE_MODEL_STATUSES.has(upstreamStatus)) break;
     // The static list is exhausted and the budget allows it: ask the key what it
     // can actually call, then give the best remaining id one attempt.
@@ -1397,13 +1389,15 @@ export function createNovaChatHandler({
       arena: readKey(getArenaApiKey),
     };
     const baseOpenRouterModel = cleanModelName(readKey(getOpenRouterModel), OPENROUTER_FREE_MODEL);
+    const geminiRoute = classifyGeminiRequest(validated.messages, validated.thinking);
+    const geminiThinking = geminiRoute.tier === 'deep' && validated.thinking === 'auto' ? 'deep-thinking' : validated.thinking;
     const models = {
       openrouter: resolveOpenRouterModel({
         baseModel: baseOpenRouterModel,
         level: validated.thinking,
         readEnv: (key) => getProcessEnv()[key],
       }),
-      gemini: cleanModelName(readKey(getGeminiModel), DEFAULT_GEMINI_MODEL),
+      gemini: selectGeminiModel(cleanModelName(readKey(getGeminiModel), DEFAULT_GEMINI_MODEL), geminiRoute),
       arena: cleanModelName(readKey(getArenaModel), 'arena_smart.aria'),
     };
 
@@ -1450,7 +1444,11 @@ export function createNovaChatHandler({
     for (const provider of providerOrder) {
       const remainingMs = remainingTime(chainDeadline);
       if (remainingMs < minHopMs) break;
-      const providerTimeout = Math.min(timeoutMs, remainingMs);
+      // Give paid deep Gemini a little more time, while retaining the absolute
+      // chain deadline and respecting shorter test/deployment overrides.
+      const hopTimeout = provider === 'gemini' && geminiRoute.tier === 'deep' && timeoutMs === UPSTREAM_TIMEOUT_MS
+        ? Math.max(timeoutMs, 22_000) : timeoutMs;
+      const providerTimeout = Math.min(hopTimeout, remainingMs);
       // Each hop gets its own slice: one slow provider may not eat the budget
       // another provider could have answered with.
       const hopDeadline = Date.now() + providerTimeout;
@@ -1470,7 +1468,7 @@ export function createNovaChatHandler({
       } else if (provider === 'openrouter') {
         response = await callOpenRouter({ ...shared, apiKey: keys.openrouter, model: models.openrouter });
       } else {
-        response = await callGemini({ ...shared, apiKey: keys.gemini, model: models.gemini });
+        response = await callGemini({ ...shared, thinking: geminiThinking, deep: geminiRoute.tier === 'deep', apiKey: keys.gemini, model: models.gemini });
       }
 
       if (response.status === 200) {

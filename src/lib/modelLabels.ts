@@ -28,7 +28,11 @@ const FRIENDLY: Record<string, string> = {
   'openrouter/free': 'OpenRouter Free',
   'arena_smart.aria': 'Arena Smart',
   'gemini-flash-latest': 'Gemini Flash (latest)',
-  'gemini-3.8-flash': 'Gemini 3.8 Flash', // legacy id, kept so old records still label
+  'gemini-3.8-flash': 'Gemini 3.8 Flash',
+  'gemini-3.6-flash': 'Gemini 3.6 Flash',
+  'gemini-3.5-flash-lite': 'Gemini 3.5 Flash-Lite',
+  'gemini-4-neon': 'Gemini 4 Neon',
+  'gemini-4-carbon': 'Gemini 4 Carbon',
   'gemini-2.5-flash': 'Gemini 2.5 Flash',
   'gemini-2.0-flash': 'Gemini 2.0 Flash',
   'gpt-4o-mini': 'GPT-4o mini',

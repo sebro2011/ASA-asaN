@@ -255,7 +255,7 @@ test('when every static model fails, the key catalogue supplies a model that ans
   assert.equal(urls.some((url) => url.includes('gemini-3.8-image')), false, 'image models are never called');
 });
 
-test('the catalogue filter keeps chat models and drops the rest', () => {
+test('the catalogue filter keeps Flash chat models and never discovers premium or non-text models', () => {
   const picked = pickGeminiChatModels([
     'models/gemini-3.8-flash',
     'gemini-3.9-flash-preview',
@@ -265,7 +265,7 @@ test('the catalogue filter keeps chat models and drops the rest', () => {
     'antigravity-preview-09-2026',
     'gemini-3.8-flash-preview-tts',
   ]);
-  assert.deepEqual(picked, ['gemini-3.8-flash', 'gemini-3.9-flash-preview', 'gemini-3.8-pro']);
+  assert.deepEqual(picked, ['gemini-3.8-flash', 'gemini-3.9-flash-preview']);
 });
 
 test('a retired free router falls back to the documented alternative router', async () => {
