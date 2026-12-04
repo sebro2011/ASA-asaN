@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from '../app/router';
+import { getRecentClientEvents } from '../lib/observability';
 import type { ErrorBoundaryFallbackContext } from './ErrorBoundary';
 
 interface SurfaceErrorFallbackProps {
@@ -17,11 +18,38 @@ interface SurfaceErrorFallbackProps {
 export function SurfaceErrorFallback({ context, tone = 'workspace' }: SurfaceErrorFallbackProps) {
   const { t } = useTranslation();
   const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const [reportCopied, setReportCopied] = useState(false);
   const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
   useEffect(() => {
     headingRef.current?.focus();
   }, [context.errorId]);
+
+  /**
+   * Copies a privacy-safe diagnostics summary (the in-memory ring of redacted
+   * error events, plus the error reference) to the clipboard. The events were
+   * redacted when they were recorded, so no key, token, e-mail or prompt
+   * content leaves the device.
+   */
+  const copyErrorReport = async () => {
+    try {
+      const report = {
+        app: 'COSMORA',
+        errorId: context.errorId || undefined,
+        capturedAt: new Date().toISOString(),
+        route: typeof window !== 'undefined' ? window.location.pathname : undefined,
+        online: typeof navigator !== 'undefined' ? navigator.onLine : undefined,
+        userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
+        recentErrors: getRecentClientEvents(10),
+      };
+      await navigator.clipboard.writeText(JSON.stringify(report, null, 2));
+      setReportCopied(true);
+      window.setTimeout(() => setReportCopied(false), 2500);
+    } catch {
+      // Clipboard unavailable (restricted context) — the reference code above
+      // is still shown on screen and can be copied by hand.
+    }
+  };
 
   const bodyText = !context.canRetry
     ? t('errorRetryLimitBody')
@@ -81,16 +109,29 @@ export function SurfaceErrorFallback({ context, tone = 'workspace' }: SurfaceErr
         </p>
 
         {context.errorId && (
-          <p
+          <div
             className={
               isExplore
-                ? 'mt-3 font-mono text-[11px]'
-                : 'mt-3 font-mono text-[11px] text-ws-text-3'
+                ? 'mt-3 flex flex-wrap items-center gap-3 font-mono text-[11px]'
+                : 'mt-3 flex flex-wrap items-center gap-3 font-mono text-[11px] text-ws-text-3'
             }
             style={isExplore ? { color: '#8294ad' } : undefined}
           >
-            {t('errorReferenceLabel')}: {context.errorId}
-          </p>
+            <p>
+              {t('errorReferenceLabel')}: {context.errorId}
+            </p>
+            <button
+              type="button"
+              onClick={copyErrorReport}
+              className="rounded-md border px-2 py-0.5 font-mono text-[10.5px] transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2"
+              style={{
+                borderColor: isExplore ? 'rgba(148, 163, 184, 0.35)' : 'var(--color-ws-border)',
+                color: isExplore ? '#b4c2d6' : 'var(--color-ws-text-2)',
+              }}
+            >
+              {reportCopied ? t('errorReportCopied') : t('copyErrorReport')}
+            </button>
+          </div>
         )}
 
         <div className="mt-5 flex flex-wrap gap-2.5">

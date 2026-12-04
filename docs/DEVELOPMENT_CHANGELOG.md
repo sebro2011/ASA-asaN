@@ -3,6 +3,181 @@
 Newest first. Every entry states what changed, which files, and how it was verified.
 Nothing here is a plan; if it was not executed it is not listed.
 
+## 2026-12-02 — Hands-off updates: COSMORA refreshes itself when a deploy goes live (branch `arena/d660932e-asa-asan`)
+
+Follow-up to the stale-shell incident: the recovery path existed for a BROKEN
+destination, but a healthy open tab still ran the old build until the user
+happened to tap "Reload to update" on the banner. This adds a quiet automatic
+path while keeping the draft protection that motivated prompt-mode in Phase 8B.
+
+### What changed
+
+- `src/lib/pwaUpdate.ts` — the lifecycle now auto-activates a waiting worker
+  via `maybeAutoApplyPwaUpdate()` when ALL of these hold: the device
+  preference allows it (`nova_auto_update` in localStorage, default ON,
+  `'off'` opts out), no unsaved drafts are registered, and no activation is
+  already in flight. `updateDismissed` ("Later") silences the banner UI only;
+  it does not block the automatic path, so a long-lived tab cannot be
+  stranded on a stale build. The automatic path is checked on: waiting-worker
+  detection (`notifyWaitingWorker`), the last `clearUnsavedDraft()` call, a
+  5-minute `registration.update()` interval, `visibilitychange` → visible, and
+  the `online` event. `applyPendingPwaUpdate()` now guards against double
+  activation (one `SKIP_WAITING` per waiting worker).
+- Draft protection is unchanged and absolute: with any draft registered
+  (Chat / Hypothesis Forge / Earth Lab / Workspace), an automatic activation
+  NEVER happens; the banner with the explicit Reload action is the only path.
+- `src/workspace/settings/SettingsSurface.tsx` — new Appearance toggle
+  "Automatic updates" (`wsSettingsAutoUpdate`, trilingual en/si/ta in
+  `workspaceCopy`), persisted on the device. Turning it on re-checks and
+  applies a pending update immediately.
+- `vite.config.ts` keeps `registerType: 'prompt'` — the runtime layer
+  decides; VitePWA never force-reloads by itself.
+- `scripts/test-phase8b-pwa.mjs` — P8B-2 rewritten to the new semantics
+  (auto-activates when the last draft clears; never with drafts open) plus a
+  new P8B-6 covering the opt-out and re-arm behaviour.
+- i18n draft-protection copy (`pwaUpdateDraftProtected`) reworded in en/si/ta —
+  it no longer promises "stays until you tap", because with the toggle on,
+  saving your drafts is now what triggers the update.
+
+### Honest limits
+
+- Auto-reload can still interrupt a visible, draft-free tab (e.g. reading
+  long text). It loses nothing (all editable surfaces register drafts), but
+  it is a visible page reload. The Settings toggle turns it off for the
+  device; a reload-indicator-first UX would be a follow-up.
+- The 5-minute interval only runs while the tab is open; a suspended PWA
+  picks the update up on its next check after waking.
+- Real-browser behaviour (SW lifecycle end-to-end) remains unverifiable in
+  this environment; `test:e2e` stays NOT MEASURED.
+
+## 2026-12-02 — "This destination failed to load" after the 13:21Z deploy (branch `arena/d660932e-asa-asan`)
+
+A reader on Android hit the route-level error screen (`err-mx6catxn-020519`) in
+several destinations at 16:28Z — three hours after `cosmorax.vercel.app` went
+READY on `27ae539` (13:21Z). The reference timestamp decodes as
+`2026-12-02T16:28:05Z`; the crash was in whatever destination they opened, with
+no other detail visible on the device.
+
+### What the screen is
+
+`SurfaceErrorFallback`, rendered by the route-level `ErrorBoundary`
+(`src/ui/ErrorBoundary.tsx`, `src/App.tsx`). It means a lazy chunk failed to
+import, or a module threw during mount without an inner boundary — on this
+build there was no inner boundary for five lazy modules and two raw WebGL
+`<Canvas>` subtrees.
+
+### What the mechanism was, and why a reload did not fix it
+
+Vercel serves the SPA with `/(.*) -> /index.html` rewrites. After a deploy,
+chunk URLs from the previous release no longer exist on the server; the rewrite
+answers the `import()` with `200 text/html`, which rejects as "Failed to fetch
+dynamically imported module". The old `vite:preloadError` handler in `main.tsx`
+then did a plain `window.location.reload()` — but the page was controlled by
+the old service worker, whose `navigateFallback` re-served the OLD cached
+`index.html` pointing at the SAME missing chunk hashes. The session reload flag
+then blocked a second attempt. A first visit to any not-yet-cached lazy route
+after a deploy was a dead end the reader could not escape from inside the app.
+
+Additionally, on this build, any of these could independently trip the same
+screen because they had no inner boundary: `ImageryMap`, `Globe3D`,
+`AiEarthViewer` (Earth Intelligence Lab), `ForgeSurface` (chat), `RealityScene3D`
+(Reality Lab), and the `<Canvas>` trees in `ExoplanetLab` and `RealityScene3D`.
+
+### What changed
+
+- `src/lib/pwaUpdate.ts` — new `activateWaitingWorkerForChunkFailure()`: finds
+  the installed-but-waiting worker (the banner's cached reference, or the
+  registration looked up directly) and posts `SKIP_WAITING`. `sw.js` already
+  handles that message (verified in the build output).
+- `src/main.tsx` — `vite:preloadError` now activates the waiting worker first;
+  the existing `controllerchange` listener reloads into the NEW shell with
+  CURRENT chunk hashes. If no worker is waiting or activation does not complete
+  within 10 s, it falls back to the previous one-bounded plain reload per
+  session.
+- Five plain `React.lazy` imports converted to `lazyWithRetry` so a failed
+  import re-imports on retry: `EarthIntelligenceLab.jsx` (`ImageryMap`,
+  `Globe3D`, `AiEarthViewer`), `ChatSurface.tsx` (`ForgeSurface`),
+  `RealityLabSurface.tsx` (`RealityScene3D`).
+- Inner isolation boundaries so one failing module cannot take a destination:
+  Earth Lab map/globe/AI-viewer panels (`PanelRetryBoundary`, trilingual
+  `earthPanelErrorTitle`/`earthPanelErrorBody` in `i18n/*/earthIntelligence.ts`,
+  rendered via the existing `ErrorBlock`), Hypothesis Forge in chat
+  (`HypothesisForgeSurface`, back-to-chat escape), Reality Lab 3D
+  (`RealityScene3D` inner + canvas-level boundary), and the `ExoplanetLab`
+  Canvas, which now degrades to the existing 2D comparative-scale diagram
+  instead of the route boundary.
+- `src/ui/SurfaceErrorFallback.tsx` — new "Copy diagnostics" button next to the
+  reference code: copies a privacy-safe bundle (error id, route, redacted
+  in-memory error ring via `getRecentClientEvents`). New `copyErrorReport` /
+  `errorReportCopied` keys in en/si/ta `interfaceCopy`.
+- Test infrastructure: `scripts/test-phase8b-pwa.mjs` P8B-5 now builds `dist/`
+  on demand instead of failing on a clean checkout (it previously aborted
+  `npm test` 40+ suites early on fresh clones and in CI).
+  `scripts/test-phase8d-perf-3d.mjs` and `scripts/test-forge-dom.mjs` updated
+  to the `lazyWithRetry` wiring. `scripts/test-a11y-icon-buttons.mjs` caught
+  one button missing an accessible name in the new fallback UI (fixed).
+- `package-lock.json` — `npm audit fix`: cross-spawn 7.0.6 -> patched
+  (critical), terser -> patched. `npm audit --audit-level=high` now reports
+  0 vulnerabilities (CI's audit gate can pass again).
+- Trilingual keys added: `earthPanelErrorTitle`, `earthPanelErrorBody`
+  (en/si/ta earthIntelligence); `copyErrorReport`, `errorReportCopied`
+  (en/si/ta interfaceCopy). Key parity maintained.
+
+Folded into the same incident follow-up, from the wider full-app audit:
+
+- `src/features/space-shorts/SpaceShortsPage.tsx` — a corrupt "all"-tab
+  continuation token in app state previously made `JSON.parse` throw out of
+  `fetchPage` (feeding the destination error screen); it now resets to page 1
+  with per-field validation.
+- `src/components/AsteroidRadar.jsx` — the sonar ping and close-approach chime
+  created a brand-new `AudioContext` per click (browsers cap live contexts at
+  roughly six, after which audio dies). Both now share one lazily created,
+  suspended-state-resumed context, closed on unmount.
+- `server/guardian/routes.ts` — `gate()` (rate limiter) and `requireAdmin()`
+  (auth + audit append) now catch their own failures and answer 503 with a
+  coded body. Express 4 does not catch rejected async handlers, so a throw
+  there previously produced an unhandled rejection and a request that never
+  answered.
+- `vercel.json` — `/assets/*` (Vite fingerprinted) now served with
+  `Cache-Control: public, max-age=31536000, immutable`; `sw.js` /
+  `registerSW.js` remain `max-age=0, must-revalidate`.
+
+### Verification
+
+- `npm run lint` (tsc --noEmit) clean; `npm run build` clean (client bundle,
+  `api/index.js` regenerated and in sync — `npm run check:bundle` ok,
+  `check:pwa` ok: 109 precached entries, 2.11 MiB, 0 .woff, SW 9.7 kB).
+- `npm test` — full chain green on the final tree (run 6, completed after the
+  last code change: 1,355 tests, 1,355 pass, 0 fail across every suite
+  including `test:guardian`, `test:design`, `test:api-routes`,
+  `test:space-build-security`, `test:lazy-retry`); COSMORA_AI_v3 Python suite:
+  107 tests OK (venv, numpy 2.4.6 / pandas 3.1.2 / scikit-learn 1.9.1 /
+  xgboost 3.2.0). The i18n audit reports key parity (en/si/ta bundles all
+  1,874 keys; every used key exists in all three languages).
+- Server smoke-checks on the built app (`npm start`, 0.0.0.0:3000):
+  `/`, `/workspace`, `/chat`, `/cosmovision`, `/explore/earth-intelligence`,
+  `/explore/3d`, `/api/health` → 200; `/api/guardian/health` → 200;
+  `/api/guardian/config` → 403 (admin required, no hang); `/api/news` → 502
+  with an explicit "every configured provider failed" body rather than invented
+  content.
+- Production causality is INFERRED, not proven: no device console is available
+  in this environment. The 13:21Z deploy + 16:28Z crash + this build's missing
+  inner boundaries support the mechanism above, and the fix converges the
+  failure to a self-healing reload regardless of which specific exception the
+  boundary caught.
+
+### Honest limits
+
+- No real browser exists in this environment: browser-level rendering was NOT
+  verified. `npm run test:e2e` reports NOT MEASURED (Playwright/Chromium not
+  installable here). The fix is verified at jsdom/unit level plus production
+  mechanism analysis only.
+- The very first visit to a heavy lazy route right after a deploy can still
+  show one error screen, but it now self-heals via the waiting-worker
+  activation (no manual cache clearing).
+- `npm test` requires or builds `dist/`; the P8B-5 build-on-demand means CI
+  and clean clones can no longer fail early and mask later suites.
+
 ## 2026-11-13 — The Near-Earth objects tile stops saying "UNAVAILABLE" (branch `arena/3b059f6d-asa-asan`)
 
 The home strip showed **Near-Earth objects: UNAVAILABLE** next to three working

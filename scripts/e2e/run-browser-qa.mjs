@@ -108,6 +108,76 @@ async function startLocalProductionServer(port) {
   return child;
 }
 
+// Use actual pointer hit-testing here: jsdom cannot detect a backdrop covering a
+// dialog. Exercise both phone and tablet widths where the drawer is available.
+async function checkWorkspaceOverlays(page, port, width) {
+  await page.setViewportSize({ width, height: 720 });
+  await page.goto(`http://127.0.0.1:${port}/workspace`, { waitUntil: 'domcontentloaded' });
+  const menuButton = page.locator('.nova-topbar > button').first();
+  const drawer = page.locator('[role="dialog"][aria-modal="true"]').first();
+  await menuButton.click();
+  await drawer.waitFor({ state: 'visible' });
+  await drawer.locator('a[href="/chat"]').first().click();
+  await page.waitForURL('**/chat');
+  await drawer.waitFor({ state: 'hidden' });
+
+  await menuButton.click();
+  await drawer.waitFor({ state: 'visible' });
+  await drawer.locator('button').first().click();
+  await drawer.waitFor({ state: 'hidden' });
+
+  await menuButton.click();
+  await drawer.waitFor({ state: 'visible' });
+  // The drawer is at most 320px wide, so this click is outside it.
+  await page.mouse.click(width - 10, 360);
+  await drawer.waitFor({ state: 'hidden' });
+
+  await page.keyboard.press('Control+k');
+  const palette = page.locator('[role="dialog"][aria-modal="true"]').first();
+  await palette.waitFor({ state: 'visible' });
+  const input = palette.locator('input[role="combobox"]');
+  await input.click();
+  await input.fill('settings');
+  if (await input.inputValue() !== 'settings') throw new Error('Search input did not accept text');
+  await page.keyboard.press('Escape');
+  await palette.waitFor({ state: 'hidden' });
+}
+
+async function checkWorkspaceHome(page, port, width) {
+  await page.setViewportSize({ width, height: 720 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  try {
+    await page.goto(`http://127.0.0.1:${port}/workspace`, { waitUntil: 'domcontentloaded' });
+    const composer = page.locator('#nova-home-prompt');
+    await composer.click();
+    await composer.fill('Explore the night sky');
+    if (await composer.inputValue() !== 'Explore the night sky') throw new Error('Home composer is not interactive');
+    const state = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - window.innerWidth,
+      videoPlaying: Boolean(document.querySelector('.nova-ambient video')),
+      posterVisible: Boolean(document.querySelector('.nova-ambient img')),
+    }));
+    if (state.overflow > 1) throw new Error(`Home overflows by ${state.overflow}px`);
+    if (state.videoPlaying || !state.posterVisible) throw new Error('Reduced motion must show the still poster instead of video');
+
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.evaluate(() => localStorage.setItem('nova_motion', 'full'));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const video = page.locator('.nova-ambient video');
+    const control = page.locator('.nova-ambient__control');
+    await video.waitFor({ state: 'attached' });
+    const initiallyPaused = await video.evaluate((element) => element.paused);
+    await control.click();
+    await page.waitForFunction((initial) => {
+      const element = document.querySelector('.nova-ambient video');
+      return element && element.paused !== initial;
+    }, initiallyPaused);
+    await page.locator('#nova-home-prompt').click();
+  } finally {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+  }
+}
+
 async function runSuite({ strict = false } = {}) {
   const probe = await probeBrowserCapability();
   if (probe.status !== 'READY') {
@@ -144,6 +214,8 @@ async function runSuite({ strict = false } = {}) {
   const browser = await pw.chromium.launch({ headless: true });
 
   const results = [];
+  const overlayChecks = [];
+  const homeChecks = [];
   let failures = 0;
 
   try {
@@ -216,6 +288,25 @@ async function runSuite({ strict = false } = {}) {
         axeCriticalOrSerious: axeViolations,
       });
     }
+
+    for (const width of [390, 800]) {
+      try {
+        await checkWorkspaceOverlays(page, port, width);
+        overlayChecks.push({ width, status: 'PASS' });
+      } catch (error) {
+        failures += 1;
+        overlayChecks.push({ width, status: 'FAIL', error: String(error) });
+      }
+    }
+    for (const width of [320, 1280]) {
+      try {
+        await checkWorkspaceHome(page, port, width);
+        homeChecks.push({ width, status: 'PASS' });
+      } catch (error) {
+        failures += 1;
+        homeChecks.push({ width, status: 'FAIL', error: String(error) });
+      }
+    }
   } finally {
     await browser.close();
     server.kill('SIGTERM');
@@ -227,6 +318,8 @@ async function runSuite({ strict = false } = {}) {
     testedRoutes: results.length,
     failures,
     axeExecuted: Boolean(AxeBuilder),
+    overlayChecks,
+    homeChecks,
     results,
   };
   console.log(JSON.stringify(report, null, 2));

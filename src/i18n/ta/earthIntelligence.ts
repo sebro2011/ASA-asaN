@@ -363,5 +363,8 @@ export const earthIntelligenceTa: EarthIntelligenceStrings = {
   earthAnalystSuggestion5: 'செயலில் உள்ள இடங்களின் காலநிலை வடிவங்களையும் மாறுபாடுகளையும் ஒப்பிடுக.',
   earthAnalystSuggestion6: 'வழக்கத்திற்கு மாறான மாதாந்திர வெப்பநிலை அல்லது மழைப் பதிவுகள் (≥2σ) உள்ளதா?',
 
-  earthInspectStatsBtn: 'Mann–Kendall, Pettitt & SPI-12 சரிபார்க்க →'
+  earthInspectStatsBtn: 'Mann–Kendall, Pettitt & SPI-12 சரிபார்க்க →',
+
+  earthPanelErrorTitle: 'இந்த பலகத்தைத் தொடங்க முடியவில்லை',
+  earthPanelErrorBody: 'வரைபடம் அல்லது 3D தொகுதி ஏற்றப்படவில்லை அல்லது செயலிழந்தது. புவி நுண்ணறிவு ஆய்வகத்தின் மீதமுள்ள பகுதிகள் பாதிக்கப்படவில்லை.'
 };

@@ -167,6 +167,8 @@ export const interfaceCopyEn: Copy = {
   errorRetryLimitBody: 'This view failed after multiple retry attempts. Reload the page or switch to another destination.',
   errorReloadPage: 'Reload page',
   errorReferenceLabel: 'Reference',
+  copyErrorReport: 'Copy diagnostics',
+  errorReportCopied: 'Copied',
   errorOfflineHint: 'Your device appears to be offline. Reconnect and try again, or switch to an available view.',
   apodReadNasa: 'NASA publishes one image per day with an astronomer-written caption. Translation is machine-generated unless stated.',
 
@@ -213,7 +215,7 @@ export const interfaceCopyEn: Copy = {
   pwaBackOnlineNotice: 'Connection restored. Live NASA feeds can refresh now.',
   pwaDismissNotice: 'Dismiss notification',
   pwaUpdateAvailableTitle: 'A new version of COSMORA is ready.',
-  pwaUpdateDraftProtected: 'Unsaved drafts detected — COSMORA will not reload automatically until you save or choose Reload.',
+  pwaUpdateDraftProtected: 'Unsaved drafts detected — COSMORA will not reload automatically. Save first, or choose Reload when you are ready.',
   pwaUpdateReloadAction: 'Reload to update',
   pwaUpdateReloading: 'Reloading…',
   pwaUpdateLaterAction: 'Later',

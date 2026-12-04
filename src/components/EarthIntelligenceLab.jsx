@@ -23,6 +23,8 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import ErrorBoundary from '../ui/ErrorBoundary';
+import { lazyWithRetry, dispatchLazyRetry } from '../lib/lazyWithRetry';
 import {
   Activity,
   Calendar,
@@ -70,7 +72,7 @@ import {
 } from '../lib/earth/power';
 import { computeExtendedStats } from '../lib/earth/climateEngine';
 
-import { InfoNote, LoadingBlock, Panel, Pill, SectionHeading, StatusBadge } from './earth/EarthPanel';
+import { InfoNote, LoadingBlock, Panel, Pill, SectionHeading, StatusBadge, ErrorBlock } from './earth/EarthPanel';
 import TrendDetective from './earth/TrendDetective';
 import LocationComparison from './earth/LocationComparison';
 import MultiSourceResearchHub from './earth/MultiSourceResearchHub';
@@ -79,9 +81,43 @@ import AnalystPanel from './earth/AnalystPanel';
 import ProvenancePanel from './earth/ProvenancePanel';
 
 /* Heavy map + 3D modules: separate chunks, loaded on demand. */
-const ImageryMap = React.lazy(() => import('./earth/ImageryMap'));
-const Globe3D = React.lazy(() => import('./earth/Globe3D'));
-const AiEarthViewer = React.lazy(() => import('./earth/AiEarthViewer'));
+const ImageryMap = lazyWithRetry(() => import('./earth/ImageryMap'));
+const Globe3D = lazyWithRetry(() => import('./earth/Globe3D'));
+const AiEarthViewer = lazyWithRetry(() => import('./earth/AiEarthViewer'));
+
+/**
+ * Isolation boundary for the heavy map / 3D / AI panels. A chunk that fails
+ * to load, or a module that throws during mount (WebGL refused, Leaflet
+ * container error), must not take the whole Earth Intelligence Lab down with
+ * it — the reader gets a small retry card and keeps the rest of the page.
+ */
+function PanelRetryBoundary({ name, children }) {
+  const { t } = useTranslation();
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <ErrorBoundary
+      key={attempt}
+      name={name}
+      fallbackRender={() => (
+        <ErrorBlock
+          message={`${t('earthPanelErrorTitle')}. ${t('earthPanelErrorBody')}`}
+          onRetry={() => {
+            // Swap in a fresh import promise for failed chunks before the panel remounts.
+            try {
+              dispatchLazyRetry();
+            } catch {
+              // Non-fatal outside browser-like environments
+            }
+            setAttempt((n) => n + 1);
+          }}
+          retryLabel={t('retry')}
+        />
+      )}
+    >
+      {children}
+    </ErrorBoundary>
+  );
+}
 
 /* ------------------------------------------------------------------ */
 /* Backwards-compatible pure exports (preserved from the previous Lab) */
@@ -1001,6 +1037,7 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
           </Panel>
 
           <Panel className="space-y-3">
+            <PanelRetryBoundary name="EarthImageryPanel">
             <Suspense fallback={<LoadingBlock label={t('earthVerifyingLayer')} detail="leaflet · GIBS WMTS" />}>
               {useGlobe ? (
                 <Globe3D
@@ -1051,6 +1088,7 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
                 />
               )}
             </Suspense>
+            </PanelRetryBoundary>
 
             {globeFallback === 'texture' ? <InfoNote tone="amber">{t('earthGlobeFallback')}</InfoNote> : null}
 
@@ -1294,9 +1332,11 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
 
       {/* ==================== AI-Enhanced Earth Viewer ===================== */}
       {mode === 'ai-viewer' ? (
+        <PanelRetryBoundary name="EarthAiViewer">
         <Suspense fallback={<LoadingBlock label={t('earthAiStatusLoading')} detail="GIBS · WMS GetMap · canvas" />}>
           <AiEarthViewer lang={lang} />
         </Suspense>
+        </PanelRetryBoundary>
       ) : null}
 
       {/* ============================ Provenance & Research Exports ============================ */}

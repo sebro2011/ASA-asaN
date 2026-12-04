@@ -2,7 +2,7 @@
  * Home dashboard — behaviour tests.
  *
  * The dashboard is the first thing a reader sees, so the checks here are about
- * honesty as much as rendering: the orb has one accessible label per state, the
+ * honesty as much as rendering: the ambient media is decorative and controllable, the
  * composer really hands a prompt to the chat surface, the quick actions point at
  * routes that exist, and the new copy exists in all three languages.
  *
@@ -198,24 +198,17 @@ async function settle(act, ms = 30) {
 
 /* --------------------------------------------------------------------- tests */
 
-test('the hero renders one labelled orb with four colour fields', async () => {
+test('the hero renders decorative ambient media without announcing it as content', async () => {
   const dom = installDom();
   try {
     stubFetch();
     const app = await mountHome();
-
-    const orbs = document.querySelectorAll('.nova-orb');
-    assert.equal(orbs.length, 1, 'exactly one orb');
-    const orb = orbs[0];
-    assert.equal(orb.getAttribute('role'), 'img');
-    assert.equal(orb.getAttribute('data-state'), 'idle');
-    assert.equal(orb.getAttribute('aria-label'), 'Nova is ready');
-    assert.equal(orb.querySelectorAll('.nova-orb__blob').length, 4);
-    assert.ok(orb.querySelector('.nova-orb__glass'), 'the glass shell is present');
-    // Decorative layers must never reach the accessibility tree as content.
-    for (const layer of orb.querySelectorAll('span')) {
-      assert.equal(layer.getAttribute('aria-hidden'), 'true');
-    }
+    const media = document.querySelector('.nova-ambient');
+    assert.ok(media);
+    assert.equal(media.parentElement.classList.contains('nova-home-hero'), true, 'video sits directly behind the hero content');
+    assert.equal(media.querySelector('img').getAttribute('alt'), '');
+    assert.equal(media.querySelector('video').getAttribute('aria-hidden'), 'true');
+    assert.ok(document.querySelector('.nova-home-hero > .nova-ambient__control'), 'playback control is above the backdrop');
     await app.unmount();
   } finally {
     dom.window.close();
@@ -261,6 +254,46 @@ test('the greeting, subtitle and composer are on the page', async () => {
     await app.unmount();
   } finally {
     dom.window.close();
+  }
+});
+
+test('ambient video supports pause, playback failure, and a reduced-motion poster', async () => {
+  const dom = installDom();
+  try {
+    stubFetch();
+    const app = await mountHome();
+    const video = document.querySelector('.nova-ambient video');
+    const button = document.querySelector('.nova-ambient__control');
+    assert.ok(video && button);
+    assert.equal(video.muted, true);
+    assert.equal(video.loop, true);
+    assert.equal(video.hasAttribute('playsinline'), true);
+    let paused = true;
+    Object.defineProperty(video, 'paused', { get: () => paused });
+    video.play = async () => { paused = false; video.dispatchEvent(new window.Event('playing')); };
+    video.pause = () => { paused = true; video.dispatchEvent(new window.Event('pause')); };
+    await app.act(async () => button.click());
+    assert.equal(button.getAttribute('aria-label'), 'Pause ambient video');
+    await app.act(async () => button.click());
+    assert.equal(button.getAttribute('aria-label'), 'Play ambient video');
+    await app.act(async () => video.dispatchEvent(new window.Event('error')));
+    assert.equal(document.querySelector('.nova-ambient video'), null);
+    assert.ok(document.querySelector('.nova-ambient img'), 'poster survives a video error');
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+
+  const reducedDom = installDom();
+  try {
+    window.localStorage.setItem('nova_motion', 'reduced');
+    stubFetch();
+    const app = await mountHome();
+    assert.equal(document.querySelector('.nova-ambient video'), null);
+    assert.ok(document.querySelector('.nova-ambient img'));
+    await app.unmount();
+  } finally {
+    reducedDom.window.close();
   }
 });
 
@@ -442,8 +475,6 @@ test('sending from Home queues the prompt and opens the chat', async () => {
 
     assert.equal(window.sessionStorage.getItem('nova_pending_prompt'), 'Plan my week');
     assert.equal(window.location.pathname, '/chat');
-    // The orb acknowledges the hand-off rather than staying idle.
-    assert.equal(document.querySelector('.nova-orb').getAttribute('data-state'), 'thinking');
     await app.unmount();
   } finally {
     dom.window.close();
@@ -506,7 +537,11 @@ test('quick actions only point at routes that exist', async () => {
     for (const expected of ['/chat', '/explore', '/settings', '/profile']) {
       assert.ok(hrefs.includes(expected), `a quick action points at ${expected}`);
     }
-    assert.equal(document.querySelectorAll('.nova-quick-card').length, 4);
+    const cards = [...document.querySelectorAll('.nova-quick-card')];
+    assert.equal(cards.length, 4);
+    assert.deepEqual(cards.map((card) => card.dataset.accent), ['chat', 'explore', 'settings', 'profile']);
+    assert.deepEqual(cards.map((card) => card.getAttribute('href')), ['/chat', '/explore', '/settings', '/profile']);
+    assert.ok(cards.every((card) => card.querySelector('.nova-quick-card__icon')));
     // No placeholder features: the dashboard must not advertise upload or voice.
     assert.doesNotMatch(app.text(), /attach|microphone/i);
     await app.unmount();

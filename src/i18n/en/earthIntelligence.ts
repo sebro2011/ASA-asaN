@@ -358,5 +358,8 @@ export const earthIntelligenceEn: EarthIntelligenceStrings = {
   earthAnalystSuggestion5: 'Compare the climate patterns and anomalies across the active locations.',
   earthAnalystSuggestion6: 'Were there any unusual monthly temperature or rainfall observations (≥2σ)?',
 
-  earthInspectStatsBtn: 'Inspect Mann–Kendall, Pettitt & SPI-12 →'
+  earthInspectStatsBtn: 'Inspect Mann–Kendall, Pettitt & SPI-12 →',
+
+  earthPanelErrorTitle: 'This panel could not start',
+  earthPanelErrorBody: 'The map or 3D module failed to load or crashed. The rest of the Earth Intelligence Lab is unaffected.'
 };

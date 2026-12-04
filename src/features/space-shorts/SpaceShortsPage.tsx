@@ -97,7 +97,21 @@ async function fetchPage(tab: FeedTab, category: SpaceVideoCategory, query: stri
   if (tab !== 'all') return fetchSingle(tab, category, query, token, signal);
   // Keep independent continuation tokens for the two real data sources. A
   // disabled community backend does not block YouTube discovery on page one.
-  const cursor: AllCursor = token ? JSON.parse(token) : { youtube: '', community: '', source: 'youtube' };
+  // A corrupted token (e.g. from an older build whose shape changed) must not
+  // take the feed down: reset to the first page instead of throwing here.
+  let cursor: AllCursor = { youtube: '', community: '', source: 'youtube' };
+  if (token) {
+    try {
+      const parsed = JSON.parse(token) as Partial<AllCursor>;
+      cursor = {
+        youtube: typeof parsed?.youtube === 'string' || parsed?.youtube === null ? (parsed.youtube as string | null) : '',
+        community: typeof parsed?.community === 'string' || parsed?.community === null ? (parsed.community as string | null) : '',
+        source: parsed?.source === 'curated' ? 'curated' : 'youtube'
+      };
+    } catch {
+      cursor = { youtube: '', community: '', source: 'youtube' };
+    }
+  }
   const youtubeRequest = cursor.youtube === null ? Promise.resolve(null) : fetchSingle('youtube', category, query, cursor.youtube, signal);
   const communityRequest = cursor.community === null ? Promise.resolve(null) : fetchSingle('community', category, query, cursor.community, signal);
   const [youtubeResult, communityResult] = await Promise.allSettled([youtubeRequest, communityRequest]);

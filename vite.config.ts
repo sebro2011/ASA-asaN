@@ -68,16 +68,20 @@ export default defineConfig(({ mode }) => {
       react(), 
       tailwindcss(),
       VitePWA({
-        // Prompt-driven updates (Phase 8B): waiting workers never skipWaiting or
-        // reload silently mid-session; users confirm via PwaStatusBanner so unsaved
-        // Chat, Forge, Earth Lab, and Workspace drafts stay protected.
+        // Prompt-driven updates (Phase 8B): VitePWA keeps registerType 'prompt'
+        // and /registerSW.js is the single authoritative registrar. The runtime
+        // layer (src/lib/pwaUpdate.ts) then activates a waiting worker
+        // automatically when no unsaved drafts exist (default on,
+        // `nova_auto_update=off` opts out) and shows the draft-safe banner when
+        // it must not reload for the user.
         registerType: 'prompt',
         // `auto` injects an inline registration script into index.html, which is
         // the other reason script-src needed 'unsafe-inline'. An external
         // /registerSW.js keeps the CSP at 'self' and is the single authoritative
         // Service Worker registrar.
         injectRegister: 'script',
-        includeAssets: ['favicon.ico', 'manifest.json'],
+        // Keep the lightweight still available offline; the ambient video is on demand.
+        includeAssets: ['favicon.ico', 'manifest.json', 'media/nova-ai-poster.jpg'],
         manifest: false, // Use public/manifest.json directly
         workbox: {
           cleanupOutdatedCaches: true,

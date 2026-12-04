@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { Check, UserRound } from 'lucide-react';
 import { useTheme } from '../../app/theme';
 import { isChatLocalOnly, setChatLocalOnly } from '../chat/chatStorage';
+import { isAutoUpdateEnabled, setAutoUpdateEnabled } from '../../lib/pwaUpdate';
 import ThemeOptions from '../../app/ThemeOptions';
 import { useLanguage } from '../../app/LanguageMenu';
 import { Link } from '../../app/router';
@@ -101,6 +102,9 @@ export default function SettingsSurface() {
   // Device-only conversations: a preference, not a deletion. Turning it off
   // leaves the device copy alone and returns to syncing when signed in.
   const [localChatOnly, setLocalChatOnly] = useState(isChatLocalOnly);
+  // Hands-off updates (default on). Stored on this device only; unsaved drafts
+  // always block an automatic activation regardless of this setting.
+  const [autoUpdate, setAutoUpdate] = useState(isAutoUpdateEnabled);
 
   const signedIn = status === 'signed-in';
   const provider = (profile?.preferred_provider as ChatProvider | undefined) ?? 'auto';
@@ -160,6 +164,15 @@ export default function SettingsSurface() {
             }}
             label={t('wsChatLocalOnly')}
             description={t('wsChatLocalOnlyBody')}
+          />
+          <Toggle
+            checked={autoUpdate}
+            onChange={(next) => {
+              setAutoUpdate(next);
+              setAutoUpdateEnabled(next);
+            }}
+            label={t('wsSettingsAutoUpdate')}
+            description={t('wsSettingsAutoUpdateBody')}
           />
         </div>
       </section>

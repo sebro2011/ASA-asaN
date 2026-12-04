@@ -148,6 +148,23 @@ test('workspace light theme passes AA for text and status colours', () => {
   assert.deepEqual(problems, [], problems.join('\n'));
 });
 
+test('chat message text remains legible on the tinted bubble fills in both themes', () => {
+  const css = readFileSync('src/styles/workspace.css', 'utf8');
+  assert.match(css, /color-mix\(in srgb, var\(--color-ws-accent\) 8%, var\(--color-ws-surface\)\)/);
+  assert.match(css, /color-mix\(in srgb, var\(--color-ws-danger\) 6%, var\(--color-ws-surface\)\)/);
+  const mix = (accent, base, weight) => {
+    const a = hexToRgb(accent), b = hexToRgb(base);
+    return '#' + a.map((v, i) => Math.round(v * weight + b[i] * (1 - weight)).toString(16).padStart(2, '0')).join('');
+  };
+  for (const [name, palette] of [['dark', wsDark], ['light', wsLight]]) {
+    for (const [accent, weight] of [['--color-ws-accent', 0.08], ['--color-ws-danger', 0.06]]) {
+      const background = mix(palette[accent], palette['--color-ws-surface'], weight);
+      const ratio = contrastRatio(palette['--color-ws-text'], background);
+      assert.ok(ratio >= AA_NORMAL, `${name} text on ${accent} bubble = ${ratio.toFixed(2)}`);
+    }
+  }
+});
+
 test('primary button labels are readable in both themes', () => {
   for (const [name, palette] of [['dark', wsDark], ['light', wsLight]]) {
     const ratio = contrastRatio('#ffffff', palette['--color-ws-accent-solid']);
