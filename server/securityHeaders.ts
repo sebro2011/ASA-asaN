@@ -53,12 +53,14 @@ export function buildPermissionsPolicy(pathname?: string): string {
 }
 
 export function buildCsp({ isSecure }: SecurityHeaderOptions): string {
-  // Vercel Live Feedback toolbar (previewComments) injects https://vercel.live/_next-live/feedback.js on preview
-  // deployments; allow it in production too so CSP never blocks first-party Vercel tooling. No other third-party
-  // scripts are needed — the strict allowlist stays intact.
+  // CosmoVision loads YouTube's IFrame API only when a viewer starts a video.
+  // Its loader injects a versioned widget script (currently /s/player/, and
+  // historically s.ytimg.com/yts/jsbin/). Allow those paths rather than entire
+  // domains. Vercel Live is used by the preview feedback toolbar.
+  const youtubeScripts = 'https://www.youtube.com/iframe_api https://www.youtube.com/s/player/ https://s.ytimg.com/yts/jsbin/';
   const scriptSrc = isSecure
-    ? "script-src 'self' https://vercel.live"
-    : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://vercel.live";
+    ? `script-src 'self' https://vercel.live ${youtubeScripts}`
+    : `script-src 'self' 'unsafe-inline' 'unsafe-eval' https://vercel.live ${youtubeScripts}`;
   return [
     "default-src 'self'",
     scriptSrc,

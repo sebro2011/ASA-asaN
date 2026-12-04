@@ -431,6 +431,13 @@ async function fetchPowerViaServer(args: FetchPowerArgs, requested: string[]): P
   }
 }
 
+// Cache keys describe the request, not the display name. Never mutate shared data.
+function withPlaceLabel(result: Sourced<PowerDataset>, placeLabel: string): Sourced<PowerDataset> {
+  return result.data && result.data.placeLabel !== placeLabel
+    ? { ...result, data: { ...result.data, placeLabel } }
+    : result;
+}
+
 const inFlightPower = new Map<string, Promise<Sourced<PowerDataset>>>();
 
 function raceWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
@@ -476,15 +483,15 @@ export async function fetchPowerDataset(args: FetchPowerArgs): Promise<Sourced<P
   if (!args.force) {
     const cached = cacheGet<Sourced<PowerDataset>>(cacheKey);
     if (cached) {
-      return {
+      return withPlaceLabel({
         ...cached.value,
         status: 'cached',
         provenance: { ...cached.value.provenance, fromCache: true }
-      };
+      }, args.placeLabel);
     }
     const existing = inFlightPower.get(cacheKey);
     if (existing) {
-      return raceWithSignal(existing, args.signal);
+      return withPlaceLabel(await raceWithSignal(existing, args.signal), args.placeLabel);
     }
   }
 
@@ -508,7 +515,7 @@ export async function fetchPowerDataset(args: FetchPowerArgs): Promise<Sourced<P
     });
   }
 
-  return raceWithSignal(task, args.signal);
+  return withPlaceLabel(await raceWithSignal(task, args.signal), args.placeLabel);
 }
 
 /**
@@ -533,7 +540,7 @@ export async function fetchPowerMonthly(args: FetchPowerArgs): Promise<Sourced<P
   if (!args.force) {
     const cached = cacheGet<Sourced<PowerDataset>>(cacheKey);
     if (cached) {
-      return {
+      return withPlaceLabel({
         ...cached.value,
         status: 'cached',
         provenance: {
@@ -541,7 +548,7 @@ export async function fetchPowerMonthly(args: FetchPowerArgs): Promise<Sourced<P
           fromCache: true,
           note: `${GRID_NOTE} Served from local cache (original retrieval ${cached.value.provenance.retrievedAt}).`
         }
-      };
+      }, args.placeLabel);
     }
   }
 

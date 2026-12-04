@@ -87,7 +87,7 @@ export function ChartFrame({
         className="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-line text-center"
         style={{ height }}
       >
-        <p className="text-sm text-ink-2">{empty}</p>
+        <div className="text-sm text-ink-2">{empty}</div>
       </div>
     );
   }

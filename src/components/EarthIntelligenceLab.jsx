@@ -60,6 +60,7 @@ import { buildAnalystContext, buildMarkdownReport, powerSeriesCsv } from '../lib
 import { compareRenderedImagery } from '../lib/earth/imagediff';
 import { searchPlaces } from '../lib/earth/geocode';
 import { validateCoordinates } from '../lib/earth/geo';
+import { layerForCategory, powerMatchesArea, researchBounds } from '../lib/earth/guide';
 import { fetchCapabilities } from '../lib/earth/capabilities';
 import { useDevicePerformance } from '../hooks/useDevicePerformance';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
@@ -227,8 +228,9 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
     source: 'preset'
   });
   const [domainState, setDomainState] = useState({ layerId: null, domain: null, transport: null, error: null, loading: false });
-  const [probeState, setProbeState] = useState({ key: null, ok: null, service: null, format: null, error: null });
-  const [powerSourced, setPowerSourced] = useState(null);
+  const [rawProbeState, setProbeState] = useState({ key: null, ok: null, service: null, format: null, error: null });
+  const [storedPowerSourced, setPowerSourced] = useState(null);
+  const [powerLoad, setPowerLoad] = useState({ key: null, state: 'loading' });
   const [externalProvenance, setExternalProvenance] = useState([]);
   const [comparisonPowers, setComparisonPowers] = useState([]);
 
@@ -242,6 +244,7 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
   const [difference, setDifference] = useState(null);
   const [differenceError, setDifferenceError] = useState(null);
   const [differenceBusy, setDifferenceBusy] = useState(false);
+  const differenceContext = useRef('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searchNotice, setSearchNotice] = useState(null);
@@ -253,6 +256,23 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
   const layer = useMemo(() => getGibsLayer(layerId) || getGibsLayer(DEFAULT_LAYER_ID), [layerId]);
   const grouped = useMemo(() => layersByCategory(), []);
   const visibleLayers = useMemo(() => (category === 'all' ? GIBS_LAYERS : grouped[category] || []), [category, grouped]);
+  const powerSourced = useMemo(() => {
+    if (!powerMatchesArea(storedPowerSourced?.data, area)) return null;
+    return storedPowerSourced.data.placeLabel === area.label ? storedPowerSourced : { ...storedPowerSourced, data: { ...storedPowerSourced.data, placeLabel: area.label } };
+  }, [storedPowerSourced, area]);
+  const probeState = useMemo(() => rawProbeState.key === `${layerId}:${date}` ? rawProbeState : { key: null, ok: null, service: null, format: null, error: null }, [rawProbeState, layerId, date]);
+  const locationKey = `${area.latitude.toFixed(4)}:${area.longitude.toFixed(4)}`;
+  const climateState = powerSourced?.data ? 'ready' : powerLoad.key === locationKey ? powerLoad.state : 'loading';
+  const researchArea = useMemo(() => researchBounds(area), [area]);
+
+  const startWorkspace = (nextMode) => {
+    setMode(nextMode);
+    window.requestAnimationFrame(() => {
+      const target = document.getElementById('earth-place-section');
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+    });
+  };
 
   /* ------------------------------ capabilities ---------------------------- */
   useEffect(() => {
@@ -267,6 +287,7 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
   useEffect(() => {
     const controller = new AbortController();
     const nowYear = new Date().getFullYear();
+    setPowerLoad({ key: locationKey, state: 'loading' });
     fetchPowerDataset({
       latitude: area.latitude,
       longitude: area.longitude,
@@ -277,20 +298,15 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
       signal: controller.signal
     })
       .then((res) => {
-        if (!controller.signal.aborted && res?.data) {
-          setPowerSourced((prev) => {
-            if (
-              prev?.data &&
-              Math.abs(prev.data.latitude - area.latitude) < 0.01 &&
-              Math.abs(prev.data.longitude - area.longitude) < 0.01
-            ) {
-              return prev;
-            }
-            return res;
-          });
+        if (controller.signal.aborted) return;
+        setPowerLoad({ key: locationKey, state: res?.data ? 'ready' : 'unavailable' });
+        if (res?.data) {
+          setPowerSourced((prev) => powerMatchesArea(prev?.data, area) ? prev : res);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted) setPowerLoad({ key: locationKey, state: 'unavailable' });
+      });
     return () => controller.abort();
   }, [area.latitude, area.longitude, area.label]);
 
@@ -338,17 +354,17 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
     loadLayerState(layer);
     return () => abortRef.current?.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layer.id]);
+  }, [layer.id, date]);
 
   /* ------------------------- move to latest available --------------------- */
   const latestAvailable = useMemo(() => latestReportedDate(domainState.domain), [domainState.domain]);
   const availability = useMemo(
-    () => (domainState.domain ? checkAvailability(domainState.domain, layer.id, date) : null),
-    [domainState.domain, layer.id, date]
+    () => (domainState.layerId === layer.id && domainState.domain ? checkAvailability(domainState.domain, layer.id, date) : null),
+    [domainState.domain, domainState.layerId, layer.id, date]
   );
   const compareAvailability = useMemo(
-    () => (domainState.domain && compareDate ? checkAvailability(domainState.domain, layer.id, compareDate) : null),
-    [domainState.domain, layer.id, compareDate]
+    () => (domainState.layerId === layer.id && domainState.domain && compareDate ? checkAvailability(domainState.domain, layer.id, compareDate) : null),
+    [domainState.domain, domainState.layerId, layer.id, compareDate]
   );
 
   useEffect(() => {
@@ -365,13 +381,17 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
         : null;
   const blocked = Boolean(blockedReason);
 
+  differenceContext.current = JSON.stringify([layer.id, date, compareDate, area.latitude, area.longitude, area.bounds]);
+
   /* --------------------------- rendered comparison ------------------------ */
   const computeDifference = useCallback(async () => {
     if (!compareDate || !area.bounds) return;
+    const requestContext = differenceContext.current;
     setDifferenceBusy(true);
     setDifferenceError(null);
     try {
       const outcome = await compareRenderedImagery(layer, date, compareDate, area.bounds, 256);
+      if (requestContext !== differenceContext.current) return;
       if (outcome.ok) setDifference(outcome.result);
       else {
         setDifference(null);
@@ -385,7 +405,13 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
   useEffect(() => {
     setDifference(null);
     setDifferenceError(null);
-  }, [layer.id, date, compareDate]);
+  }, [layer.id, date, compareDate, area.latitude, area.longitude, area.bounds]);
+
+  // Comparisons and imported sources belong to the previous research context.
+  useEffect(() => {
+    setComparisonPowers([]);
+    setExternalProvenance([]);
+  }, [area.latitude, area.longitude]);
 
   /* -------------------------------- search -------------------------------- */
   const runSearch = useCallback(
@@ -452,7 +478,7 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
       {
         key: `layer-${layer.id}`,
         title: layer.title,
-        status: blocked ? 'unavailable' : domainState.transport === 'error' ? 'unavailable' : domainState.domain?.fromCache || domainState.transport === 'cache' ? 'cached' : 'live',
+        status: blocked || domainState.transport === 'error' || probeState.ok === false ? 'unavailable' : probeState.ok === true ? 'live' : domainState.domain?.fromCache || domainState.transport === 'cache' ? 'cached' : 'unavailable',
         dataset: `${layer.id} (${layer.service.toUpperCase()}${layer.tileMatrixSet ? ` · ${layer.tileMatrixSet}` : ''})`,
         provider: 'NASA EOSDIS Global Imagery Browse Services (GIBS)',
         sourceUrl: domainState.domain?.sourceUrl || `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/${layer.id}/default/all/all.xml`,
@@ -472,7 +498,7 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
                     : 'earthProvenanceTransportError'
             )
           : undefined,
-        note: blockedReason || probeState.error || undefined,
+        note: blockedReason || probeState.error || (probeState.ok === null ? t('earthDateUnverified') : undefined),
         limitations: [layer.limitations, ...(availability ? [availability.detail] : [])]
       }
     ];
@@ -612,112 +638,63 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
           MISSION CONTROL COMMAND DECK & CLIMATE OVERVIEW DASHBOARD
          ==================================================================== */}
       <section className="earth-command-deck">
-        <div className="relative grid gap-5 p-5 sm:p-6 lg:grid-cols-[1.7fr_1fr]">
-          <div className="pointer-events-none absolute inset-0 grid-field opacity-30" aria-hidden="true" />
-          <div className="relative min-w-0">
-            <p className="eyebrow flex items-center gap-2">
-              <Radar className="h-3.5 w-3.5 text-atmo" strokeWidth={1.8} />
-              {t('earthLabBadge')}
-            </p>
-            <h3 className="mt-2 font-display text-[20px] font-semibold leading-snug tracking-[-0.02em] text-ink sm:text-[24px]">
-              {t('earthLabBriefTitle')}
-            </h3>
-            <p className="prose-measure mt-2 max-w-2xl text-[12px] leading-relaxed text-ink-2 sm:text-[13px]">
-              {t('earthLabIntro')}
-            </p>
+        <div className="earth-guide-intro">
+          <div className="earth-guide-copy">
+            <p className="earth-guide-eyebrow"><Radar className="h-4 w-4" aria-hidden="true" /> {t('earthLabBadge')}</p>
+            <h3>{t('earthGuideTitle')}</h3>
+            <p>{t('earthGuideIntro')}</p>
           </div>
-          <div className="relative flex flex-wrap content-start items-center gap-1.5 lg:justify-end">
-            <Pill tone="cyan">
-              <MapPin className="h-3 w-3" /> {area.label}
-            </Pill>
-            {capabilities ? (
-              <Pill tone={capabilities.serverReachable ? 'emerald' : 'slate'}>
-                {capabilities.serverReachable ? 'validated proxy' : 'direct NASA services'}
-              </Pill>
-            ) : null}
-            {capabilities?.aiAnalyst ? <Pill tone="violet">AI analyst</Pill> : null}
-            {capabilities && !capabilities.firmsHotspots ? <Pill tone="slate">FIRMS · no key</Pill> : null}
-            {!isOnline ? (
-              <Pill tone="amber">
-                <WifiOff className="h-3 w-3" /> offline
-              </Pill>
-            ) : null}
+          <div className="earth-guide-place">
+            <span>{t('earthGuideCurrentPlace')}</span>
+            <strong><MapPin className="h-4 w-4" aria-hidden="true" /> {area.label}</strong>
+            <small>{area.latitude.toFixed(4)}°, {area.longitude.toFixed(4)}°</small>
           </div>
         </div>
 
-        {/* Live Climate Overview Telemetry Ribbon */}
-        <div className="relative px-5 pb-4 sm:px-6">
-          <div className="earth-kpi-strip">
-            <div className="earth-kpi-card">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-ink-4">Satellite Layer</span>
-              <p className="truncate text-xs font-semibold text-ink sm:text-sm">{layer.title}</p>
-              <span className="font-mono text-[10.5px] text-atmo">{date} · {layer.resolution}</span>
-            </div>
-
-            <div className="earth-kpi-card">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-ink-4">2m Air Temp (20y Mean)</span>
-              <p className="font-mono text-base font-semibold text-ink sm:text-lg">
-                {climateOverview?.t2m?.mean != null ? `${climateOverview.t2m.mean.toFixed(2)} °C` : '—'}
-              </p>
-              <span className="font-mono text-[10.5px] text-ink-3">
-                {climateOverview?.t2m?.olsTrend
-                  ? `OLS: ${climateOverview.t2m.olsTrend.slopePerDecade >= 0 ? '+' : ''}${climateOverview.t2m.olsTrend.slopePerDecade.toFixed(2)} °C/dec`
-                  : 'NASA POWER point'}
-              </span>
-            </div>
-
-            <div className="earth-kpi-card">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-ink-4">Annual Precipitation</span>
-              <p className="font-mono text-base font-semibold text-ink sm:text-lg">
-                {climateOverview?.precip?.meanAnnualTotalMm != null
-                  ? `${Math.round(climateOverview.precip.meanAnnualTotalMm)} mm/yr`
-                  : climateOverview?.precip?.mean != null
-                    ? `${climateOverview.precip.mean.toFixed(2)} mm/d`
-                    : '—'}
-              </p>
-              <span className="font-mono text-[10.5px] text-ink-3">
-                {climateOverview?.precip?.mean != null
-                  ? `Mean rate: ${climateOverview.precip.mean.toFixed(2)} mm/day`
-                  : 'MERRA-2 / GPCP'}
-              </span>
-            </div>
-
-            <div className="earth-kpi-card">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-ink-4">Data Completeness</span>
-              <p className="font-mono text-base font-semibold text-signal sm:text-lg">
-                {climateOverview?.t2m ? `${climateOverview.t2m.quality.completenessPct}%` : '—'}
-              </p>
-              <span className="font-mono text-[10.5px] text-ink-3">
-                {climateOverview?.data ? `${climateOverview.data.rows.length} monthly records` : 'NASA POWER archive'}
-              </span>
-            </div>
-
-            <div className="earth-kpi-card">
-              <span className="font-mono text-[10px] uppercase tracking-wider text-ink-4">AI Earth Analyst 2.0</span>
-              <p className="text-xs font-semibold text-ink sm:text-sm">
-                {capabilities?.aiAnalyst ? 'Cloud + Local Ready' : 'Deterministic Engine'}
-              </p>
-              <span className="font-mono text-[10.5px] text-atmo-soft">EN · සිංහල · தமிழ்</span>
-            </div>
+        <div className="earth-guide-start">
+          <div className="earth-guide-heading">
+            <div><h4>{t('earthGuideStart')}</h4><p>{t('earthGuideStartHint')}</p></div>
           </div>
-
-          {/* Epistemic separation between GIBS imagery and POWER climate series */}
-          <div className="mt-3.5 flex items-start gap-2.5 rounded-[12px] border border-atmo/20 bg-atmo/[0.05] px-3.5 py-2.5 text-[11.5px] leading-relaxed text-ink-2">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-atmo" aria-hidden="true" />
-            <p>
-              <strong className="font-semibold text-ink">{t('earthSeparationBannerTitle')}</strong>{' '}
-              {t('earthSeparationBannerBody')}
-            </p>
+          <div className="earth-guide-options">
+            {[
+              { mode: 'overview', icon: Satellite, title: 'earthGuideImages', description: 'earthGuideImagesDesc' },
+              { mode: 'trends', icon: TrendingUp, title: 'earthGuideClimate', description: 'earthGuideClimateDesc' },
+              { mode: 'compare', icon: GitCompare, title: 'earthGuideCompare', description: 'earthGuideCompareDesc' }
+            ].map(({ mode: destination, icon: Icon, title, description }) => (
+              <button type="button" key={destination} onClick={() => startWorkspace(destination)} className="earth-guide-option">
+                <span className="earth-guide-option-icon"><Icon className="h-4 w-4" aria-hidden="true" /></span>
+                <span><strong>{t(title)}</strong><small>{t(description)}</small></span>
+                <span className="earth-guide-arrow" aria-hidden="true">↗</span>
+              </button>
+            ))}
           </div>
         </div>
 
-        <div className="relative flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-line/70 px-5 py-2.5 font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink-4 sm:px-6">
-          <span>NASA POWER · monthly archive</span>
-          <span className="h-2.5 w-px bg-line-strong" aria-hidden="true" />
-          <span>NASA GIBS · EOSDIS imagery</span>
-          <span className="h-3 w-px bg-line-strong" aria-hidden="true" />
-          <span>Estimates, not station measurements</span>
+        <div className="earth-guide-summary">
+          <div className="earth-guide-summary-header">
+            <div><h4>{t('earthGuideSnapshot')}</h4><p>{t('earthGuideSnapshotScope')}</p></div>
+            <span className="earth-guide-data-state" role="status">{climateState === 'ready' ? (powerSourced.status === 'cached' ? t('earthGuideCached') : t('earthGuideLoaded')) : climateState === 'loading' ? t('earthGuideLoading') : t('earthGuideUnavailable')}</span>
+          </div>
+          <div className="earth-guide-stats">
+            <div className="earth-guide-stat">
+              <span>{t('earthGuideTemperature')}</span>
+              <strong>{climateOverview?.t2m?.mean != null ? `${climateOverview.t2m.mean.toFixed(1)} °C` : '—'}</strong>
+              <small>{t('earthGuideTemperatureNote')}</small>
+            </div>
+            <div className="earth-guide-stat">
+              <span>{t('earthGuideRainfall')}</span>
+              <strong>{climateOverview?.precip?.mean != null ? `${climateOverview.precip.mean.toFixed(2)} mm/day` : '—'}</strong>
+              <small>{t('earthGuideRainfallNote')}</small>
+            </div>
+            <div className="earth-guide-stat">
+              <span>{t('earthGuideCoverage')}</span>
+              <strong>{climateOverview?.t2m ? `${climateOverview.t2m.quality.completenessPct}%` : '—'}</strong>
+              <small>{t('earthGuideCoverageNote')}</small>
+            </div>
+          </div>
+          <p className="earth-guide-summary-foot">{climateOverview?.data ? t('earthGuidePeriod', { start: climateOverview.data.startYear, end: climateOverview.data.endYear }) : t('earthGuideNoValues')} · NASA POWER</p>
         </div>
+        <div className="earth-guide-source-note"><Info className="h-4 w-4" aria-hidden="true" /><p><strong>{t('earthSeparationBannerTitle')}</strong> {t('earthSeparationBannerBody')}</p></div>
       </section>
 
       {isOptimizedModeActive && useGlobe ? (
@@ -726,15 +703,14 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
 
       {/* ============================ Segmented Mode Dock ============================ */}
       <nav aria-label={t('earthModesLabel')}>
-        <div className="earth-mode-dock no-scrollbar" role="tablist">
+        <div className="earth-mode-dock" role="group" aria-label={t('earthModesLabel')}>
           {MODES.map((item) => {
             const Icon = item.icon;
             const active = mode === item.key;
             return (
               <button
                 key={item.key}
-                role="tab"
-                aria-selected={active}
+                aria-pressed={active}
                 type="button"
                 onClick={() => setMode(item.key)}
                 className="earth-mode-tab focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-atmo"
@@ -746,10 +722,15 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
           })}
         </div>
       </nav>
+      <div className="earth-guide-active" role="status" aria-live="polite">
+        <span className="earth-guide-active-icon"><Info className="h-4 w-4" aria-hidden="true" /></span>
+        <p><strong>{t(MODES.find((item) => item.key === mode)?.labelKey || 'earthModeOverview')}</strong> <span>{t({ overview: 'earthGuideOverviewStep', trends: 'earthGuideTrendsStep', compare: 'earthGuideCompareStep', srilanka: 'earthGuideSriLankaStep', analyst: 'earthGuideAnalystStep', 'ai-viewer': 'earthGuideViewerStep', research: 'earthGuideResearchStep' }[mode])}</span></p>
+      </div>
 
       {/* ============================ Global Geographic Navigation Bar ============================ */}
-      <Panel className="space-y-3">
-        <SectionHeading icon={Search} title={t('earthSearchLabel')} subtitle={t('earthSearchPlaceholder')} />
+      <Panel className="space-y-3" id="earth-place-section" tabIndex={-1}>
+        <SectionHeading icon={Search} title={t('earthSearchLabel')} subtitle={mode === 'ai-viewer' ? t('earthGuideViewerLocation') : t('earthGuideChoosePlace')} />
+        <p className="earth-guide-selection"><MapPin className="h-4 w-4" aria-hidden="true" /> {t('earthGuideCurrentPlace')}: <strong>{area.label}</strong></p>
         <form
           className="flex flex-wrap items-center gap-2"
           onSubmit={(event) => {
@@ -844,12 +825,12 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
             <SectionHeading
               icon={Layers}
               title={t('earthLayerLabel')}
-              subtitle={`${visibleLayers.length} validated datasets · ${GIBS_ATTRIBUTION}`}
+              subtitle={t('earthGuideLayersHelp', { count: visibleLayers.length })}
               badge={
                 <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge
-                    status={domainState.loading ? 'cached' : blocked ? 'unavailable' : probeState.ok === false ? 'unavailable' : 'live'}
-                  />
+                  {domainState.loading || (probeState.ok === null && !probeState.error) ? (
+                    <span className="text-xs text-ink-3">{t('earthVerifyingLayer')}</span>
+                  ) : <StatusBadge status={blocked || probeState.ok !== true ? 'unavailable' : 'live'} />}
                   <button
                     type="button"
                     onClick={() => {
@@ -876,7 +857,11 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
                 <button
                   key={key}
                   type="button"
-                  onClick={() => setCategory(key)}
+                  onClick={() => {
+                    const nextLayers = key === 'all' ? GIBS_LAYERS : grouped[key] || [];
+                    setCategory(key);
+                    setLayerId((current) => layerForCategory(current, nextLayers));
+                  }}
                   aria-pressed={category === key}
                   className={`rounded-[8px] border px-2.5 py-1 text-[11px] transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-atmo ${
                     category === key
@@ -1076,8 +1061,8 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
                   onDateChange={(next) => setDate(next)}
                   onViewChange={setViewInfo}
                   labels={{
-                    zoomIn: 'Zoom in',
-                    zoomOut: 'Zoom out',
+                    zoomIn: t('earthGuideZoomIn'),
+                    zoomOut: t('earthGuideZoomOut'),
                     reset: t('earthResetView'),
                     swipeHint: t('earthSwipeHint'),
                     primary: t('earthObservationDate'),
@@ -1218,10 +1203,10 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
               </span>
               <div>
                 <p className="text-xs font-semibold text-ink">
-                  Analyze {area.label} in the Climate Intelligence Engine
+                  {t('earthGuideBridgeTitle', { place: area.label })}
                 </p>
                 <p className="text-[11px] text-ink-3">
-                  Explore temperature & rainfall anomalies, monsoon seasonality, 2–4 location comparisons, and AI Earth Analyst Q&A.
+                  {t('earthGuideBridgeBody')}
                 </p>
               </div>
             </div>
@@ -1257,20 +1242,18 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
 
       {/* ============================ Multi-Agency Research Hub ============================ */}
       {mode === 'research' ? (
+        <>
+        {researchArea.approximate ? <InfoNote>{t('earthGuideApproximateBounds')}</InfoNote> : null}
         <MultiSourceResearchHub
           areaLabel={area.label}
           latitude={area.latitude}
           longitude={area.longitude}
-          bbox={{
-            west: area.bounds[0],
-            south: area.bounds[1],
-            east: area.bounds[2],
-            north: area.bounds[3]
-          }}
+          bbox={researchArea.bbox}
           powerDataset={powerSourced?.data || null}
           reducedMotion={reducedMotion}
           onExternalProvenance={handleExternalProvenance}
         />
+        </>
       ) : null}
 
       {/* ============================ Multi-Location Compare ============================ */}

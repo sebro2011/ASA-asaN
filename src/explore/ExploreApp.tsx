@@ -668,7 +668,7 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
       />
       <ExportHtmlModal isOpen={isExportModalOpen} onClose={() => setIsExportModalOpen(false)} lang={lang} />
       <AnimatePresence>
-        {welcomeVisible ? <WelcomeScreen key="welcome" lang={lang} onDismiss={dismissWelcome} /> : null}
+        {welcomeVisible ? <WelcomeScreen key="welcome" lang={lang} reducedMotion={reducedMotion} onDismiss={dismissWelcome} /> : null}
       </AnimatePresence>
       </MotionConfig>
     </div>

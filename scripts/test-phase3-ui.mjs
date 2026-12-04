@@ -210,7 +210,10 @@ test('All 7 Phase 3 overlays match migration & preservation decisions without br
   const welcome = read('src/components/WelcomeScreen.tsx');
   assert.ok(welcome.includes('useBodyScrollLock(true)') && welcome.includes('useFocusTrap(true'), 'WelcomeScreen uses ref-counted scroll lock + focus trap');
   assert.ok(!welcome.includes('document.body.style.overflow'), 'WelcomeScreen removed raw body.style.overflow mutation');
-  assert.ok(welcome.includes('<PosterEarth'), 'WelcomeScreen preserves full-viewport PosterEarth onboarding layout');
+  const welcomeCss = read('src/styles/welcome.css');
+  assert.match(welcome, /welcome-screen__art[^>]*aria-hidden="true"/, 'WelcomeScreen artwork remains decorative');
+  assert.match(welcomeCss, /\.welcome-screen\s*\{[^}]*position:\s*fixed;[^}]*inset:\s*0/s, 'WelcomeScreen remains a full-viewport overlay');
+  assert.match(welcomeCss, /welcome-cosmos\.webp/, 'WelcomeScreen uses a static local illustration');
 
   const apod = read('src/components/ApodViewer.tsx');
   assert.ok(apod.includes('useBodyScrollLock(hdOpen)') && apod.includes('useFocusTrap(hdOpen'), 'ApodViewer lightbox adds ref-counted scroll lock + focus trap');

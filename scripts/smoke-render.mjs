@@ -92,7 +92,7 @@ const results = [];
 function render(lang) {
   const html = renderToString(React.createElement(EarthIntelligenceLab, { lang }));
   const checks = {
-    'renders imagery controls': html.includes('Imagery Command') || html.includes('රූප සැලසුම්') || html.includes('பட தளபதி'),
+    'renders imagery controls': html.includes('Satellite map') || html.includes('චන්ද්‍රිකා සිතියම') || html.includes('செயற்கைக்கோள் வரைபடம்'),
     'renders the layer selector with catalog options': html.includes('MODIS_Terra_CorrectedReflectance_TrueColor'),
     'renders observation date control': html.includes('type="date"'),
     'renders provenance panel': html.includes('Scientific data panel') || html.includes('විද්‍යාත්මක') || html.includes('அறிவியல்'),

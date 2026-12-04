@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Calendar as CalendarIcon, 
@@ -55,7 +55,41 @@ export const CustomApodDatePicker: React.FC<CustomApodDatePickerProps> = ({
   className = ''
 }) => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
+  const [popoverLeft, setPopoverLeft] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverId = useId();
+
+  // The trigger is not necessarily at the left edge on a narrow screen. Shift
+  // the popover inside the viewport without moving its containing glass panel.
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const positionPopover = () => {
+      const container = containerRef.current;
+      const popover = popoverRef.current;
+      if (!container || !popover) return;
+      const left = container.getBoundingClientRect().left;
+      const width = popover.offsetWidth;
+      const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+      setPopoverLeft(Math.max(12, Math.min(left, viewportWidth - width - 12)) - left);
+    };
+    positionPopover();
+    window.addEventListener('resize', positionPopover);
+    return () => window.removeEventListener('resize', positionPopover);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      setIsOpen(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isOpen]);
 
   const today = new Date();
   const todayStr = today.toISOString().split('T')[0];
@@ -160,9 +194,12 @@ export const CustomApodDatePicker: React.FC<CustomApodDatePickerProps> = ({
       {/* Trigger Button */}
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        ref={triggerRef}
+        onClick={() => setIsOpen((open) => !open)}
         className="flex items-center gap-2.5 px-3.5 py-2 rounded-[10px] apple-liquid-glass text-xs font-semibold text-white shadow-lg transition-all hover:scale-[1.02] active:scale-[0.98]"
         aria-label="Select NASA APOD date"
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? popoverId : undefined}
       >
         <div className="w-6 h-6 rounded-[8px] bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-300">
           <CalendarIcon className="w-3.5 h-3.5 text-cyan-400" />
@@ -181,11 +218,16 @@ export const CustomApodDatePicker: React.FC<CustomApodDatePickerProps> = ({
       <AnimatePresence>
         {isOpen && (
           <motion.div
+            ref={popoverRef}
+            id={popoverId}
+            role="region"
+            aria-label="NASA APOD Archive"
+            style={{ left: popoverLeft }}
             initial={{ opacity: 0, y: 8, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 450, damping: 30 }}
-            className="absolute left-0 mt-2 z-50 w-[330px] sm:w-[360px] rounded-3xl apple-liquid-glass shadow-[0_20px_60px_rgba(0,0,0,0.6)] p-4 sm:p-5 text-ink-2"
+            className="absolute mt-2 z-50 w-[min(360px,calc(100vw-24px))] max-h-[min(36rem,70vh)] overflow-y-auto rounded-3xl apple-liquid-glass shadow-[0_20px_60px_rgba(0,0,0,0.6)] p-4 sm:p-5 text-ink-2"
           >
             {/* Header Controls */}
             <div className="flex items-center justify-between border-b border-white/10 pb-3 mb-3">

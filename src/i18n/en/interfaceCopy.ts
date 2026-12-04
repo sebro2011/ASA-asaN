@@ -174,6 +174,17 @@ export const interfaceCopyEn: Copy = {
 
   /* welcome screen & version management */
   welcomeEyebrow: 'COSMORA',
+  welcomeSwipe: 'Swipe to explore',
+  welcomeSwipeHint: 'Drag the arrow to the right to begin. You can also use the arrow keys or press Enter.',
+  welcomeSwipeAlternative: 'Enter without swiping',
+  welcomeBrandCaption: 'THE SPACE EXPLORATION PLATFORM',
+  welcomeHeaderNote: 'A universe to explore',
+  welcomeKicker: 'YOUR JOURNEY STARTS HERE',
+  welcomeTopicsLabel: 'Explore topics',
+  welcomeEarth: 'Earth',
+  welcomeMissions: 'Missions',
+  welcomeDeepSpace: 'Deep space',
+  welcomeArtwork: 'Illustrative artwork',
   welcomeTitle: 'Welcome to your space observation deck',
   welcomeBody:
     'Explore real NASA imagery, Earth climate records, near-Earth objects and landmark missions — every figure traced to its source, in English, සිංහල and தமிழ்.',
