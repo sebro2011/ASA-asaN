@@ -251,21 +251,49 @@ app.get('/api/nova/diagnostics', async (req, res) => {
 // 404 before falling back to `/api/chat`. One handler, registered from the same
 // set the limiter uses, removes both the duplication and the drift.
 const novaChatHandler: RequestHandler = async (req, res) => {
+  // Streaming is opt-in and local-only; the ordinary JSON contract remains unchanged.
+  const stream = req.body?.provider === 'local' && String(req.headers.accept || '').includes('text/event-stream');
+  const controller = new AbortController();
+  const abort = () => { if (!res.writableEnded) controller.abort(); };
+  if (stream) res.on('close', abort);
+  const sendEvent = (event: string, data: unknown) => {
+    if (controller.signal.aborted || res.writableEnded) return;
+    if (!res.headersSent) {
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store, no-transform');
+      res.setHeader('X-Accel-Buffering', 'no');
+    }
+    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
   try {
     const response = await handleNovaChatRequest({
       body: req.body,
       ip: req.ip || req.socket.remoteAddress || 'unknown',
       contentLength: req.headers['content-length'],
+      ...(stream ? { onDelta: (delta: string) => sendEvent('delta', { delta }), signal: controller.signal } : {}),
     });
+    if (stream) {
+      if (!controller.signal.aborted) {
+        sendEvent('result', { status: response.status, body: response.body });
+        res.end();
+      }
+      return;
+    }
     for (const [name, value] of Object.entries(response.headers)) {
       res.setHeader(name, String(value));
     }
     return res.status(response.status).json(response.body);
   } catch {
+    if (stream) {
+      if (!controller.signal.aborted) { sendEvent('result', { status: 500, body: { code: 'INTERNAL_ERROR' } }); res.end(); }
+      return;
+    }
     return res.status(500).json({
       error: 'NOVA could not process this request. Please retry.',
       code: 'INTERNAL_ERROR',
     });
+  } finally {
+    if (stream) res.off('close', abort);
   }
 };
 

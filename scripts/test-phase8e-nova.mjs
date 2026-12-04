@@ -177,6 +177,7 @@ test('P8E-5: Provider status chip classification, VRAM advisories, and trilingua
   assert.equal(classifyProviderStatus('OpenRouter'), 'live-cloud');
   assert.equal(classifyProviderStatus('Ollama (local)'), 'local-loopback');
   assert.equal(classifyProviderStatus('local'), 'offline-bundled');
+  assert.equal(classifyProviderStatus('NOVA Local Space Engine'), 'offline-bundled');
   assert.equal(classifyProviderStatus('local', true), 'fallback');
 
   assert.equal(LOCAL_MODEL_HARDWARE_TIERS.length, 4);

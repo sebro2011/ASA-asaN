@@ -29,8 +29,13 @@ export interface ChatFallbackHop {
 
 export interface ChatCitation {
   id: string;
-  source: 'device-library' | 'private-library';
+  source: 'device-library' | 'private-library' | 'nasa-reference' | 'nasa-live' | 'nasa-science-live';
   title: string;
+  url?: string;
+  reviewedAt?: string;
+  createdAt?: string | null;
+  retrievedAt?: string;
+  stale?: boolean;
 }
 
 export interface ChatReply {
@@ -45,6 +50,7 @@ export interface ChatReply {
   fallbackChain: ChatFallbackHop[];
   /** Citations are derived from the bounded evidence sent with this request. */
   sources: ChatCitation[];
+  nasaSearch?: { status: 'fresh' | 'cached' | 'stale' | 'empty' | 'unavailable'; retrievedAt?: string; science?: { status: 'fresh' | 'cached' | 'stale' | 'empty' | 'unavailable'; retrievedAt?: string } };
 }
 
 export type ChatErrorCode =
@@ -97,6 +103,7 @@ const KNOWN_CODES = new Set<string>([
   'INVALID_PROVIDER',
   'INVALID_LANGUAGE',
   'INVALID_THINKING',
+  'INVALID_NASA_QUERY',
   'EMPTY_PROVIDER_RESPONSE',
   'INVALID_PROVIDER_RESPONSE',
   'PROVIDER_ERROR',
@@ -113,7 +120,7 @@ const KNOWN_CODES = new Set<string>([
 export function normaliseErrorCode(code: unknown, status?: number): ChatErrorCode {
   if (typeof code === 'string' && KNOWN_CODES.has(code)) {
     if (code === 'INVALID_MESSAGES' || code === 'INVALID_CONTENT' || code === 'INVALID_ROLE'
-      || code === 'INVALID_PROVIDER' || code === 'INVALID_LANGUAGE') {
+      || code === 'INVALID_PROVIDER' || code === 'INVALID_LANGUAGE' || code === 'INVALID_NASA_QUERY') {
       return 'INVALID_REQUEST';
     }
     if (code === 'INVALID_THINKING') return 'INVALID_THINKING';
@@ -187,6 +194,8 @@ export interface SendChatOptions {
   /** Reasoning depth. `auto` keeps the deployment's default behaviour. */
   thinking?: ChatThinking;
   signal?: AbortSignal;
+  onDelta?: (text: string) => void;
+  nasaQuery?: string;
 }
 
 export async function sendChat({
@@ -196,13 +205,15 @@ export async function sendChat({
   provider = 'auto',
   thinking = 'auto',
   signal,
+  onDelta,
+  nasaQuery = '',
 }: SendChatOptions): Promise<ChatResult> {
   let response: Response;
   try {
     response = await fetch('/api/nova/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ messages, lang, provider, thinking, ...(evidence.length ? { evidence } : {}) }),
+      headers: { 'Content-Type': 'application/json', Accept: provider === 'local' && onDelta ? 'text/event-stream' : 'application/json' },
+      body: JSON.stringify({ messages, lang, provider, thinking, ...(evidence.length ? { evidence } : {}), ...(nasaQuery.trim() ? { nasaQuery: nasaQuery.trim() } : {}) }),
       signal,
     });
   } catch {
@@ -211,17 +222,57 @@ export async function sendChat({
   }
 
   let body: Record<string, unknown> = {};
+  let status = response.status;
   try {
-    body = (await response.json()) as Record<string, unknown>;
+    if (response.headers?.get('content-type')?.includes('text/event-stream') && response.body) {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let completed = false;
+      let receivedBytes = 0;
+      try {
+        while (true) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          receivedBytes += chunk.value.byteLength;
+          if (receivedBytes > 250_000) throw new Error('stream exceeded limit');
+          buffer += decoder.decode(chunk.value, { stream: true }).replace(/\r\n/g, '\n');
+          if (buffer.length > 100_000) throw new Error('stream frame too large');
+          let end: number;
+          while ((end = buffer.indexOf('\n\n')) !== -1) {
+            const frame = buffer.slice(0, end);
+            buffer = buffer.slice(end + 2);
+            const event = frame.match(/^event: ([^\n]+)$/m)?.[1];
+            const json = frame.match(/^data: (.+)$/m)?.[1];
+            if (!json) continue;
+            const data = JSON.parse(json) as Record<string, unknown>;
+            if (event === 'delta' && typeof data.delta === 'string') onDelta?.(data.delta);
+            if (event === 'result' && typeof data.status === 'number' && data.body && typeof data.body === 'object') {
+              status = data.status;
+              body = data.body as Record<string, unknown>;
+              completed = true;
+            }
+          }
+        }
+        if (!completed) throw new Error('stream ended without a result');
+      } catch (error) {
+        await reader.cancel().catch(() => {});
+        throw error;
+      } finally {
+        reader.releaseLock();
+      }
+    } else {
+      body = (await response.json()) as Record<string, unknown>;
+    }
   } catch {
-    body = {};
+    return { ok: false, code: signal?.aborted ? 'ABORTED' : 'NETWORK' };
   }
 
-  if (!response.ok || typeof body.text !== 'string') {
+  if (status < 200 || status >= 300 || typeof body.text !== 'string') {
     const upstreamStatus = Number(body.upstreamStatus);
     return {
       ok: false,
-      code: normaliseErrorCode(body.code, response.status),
+      code: normaliseErrorCode(body.code, status),
       ...(typeof body.provider === 'string' && body.provider.trim() ? { provider: body.provider.trim() } : {}),
       ...(Number.isFinite(upstreamStatus) && upstreamStatus > 0 ? { upstreamStatus } : {}),
     };
@@ -240,8 +291,21 @@ export async function sendChat({
       fallback: body.fallback === true,
       fallbackChain: normaliseFallbackChain(body.fallbackChain),
       sources: normaliseCitations(body.sources),
+      ...(normaliseNasaSearch(body.nasaSearch) ? { nasaSearch: normaliseNasaSearch(body.nasaSearch) } : {}),
     },
   };
+}
+
+function validNasaTimestamp(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value));
+}
+
+function normaliseNasaSearch(value: unknown): ChatReply['nasaSearch'] | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const item = value as Record<string, unknown>;
+  if (item.status !== 'fresh' && item.status !== 'cached' && item.status !== 'stale' && item.status !== 'empty' && item.status !== 'unavailable') return undefined;
+  const science = item.science && typeof item.science === 'object' ? normaliseNasaSearch({ ...(item.science as Record<string, unknown>), science: undefined }) : undefined;
+  return { status: item.status, ...(typeof item.retrievedAt === 'string' && validNasaTimestamp(item.retrievedAt) ? { retrievedAt: item.retrievedAt } : {}), ...(science ? { science } : {}) };
 }
 
 function normaliseCitations(value: unknown): ChatCitation[] {
@@ -250,7 +314,19 @@ function normaliseCitations(value: unknown): ChatCitation[] {
     .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
     .flatMap((item): ChatCitation[] => {
       if (typeof item.id !== 'string' || typeof item.title !== 'string') return [];
-      if (item.source !== 'device-library' && item.source !== 'private-library') return [];
+      if (item.source !== 'device-library' && item.source !== 'private-library' && item.source !== 'nasa-reference' && item.source !== 'nasa-live' && item.source !== 'nasa-science-live') return [];
+      if (item.source === 'nasa-live' || item.source === 'nasa-science-live') {
+        const validUrl = typeof item.url === 'string' && (item.source === 'nasa-live' ? /^https:\/\/images\.nasa\.gov\/details\/[A-Za-z0-9._-]{1,120}$/.test(item.url) : /^https:\/\/science\.nasa\.gov\/[A-Za-z0-9/_%-]+$/.test(item.url));
+        if (typeof item.url !== 'string' || !validUrl
+          || typeof item.retrievedAt !== 'string' || !validNasaTimestamp(item.retrievedAt)
+          || (item.createdAt !== null && item.createdAt !== undefined && (typeof item.createdAt !== 'string' || !validNasaTimestamp(item.createdAt)))) return [];
+        return [{ id: item.id.slice(0, 128), source: item.source, title: item.title.slice(0, 160), url: item.url, retrievedAt: item.retrievedAt, createdAt: typeof item.createdAt === 'string' ? item.createdAt : null, stale: item.stale === true }];
+      }
+      if (item.source === 'nasa-reference') {
+        if (typeof item.url !== 'string' || !/^https:\/\/science\.nasa\.gov\/[a-z0-9/-]+$/.test(item.url)
+          || (item.reviewedAt !== undefined && (typeof item.reviewedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(item.reviewedAt)))) return [];
+        return [{ id: item.id.slice(0, 128), source: item.source, title: item.title.slice(0, 160), url: item.url, ...(typeof item.reviewedAt === 'string' ? { reviewedAt: item.reviewedAt } : {}) }];
+      }
       return [{ id: item.id.slice(0, 128), source: item.source, title: item.title.slice(0, 160) }];
     })
     .slice(0, 5);
@@ -408,7 +484,7 @@ export function classifyProviderStatus(
   ) {
     return 'local-loopback';
   }
-  if (lower === 'local' || lower.includes('offline') || lower.includes('knowledge engine')) {
+  if (lower === 'local' || lower.includes('offline') || lower.includes('knowledge engine') || lower.includes('nova local space engine')) {
     return 'offline-bundled';
   }
   return 'live-cloud';

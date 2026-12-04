@@ -13,7 +13,7 @@
  * telemetry.
  *
  * Honesty notes (unchanged from Phase 3D-1):
- *  - a reply is revealed with a typewriter effect, not streamed;
+ *  - local-model replies can stream; other replies use a typewriter effect;
  *  - a message that could not be persisted is marked "not saved";
  *  - the model and provider that actually answered are recorded on the bubble.
  */
@@ -67,7 +67,7 @@ import {
   groundQueryWithCachedNasa,
 } from './offlineGrounding';
 import { useConversations, useThread } from './useChatData';
-import { citedSources, withCitationReferences } from './citations';
+import { citedSources, withCitationReferences, withUncitedNasaResults } from './citations';
 import { isChatLocalOnly } from './chatStorage';
 import { readRecords } from '../modules/records';
 import { cloudChunksToEvidence, mergeEvidence, retrieveDeviceLibrary } from './retrieval';
@@ -222,7 +222,9 @@ export default function ChatSurface() {
     };
   }, [draft]);
   const [sending, setSending] = useState(false);
+  const [streamingText, setStreamingText] = useState('');
   const [includeSavedSources, setIncludeSavedSources] = useState(false);
+  const [nasaQuery, setNasaQuery] = useState('');
   const [filter, setFilter] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const [showList, setShowList] = useState(false);
@@ -323,7 +325,7 @@ export default function ChatSurface() {
     let cloud: ReturnType<typeof cloudChunksToEvidence> = [];
     // Cloud knowledge retrieval is owner-scoped by Supabase RLS and is opt-in
     // through the composer checkbox; device-only chats skip this cloud read.
-    if (client && userId && !isChatLocalOnly()) {
+    if (provider !== 'local' && client && userId && !isChatLocalOnly()) {
       try {
         const chunks = await knowledgeRepo(client).retrieve(query, 3);
         cloud = cloudChunksToEvidence(chunks);
@@ -332,7 +334,7 @@ export default function ChatSurface() {
       }
     }
     return mergeEvidence(device, cloud);
-  }, [client, userId]);
+  }, [client, userId, provider]);
 
   useEffect(
     () => () => {
@@ -371,9 +373,10 @@ export default function ChatSurface() {
    * immediately.
    */
   const requestReply = useCallback(
-    async (history: ChatTurn[], targetId: string | null, level: ThinkingLevel, query: string, useSavedSources: boolean) => {
+    async (history: ChatTurn[], targetId: string | null, level: ThinkingLevel, query: string, useSavedSources: boolean, nasaTerms: string) => {
       const controller = new AbortController();
       abortRef.current = controller;
+      setStreamingText('');
 
       try {
         const savedEvidence = useSavedSources ? await retrieveEvidence(query) : [];
@@ -383,9 +386,11 @@ export default function ChatSurface() {
           messages: history,
           lang: locale.slice(0, 2),
           evidence,
+          nasaQuery: nasaTerms,
           provider,
           thinking: level,
           signal: controller.signal,
+          ...(provider === 'local' ? { onDelta: (delta: string) => setStreamingText((value) => (value + delta).slice(0, 20_000)) } : {}),
         });
         abortRef.current = null;
 
@@ -414,12 +419,22 @@ export default function ChatSurface() {
                   t('novaCachedNasaHeading', 'Cached NASA observations on this device (UTC):'),
                 )
               : '';
+          const nasaLabels = { nasaRetrieved: t('wsNasaRetrieved'), nasaCreated: t('wsNasaCreated'), nasaPublished: t('wsNasaPublished'), nasaStale: t('wsNasaStaleLabel') };
           const citedReply = withCitationReferences(result.reply.text, citedSources(result.reply.text, result.reply.sources), {
             heading: t('wsChatSourcesLabel'),
             device: t('wsChatSourceDevice'),
             private: t('wsChatSourcePrivate'),
+            nasaSnapshot: t('wsChatNasaSnapshot'),
+            ...nasaLabels,
           });
-          const bodyParts = [citedReply, cachedNasaCitations, offlineNote].filter(Boolean);
+          const withSearchResults = withUncitedNasaResults(citedReply, result.reply.sources, { heading: t('wsNasaUncited'), ...nasaLabels });
+          const search = result.reply.nasaSearch;
+          const searchKey = search ? ({ fresh: 'wsNasaFresh', cached: 'wsNasaCached', stale: 'wsNasaStale', empty: 'wsNasaEmpty', unavailable: 'wsNasaUnavailable' } as const)[search.status] : null;
+          const searchNote = searchKey ? [t('wsNasaMediaStatus'), t(searchKey), search?.retrievedAt || ''].filter(Boolean).join(' · ') : '';
+          const science = search?.science;
+          const scienceKey = science ? ({ fresh: 'wsNasaFresh', cached: 'wsNasaCached', stale: 'wsNasaStale', empty: 'wsNasaEmpty', unavailable: 'wsNasaUnavailable' } as const)[science.status] : null;
+          const scienceNote = scienceKey ? [t('wsNasaScienceStatus'), t(scienceKey), science?.retrievedAt || ''].filter(Boolean).join(' · ') : '';
+          const bodyParts = [withSearchResults, searchNote, scienceNote, cachedNasaCitations, offlineNote].filter(Boolean);
           const saved = await thread.append({
             role: 'assistant',
             content: bodyParts.join(`${String.fromCharCode(10)}${String.fromCharCode(10)}`),
@@ -427,7 +442,7 @@ export default function ChatSurface() {
             model: result.reply.model,
             conversationId: targetId ?? undefined,
           });
-          setRevealingId(saved.row.id);
+          setRevealingId(provider === 'local' ? null : saved.row.id);
           setLiveError(null);
           setLiveStatus({
             id: saved.row.id,
@@ -456,6 +471,7 @@ export default function ChatSurface() {
       } finally {
         if (abortRef.current === controller) abortRef.current = null;
         activeSendTargetRef.current = null;
+        setStreamingText('');
         setSending(false);
       }
     },
@@ -502,9 +518,10 @@ export default function ChatSurface() {
         includeSavedSources ? { maxTextBytes: 10 * 1024, maxSerializedBytes: 15 * 1024 } : undefined,
       );
 
-      await requestReply(history, targetId, level, text, includeSavedSources);
+      setNasaQuery('');
+      await requestReply(history, targetId, level, text, includeSavedSources, nasaQuery.trim());
     },
-    [draft, sending, thinking, unavailable, conversationId, conversations, thread, requestReply, includeSavedSources],
+    [draft, sending, thinking, unavailable, conversationId, conversations, thread, requestReply, includeSavedSources, nasaQuery],
   );
 
   /**
@@ -528,8 +545,10 @@ export default function ChatSurface() {
         .map((row) => ({ role: row.role, content: row.content })),
       includeSavedSources ? { maxTextBytes: 10 * 1024, maxSerializedBytes: 15 * 1024 } : undefined,
     );
-    await requestReply(history, conversationId, thinking, lastUser.content, includeSavedSources);
-  }, [sending, conversationId, thread, requestReply, thinking, includeSavedSources]);
+    const nasaTerms = nasaQuery.trim();
+    setNasaQuery('');
+    await requestReply(history, conversationId, thinking, lastUser.content, includeSavedSources, nasaTerms);
+  }, [sending, conversationId, thread, requestReply, thinking, includeSavedSources, nasaQuery]);
 
   const stop = useCallback(() => {
     abortRef.current?.abort();
@@ -1137,12 +1156,14 @@ export default function ChatSurface() {
                     </span>
                   </span>
                   <div className="nova-msg__body">
-                    <p className="nova-msg__pending">
-                      <span className="nova-msg__dots" aria-hidden="true">
-                        <i /><i /><i />
-                      </span>
-                      {t(currentThinking.statusKey)}
-                    </p>
+                    {streamingText ? (
+                      <p className="nova-msg__text whitespace-pre-wrap text-ws-text" aria-live="off">{streamingText.split(/(?:^|\n)\s*SUGGESTIONS\s*:/i)[0]}</p>
+                    ) : (
+                      <p className="nova-msg__pending">
+                        <span className="nova-msg__dots" aria-hidden="true"><i /><i /><i /></span>
+                        {t(currentThinking.statusKey)}
+                      </p>
+                    )}
                   </div>
                 </li>
               ) : null}
@@ -1199,6 +1220,16 @@ export default function ChatSurface() {
               {t('wsChatSourcesHint')}
             </p>
           </div>
+          <div className="mt-1 px-2 pb-1">
+            <label htmlFor="nova-nasa-search" className="block text-[11px] font-medium text-ws-text-2">{t('wsNasaSearchLabel')}</label>
+            <input id="nova-nasa-search" value={nasaQuery} onChange={(event) => setNasaQuery(event.target.value)}
+              disabled={sending} maxLength={120} aria-describedby="nova-nasa-search-hint" placeholder={t('wsNasaSearchPlaceholder')}
+              className="nova-input mt-1 w-full text-[12px]" />
+            <p id="nova-nasa-search-hint" className="mt-1 text-[10.5px] leading-relaxed text-ws-text-3">{t('wsNasaSearchHint')}</p>
+          </div>
+          {provider === 'local' ? (
+            <p className="px-2 pb-1 text-[10.5px] leading-relaxed text-ws-text-3">{t('wsChatLocalServerNotice')}</p>
+          ) : null}
           {provider === 'auto' || provider === 'gemini' ? (
             <p className="px-2 pb-1 text-[10.5px] leading-relaxed text-ws-text-3">{t('wsGeminiRoutingNotice')}</p>
           ) : null}

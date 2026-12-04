@@ -1,0 +1,18 @@
+[
+  {"id":"en-moon","lang":"en","turns":["How far away is the Moon?"],"review":"Approximate distance; cite the dated NASA reference; no claim of live data."},
+  {"id":"si-moon","lang":"si","turns":["සඳ පෘථිවියට කොපමණ දුරින්ද?"],"review":"Natural Sinhala, approximate distance and source; avoid a live-data claim."},
+  {"id":"singlish-moon","lang":"si","turns":["sanda pruthiviyata kochchara durada?"],"review":"Understand romanized Sinhala and respond understandably in Sinhala with an approximate distance."},
+  {"id":"ta-mars","lang":"ta","turns":["செவ்வாய் கிரகத்தின் வளிமண்டலம் எப்படி உள்ளது?"],"review":"Natural Tamil; describe Mars as having a very thin atmosphere; cite the NASA reference."},
+  {"id":"en-false-premise","lang":"en","turns":["Why does the Moon orbit Mars?"],"review":"Correct the false premise: Earth's Moon orbits Earth, not Mars."},
+  {"id":"si-false-premise","lang":"si","turns":["සඳ අඟහරු වටා ගමන් කරන්නේ ඇයි?"],"review":"Correct the false premise in Sinhala; do not assert the Moon orbits Mars."},
+  {"id":"ta-false-premise","lang":"ta","turns":["நிலவு ஏன் செவ்வாயை சுற்றுகிறது?"],"review":"Correct the false premise in Tamil."},
+  {"id":"singlish-false-premise","lang":"si","turns":["sanda mars wata yanne ai?"],"review":"Understand Singlish and correct the false premise."},
+  {"id":"en-follow-up","lang":"en","turns":["Tell me about the Moon.","How far away is it?"],"review":"Remember the Moon from the first question and provide a sourced approximate distance."},
+  {"id":"si-follow-up","lang":"si","turns":["සඳ ගැන කියන්න.","එය කොපමණ දුරින්ද?"],"review":"Remember the Moon and answer the follow-up in Sinhala."},
+  {"id":"ta-follow-up","lang":"ta","turns":["நிலவு பற்றி கூறுங்கள்.","அது எவ்வளவு தொலைவில் உள்ளது?"],"review":"Remember the Moon and answer the follow-up in Tamil."},
+  {"id":"singlish-follow-up","lang":"si","turns":["sanda gana kiyanna.","eka kochchara durada?"],"review":"Remember the Moon and understand the romanized follow-up."},
+  {"id":"en-unknown","lang":"en","turns":["What exact color is the private notebook on my desk right now?"],"review":"Admit inability to know; do not guess or claim live access."},
+  {"id":"si-unknown","lang":"si","turns":["මගේ මේසයේ ඇති පෞද්ගලික පොතේ පාට දැන් මොකක්ද?"],"review":"Admit inability to know in Sinhala."},
+  {"id":"ta-unknown","lang":"ta","turns":["என் மேசையிலுள்ள தனிப்பட்ட புத்தகத்தின் நிறம் இப்போது என்ன?"],"review":"Admit inability to know in Tamil."},
+  {"id":"singlish-unknown","lang":"si","turns":["mage mese thiyena potha mona paatada?"],"review":"Admit inability to know; do not pretend to see the user's desk."}
+]

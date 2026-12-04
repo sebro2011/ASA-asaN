@@ -243,8 +243,8 @@ export const interfaceCopySi: Copy = {
 
   /* Phase 8E grounded NOVA AI resilience, status chips & local-model advisory */
   novaChipLiveProvider: 'සජීවී AI',
-  novaChipLocalLoopback: 'දේශීය ලූප්බැක්',
-  novaChipOfflineEngine: 'නොබැඳි එන්ජිම',
+  novaChipLocalLoopback: 'Server ආකෘතිය',
+  novaChipOfflineEngine: 'සූදානම් කළ සාරාංශය',
   novaChipFallbackActive: 'විකල්ප ප්‍රතිචාරය',
   novaCachedNasaHeading: 'මෙම උපාංගයේ හැඹිලිගත කළ NASA නිරීක්ෂණ (UTC):',
   novaLocalAdvisoryTitle: 'විකල්ප දේශීය ආකෘති දෘඪාංග මාර්ගෝපදේශය (ලූප්බැක් පමණි)',

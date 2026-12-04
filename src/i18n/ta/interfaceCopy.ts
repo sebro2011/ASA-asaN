@@ -243,8 +243,8 @@ export const interfaceCopyTa: Copy = {
 
   /* Phase 8E grounded NOVA AI resilience, status chips & local-model advisory */
   novaChipLiveProvider: 'நேரடி AI',
-  novaChipLocalLoopback: 'உள்ளூர் லூப்பேக்',
-  novaChipOfflineEngine: 'ஆஃப்லைன் இயந்திரம்',
+  novaChipLocalLoopback: 'சேவையக மாதிரி',
+  novaChipOfflineEngine: 'உள்ளமைந்த சுருக்கம்',
   novaChipFallbackActive: 'மாற்று நிலை',
   novaCachedNasaHeading: 'இந்தச் சாதனத்தில் சேமிக்கப்பட்ட NASA தரவுகள் (UTC):',
   novaLocalAdvisoryTitle: 'விருப்ப உள்ளூர் மாதிரி வன்பொருள் வழிகாட்டி (லூப்பேக் மட்டும்)',

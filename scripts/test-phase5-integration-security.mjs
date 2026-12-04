@@ -159,7 +159,9 @@ test('P5-4: ChatSurface aborts in-flight requests on unmount and guards sending 
   assert.match(src, /useEffect\(\(\)\s*=>\s*\{\s*return\s*\(\)\s*=>\s*\{\s*abortRef\.current\?\.abort\(\);/s);
   const reqIdx = src.indexOf('const requestReply = useCallback(');
   assert.notEqual(reqIdx, -1);
-  const reqBlock = src.slice(reqIdx, reqIdx + 5000);
+  const endIdx = src.indexOf('const send = useCallback(', reqIdx);
+  assert.ok(endIdx > reqIdx);
+  const reqBlock = src.slice(reqIdx, endIdx);
   assert.match(reqBlock, /finally\s*\{[\s\S]*setSending\(false\);/);
 });
 
