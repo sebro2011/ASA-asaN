@@ -12,7 +12,8 @@
  * request body (the global Express JSON limit).
  */
 
-import express, { type Request, type Response } from 'express';
+import express from 'express';
+import { createRateLimiter } from './requestRateLimit';
 import {
   cataloguePayload,
   interpretQuestion,
@@ -27,39 +28,6 @@ import {
   type AssistantRun,
 } from './forge/projectAssistant';
 import type { ProviderAdapter } from './earth/providerOrchestrator';
-
-type Bucket = { count: number; resetAt: number };
-
-/** Per-router limiter state, so two routers in one process cannot share a budget. */
-function createRateLimit(buckets: Map<string, Bucket>, name: string, max: number, windowMs: number) {
-  return (req: Request, res: Response, next: () => void) => {
-    // Let Express resolve the address using the application's trust proxy policy.
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
-    const key = `${name}:${ip}`;
-    const now = Date.now();
-    const bucket = buckets.get(key);
-    if (!bucket || now >= bucket.resetAt) {
-      buckets.set(key, { count: 1, resetAt: now + windowMs });
-      return next();
-    }
-    bucket.count += 1;
-    if (bucket.count > max) {
-      const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
-      res.setHeader('Retry-After', String(retryAfter));
-      res.setHeader('X-RateLimit-Limit', String(max));
-      res.setHeader('X-RateLimit-Remaining', '0');
-      return res.status(429).json({
-        ok: false,
-        code: 'RATE_LIMITED',
-        error: 'Too many investigation requests. Please wait before running another.',
-        retryAfter,
-      });
-    }
-    res.setHeader('X-RateLimit-Limit', String(max));
-    res.setHeader('X-RateLimit-Remaining', String(Math.max(0, max - bucket.count)));
-    return next();
-  };
-}
 
 /**
  * Dependencies are injectable so the test suite can run the real routes against
@@ -79,9 +47,8 @@ export interface ForgeRouterDeps {
 
 export function createForgeRouter(deps: ForgeRouterDeps = {}) {
   const router = express.Router();
-  const buckets = new Map<string, Bucket>();
   const rateLimit = (name: string, max: number, windowMs: number) =>
-    createRateLimit(buckets, name, max, windowMs);
+    createRateLimiter({ keyPrefix: name, max, windowMs, code: 'RATE_LIMITED', message: 'Too many investigation requests. Please wait before running another.' });
 
   const nasaKey = () => {
     if (deps.nasaKey !== undefined) return deps.nasaKey;

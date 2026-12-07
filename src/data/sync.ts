@@ -112,9 +112,21 @@ export class SyncEngine {
 
     this.running = true;
     try {
-      const batch = this.options.outbox.take(this.options.batchSize ?? 20);
-      for (const entry of batch) {
-        await this.process(entry, summary);
+      const attempted = new Set<string>();
+      // Include writes queued during an upload, but never retry a failed revision
+      // in a tight loop. Bound each flush even if a caller keeps adding work.
+      while (attempted.size < 1000 && this.online()) {
+        const batch = this.options.outbox.list()
+          .filter(entry => !entry.deadLettered && !attempted.has(entry.revision))
+          .slice(0, this.options.batchSize ?? 20);
+        if (!batch.length) break;
+        for (const entry of batch) {
+          attempted.add(entry.revision);
+          await this.process(entry, summary);
+          // Preserve dependency order (conversation before its messages).
+          if (summary.failed > 0 || summary.deadLettered > 0) break;
+        }
+        if (summary.failed > 0 || summary.deadLettered > 0) break;
       }
     } finally {
       this.running = false;
@@ -129,7 +141,7 @@ export class SyncEngine {
     try {
       if (entry.operation === 'delete') {
         await this.options.transport.remove(entry.table, entry.id);
-        this.options.outbox.ack([entry.key]);
+        this.options.outbox.ack([entry]);
         summary.pushed += 1;
         this.emit(
           { type: 'pushed', table: entry.table, id: entry.id, operation: 'delete' },
@@ -139,7 +151,7 @@ export class SyncEngine {
       }
 
       if (!entry.payload) {
-        this.options.outbox.ack([entry.key]);
+        this.options.outbox.ack([entry]);
         return;
       }
 
@@ -150,7 +162,7 @@ export class SyncEngine {
           entry.id,
         );
         if (serverUpdatedAt && isNewer(serverUpdatedAt, entry.baseUpdatedAt)) {
-          this.options.outbox.ack([entry.key]);
+          this.options.outbox.ack([entry]);
           summary.conflicts += 1;
           this.emit(
             {
@@ -167,12 +179,12 @@ export class SyncEngine {
       }
 
       await this.options.transport.upsert(entry.table, entry.payload);
-      this.options.outbox.ack([entry.key]);
+      this.options.outbox.ack([entry]);
       summary.pushed += 1;
       this.emit({ type: 'pushed', table: entry.table, id: entry.id, operation: 'upsert' }, summary);
     } catch (error) {
       const message = String((error as { message?: string } | null)?.message ?? error);
-      const { attempts, deadLettered } = this.options.outbox.fail(entry.key, message);
+      const { attempts, deadLettered } = this.options.outbox.fail(entry.key, message, entry.revision);
       if (deadLettered || attempts >= MAX_ATTEMPTS) {
         summary.deadLettered += 1;
         this.emit({ type: 'dead-letter', table: entry.table, id: entry.id, message }, summary);

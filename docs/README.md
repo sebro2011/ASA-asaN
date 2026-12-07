@@ -36,6 +36,7 @@ older phase reports are kept for provenance and are marked at the top of the fil
 
 | Document | Contents |
 | --- | --- |
+| [`../supabase/README.md`](../supabase/README.md) | Migration safety, version mapping, existing-project reconciliation |
 | [`TECHNICAL_ARCHITECTURE.md`](TECHNICAL_ARCHITECTURE.md) | System architecture |
 | [`NOVA_INSTALLATION_GUIDE.md`](NOVA_INSTALLATION_GUIDE.md) | Environment setup, variable **names** only |
 | [`NOVA_LOCAL_RUNTIME_GUIDE.md`](NOVA_LOCAL_RUNTIME_GUIDE.md) | Running the local engine |

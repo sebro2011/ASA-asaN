@@ -30,7 +30,7 @@ Tables (SQLite): `life_meta`, `memories`, `memory_versions`, `memory_links`,
 `user_approvals`, `provider_registry`, `tool_permissions`, `audit_events`,
 `benchmark_cases`, `benchmark_results`, `memories_fts`.
 
-The Supabase migration (`supabase/migrations/20261108_nova_life.sql`) mirrors the
+The Supabase migration (`supabase/migrations/20261108000000_nova_life.sql`) mirrors the
 persistent subset in 13 `life_*` tables with RLS; the rollback migration drops
 all 13 and leaves the workspace tables untouched. Both are exercised by
 `scripts/test-life-sql.mjs` on PGlite.

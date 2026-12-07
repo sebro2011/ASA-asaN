@@ -112,7 +112,7 @@ No `delete-account` endpoint in this pass: it needs the service role, which is c
 
 ### 3.2 SQL migrations (version-controlled, additive, idempotent)
 
-`supabase/migrations/20261105_nova_workspace.sql` (~380 lines):
+`supabase/migrations/20261105000000_nova_workspace.sql` (~380 lines):
 
 - `profiles` (1:1 `auth.users`, created by `handle_new_user()` trigger, `security definer`, pinned `search_path`): `display_name`, `locale`, `theme`, `reduce_motion`, `high_contrast`, `sidebar_collapsed`, `font_scale`, `preferred_provider`, `default_surface`, timestamps.
 - `projects`, `conversations`, `messages` (+`message_revisions`), `documents` (+`document_revisions`), `knowledge_files`, `tasks` — columns, checks and FKs as approved in blueprint §5.1.
@@ -121,9 +121,9 @@ No `delete-account` endpoint in this pass: it needs the service role, which is c
 - Quota triggers: 500 conversations, 1 000 documents, 5 000 tasks, 100 MB `knowledge_files` per user → typed `raise exception` the UI can surface.
 - `delete_my_workspace_data()` — `security definer`, `auth.uid()`-scoped, keeps the profile.
 
-`supabase/migrations/20261105_nova_workspace_storage.sql` (~60 lines): private `knowledge` bucket, policies on `storage.objects` restricted to `bucket_id = 'knowledge' and (storage.foldername(name))[1] = auth.uid()::text` for select/insert/update/delete.
+`supabase/migrations/20261105000001_nova_workspace_storage.sql` (~60 lines): private `knowledge` bucket, policies on `storage.objects` restricted to `bucket_id = 'knowledge' and (storage.foldername(name))[1] = auth.uid()::text` for select/insert/update/delete.
 
-`supabase/migrations/20261105_nova_workspace_rollback.sql` (~70 lines): documented, **destructive**, never auto-run — drops policies, triggers, functions, then tables in FK order.
+`supabase/rollbacks/20261105_nova_workspace_rollback.sql` (~70 lines): documented, **destructive**, never auto-run — drops policies, triggers, functions, then tables in FK order.
 
 `supabase/cosmovision.sql` is **not modified**. No `drop table` anywhere except the rollback file.
 

@@ -127,6 +127,7 @@ export function createRateLimiter(options: RateLimitOptions, now: () => number =
     }
     entry.count += 1;
     entries.set(key, entry);
+    enforceCap(entries);
 
     const resetSeconds = Math.ceil((entry.windowStart + options.windowMs - current) / 1000);
     res.setHeader('X-RateLimit-Limit', String(options.max));

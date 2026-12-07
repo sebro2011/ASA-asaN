@@ -21,69 +21,24 @@ const ALICE = '11111111-1111-4111-8111-111111111111';
 const BOB = '22222222-2222-4222-8222-222222222222';
 
 const schemaSql = await readFile(
-  new URL('../supabase/migrations/20261105_nova_workspace.sql', import.meta.url),
+  new URL('../supabase/migrations/20261105000000_nova_workspace.sql', import.meta.url),
   'utf8',
 );
 const searchSql = await readFile(
-  new URL('../supabase/migrations/20261106_nova_search.sql', import.meta.url),
+  new URL('../supabase/migrations/20261106000000_nova_search.sql', import.meta.url),
   'utf8',
 );
 const storageSql = await readFile(
-  new URL('../supabase/migrations/20261105_nova_workspace_storage.sql', import.meta.url),
+  new URL('../supabase/migrations/20261105000001_nova_workspace_storage.sql', import.meta.url),
   'utf8',
 );
 const ragSql = await readFile(
-  new URL('../supabase/migrations/20261107_nova_knowledge_rag.sql', import.meta.url),
+  new URL('../supabase/migrations/20261107000000_nova_knowledge_rag.sql', import.meta.url),
   'utf8',
 );
 
 /** Supabase-managed objects that the migrations reference. */
-const shimSql = `
-  create role anon;
-  create role authenticated;
-  create role service_role bypassrls;
-
-  create schema auth;
-  create table auth.users (id uuid primary key, email text);
-  -- Mirrors Supabase's helper: the JWT subject is a session setting.
-  create or replace function auth.uid() returns uuid
-    language sql stable
-    as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-
-  create schema storage;
-  create table storage.buckets (
-    id text primary key,
-    name text not null,
-    public boolean not null default false,
-    file_size_limit bigint,
-    allowed_mime_types text[]
-  );
-  create table storage.objects (
-    id uuid primary key default gen_random_uuid(),
-    bucket_id text references storage.buckets (id),
-    name text not null,
-    owner uuid,
-    created_at timestamptz not null default now()
-  );
-  -- Supabase's foldername(): every path segment except the file name.
-  create or replace function storage.foldername(name text) returns text[]
-    language sql immutable
-    as $$
-      select case
-        when array_length(string_to_array(name, '/'), 1) > 1
-        then (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1]
-        else array[]::text[]
-      end
-    $$;
-
-  alter table storage.objects enable row level security;
-  grant usage on schema auth to anon, authenticated;
-  grant execute on function auth.uid() to anon, authenticated;
-  grant usage on schema storage to anon, authenticated;
-  grant select on storage.buckets to anon, authenticated;
-  grant select, insert, update, delete on storage.objects to anon, authenticated;
-  grant usage on schema public to anon, authenticated;
-`;
+import { shimSql } from './helpers/supabase-shim.mjs';
 
 async function freshDatabase() {
   const db = new PGlite();

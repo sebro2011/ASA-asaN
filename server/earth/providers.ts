@@ -1,3 +1,4 @@
+import { resolveArenaEndpoint } from '../arenaEndpoint.js';
 /**
  * Provider adapters for the Earth Science Analyst.
  *
@@ -317,11 +318,11 @@ export function createOpenRouterProvider(options: { apiKey?: string; model?: str
 }
 
 export function createArenaProvider(options: { apiKey?: string; baseUrl?: string; model?: string; fetchImpl?: typeof fetch }): ProviderAdapter {
-  const baseUrl = options.baseUrl || process.env.ARENA_BASE_URL || '';
+  const baseUrl = resolveArenaEndpoint(options.baseUrl || process.env.ARENA_BASE_URL).replace(/\/chat\/completions$/, '');
   return createChatCompletionsProvider('arena', 'Arena AI', {
-    apiKey: options.apiKey && baseUrl ? options.apiKey : undefined,
+    apiKey: options.apiKey,
     model: options.model || ARENA_MODEL,
-    baseUrl: baseUrl || 'https://api.arena.ai/v1',
+    baseUrl,
     fetchImpl: options.fetchImpl,
   });
 }

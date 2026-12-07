@@ -1,14 +1,13 @@
 /**
  * Data hooks for the chat surface (Phase 3D-1).
  *
- * Everything goes through the typed repositories from Phase 3B, so RLS is the
- * enforcement layer and the row shapes match the SQL exactly. Writes are
- * best-effort: when a write fails (offline, quota) the UI keeps the message and
- * marks it as not saved rather than pretending it was persisted.
+ * Signed-in writes are persisted in an account-scoped write-ahead outbox before
+ * sync. A locally saved row is not a claim of cloud delivery; SyncBadge reports
+ * pending uploads. Storage failures are surfaced as unsaved. RLS guards cloud data.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { conversationRepo, messageRepo } from '../../data/repositories';
+import { createDurableChat, CHAT_SYNC_EVENT } from '../../data/durableChat';
 import type { ConversationRow, MessageRow } from '../../data/types';
 import {
   appendLocalMessage,
@@ -58,7 +57,7 @@ export function useConversations(client: SupabaseClient | null, userId: string |
   const [state, setState] = useState<LoadState>('idle');
   const [error, setError] = useState<string | null>(null);
 
-  const repo = useMemo(() => (client ? conversationRepo(client) : null), [client]);
+  const repo = useMemo(() => (client && userId ? createDurableChat(client, userId).conversations : null), [client, userId]);
   const localOnly = useLocalOnlyPreference();
   /**
    * Device store when there is no cloud session (signed out, or no Supabase on
@@ -67,17 +66,20 @@ export function useConversations(client: SupabaseClient | null, userId: string |
    */
   const local = !repo || !userId || localOnly;
   const mounted = useRef(true);
+  const loadId = useRef(0);
 
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      loadId.current += 1;
     };
   }, []);
 
   const reload = useCallback(async () => {
+    const request = ++loadId.current;
     if (local) {
-      if (!mounted.current) return;
+      if (!mounted.current || request !== loadId.current) return;
       setItems(listLocalConversations());
       setState('ready');
       return;
@@ -87,11 +89,11 @@ export function useConversations(client: SupabaseClient | null, userId: string |
     setError(null);
     try {
       const rows = await repo.list(60);
-      if (!mounted.current) return;
+      if (!mounted.current || request !== loadId.current) return;
       setItems(rows);
       setState('ready');
     } catch (caught) {
-      if (!mounted.current) return;
+      if (!mounted.current || request !== loadId.current) return;
       setError(caught instanceof Error ? caught.message : 'load failed');
       setState('error');
     }
@@ -99,6 +101,9 @@ export function useConversations(client: SupabaseClient | null, userId: string |
 
   useEffect(() => {
     void reload();
+    const update = () => { void reload(); };
+    window.addEventListener(CHAT_SYNC_EVENT, update);
+    return () => window.removeEventListener(CHAT_SYNC_EVENT, update);
   }, [reload]);
 
   /** Apply a row locally so the list never waits on a round trip. */
@@ -180,19 +185,22 @@ export function useThread(client: SupabaseClient | null, userId: string | null, 
   const [error, setError] = useState<string | null>(null);
   const [unsaved, setUnsaved] = useState<string[]>([]);
 
-  const repo = useMemo(() => (client ? messageRepo(client) : null), [client]);
+  const repo = useMemo(() => (client && userId ? createDurableChat(client, userId).messages : null), [client, userId]);
   const localOnly = useLocalOnlyPreference();
   const local = !repo || !userId || localOnly;
   const mounted = useRef(true);
+  const loadId = useRef(0);
 
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      loadId.current += 1;
     };
   }, []);
 
   const reload = useCallback(async () => {
+    const request = ++loadId.current;
     if (!conversationId) {
       setMessages([]);
       setState('idle');
@@ -212,11 +220,11 @@ export function useThread(client: SupabaseClient | null, userId: string | null, 
     setError(null);
     try {
       const rows = await repo.list(conversationId);
-      if (!mounted.current) return;
+      if (!mounted.current || request !== loadId.current) return;
       setMessages(rows);
       setState('ready');
     } catch (caught) {
-      if (!mounted.current) return;
+      if (!mounted.current || request !== loadId.current) return;
       setError(caught instanceof Error ? caught.message : 'load failed');
       setState('error');
     }
@@ -224,6 +232,9 @@ export function useThread(client: SupabaseClient | null, userId: string | null, 
 
   useEffect(() => {
     void reload();
+    const update = () => { void reload(); };
+    window.addEventListener(CHAT_SYNC_EVENT, update);
+    return () => window.removeEventListener(CHAT_SYNC_EVENT, update);
   }, [reload]);
 
   const append: ThreadActions['append'] = useCallback(
@@ -298,8 +309,7 @@ export function useThread(client: SupabaseClient | null, userId: string | null, 
 
   /**
    * Drop a message. The local list is updated first so the UI never lags behind
-   * the click; a failed delete leaves the row out of the transcript for this
-   * session and the next reload restores it — the safer of the two failures.
+   * the click; deletion is durable before the network attempt and survives reconnect.
    */
   const remove = useCallback(
     async (id: string) => {
@@ -311,7 +321,8 @@ export function useThread(client: SupabaseClient | null, userId: string | null, 
         try {
           await repo.remove(id);
         } catch {
-          /* offline: the row survives on the server and returns on reload */
+          if (mounted.current) setError('Could not persist the deletion on this device.');
+          throw new Error('Could not persist the deletion on this device.');
         }
       }
     },

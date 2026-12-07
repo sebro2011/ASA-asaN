@@ -234,18 +234,16 @@ test('deletes are pushed once and the queue survives a page reload', async () =>
   assert.equal(second.outbox.size(), 0);
 });
 
-test('the queue is capped and the oldest entries are dropped', () => {
+test('the queue rejects overflow without dropping unsynced work', () => {
   const storage = memoryStorage();
   const outbox = new Outbox(storage, 3);
 
   outbox.enqueue({ table: 'tasks', id: 't1', operation: 'upsert', payload: { id: 't1' } });
   outbox.enqueue({ table: 'tasks', id: 't2', operation: 'upsert', payload: { id: 't2' } });
   outbox.enqueue({ table: 'tasks', id: 't3', operation: 'upsert', payload: { id: 't3' } });
-  const outcome = outbox.enqueue({ table: 'tasks', id: 't4', operation: 'upsert', payload: { id: 't4' } });
-
-  assert.equal(outcome, 'dropped');
+  assert.throws(() => outbox.enqueue({ table: 'tasks', id: 't4', operation: 'upsert', payload: { id: 't4' } }), /OUTBOX_FULL/);
   const ids = outbox.list().map((entry) => entry.id);
-  assert.deepEqual(ids, ['t2', 't3', 't4'], 'oldest dropped, newest kept');
+  assert.deepEqual(ids, ['t1', 't2', 't3'], 'existing unsynced work retained');
 });
 
 test('pending counts separate upserts, deletes and dead letters', async () => {

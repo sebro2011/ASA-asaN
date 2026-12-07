@@ -320,4 +320,4 @@ grant execute on function public.nova_search(text, integer) to authenticated;
 --   drop trigger if exists knowledge_files_index_chunks on public.knowledge_files;
 --   drop function if exists public.index_knowledge_file_chunks();
 --   drop table if exists public.knowledge_chunks;
--- The nova_search definition can be restored by re-running 20261106_nova_search.sql.
+-- The nova_search definition can be restored by re-running 20261106000000_nova_search.sql.

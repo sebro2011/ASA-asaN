@@ -5,7 +5,7 @@
 **Base Commit**: `e19ba57` (Phase 3 — Navigation, Shells, Hero & Modal Consolidation)
 **Verified Prior Commits**:
 - `3f93e9d` — Phase 1: stabilize TypeScript build, sync `api/index.js`, integrate orbital tests, accessibility foundation
-- `58345b8` — Part A: SQL migration escape literal fix (`20261107_nova_knowledge_rag.sql`)
+- `58345b8` — Part A: SQL migration escape literal fix (`20261107000000_nova_knowledge_rag.sql`)
 - `f88c82e` — Phase 2: centralized Liquid Glass Core Engine (`liquid-glass.css`, `LiquidGlass.tsx`, `GlassModal.tsx`)
 - `e19ba57` — Phase 3: navigation, shells, heroes, modals, and mobile ergonomics
 
