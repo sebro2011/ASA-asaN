@@ -1078,7 +1078,7 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
             {globeFallback === 'texture' ? <InfoNote tone="amber">{t('earthGlobeFallback')}</InfoNote> : null}
 
             <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-4">
-              <span className="font-mono text-atmo/80">{layer.id}</span>
+              <span className="break-all font-mono text-atmo/80">{layer.id}</span>
               <span>
                 {t('earthProvenanceCoverage')}: {describeCoverage(domainState.domain) || '—'}
               </span>

@@ -18,7 +18,7 @@ says so instead of inventing a number.
 ## Quick start
 
 ```bash
-npm install
+npm ci
 cp .env.example .env      # every variable is documented there; all are optional
 npm run dev               # http://localhost:3000 (Vite middleware + API)
 ```
@@ -27,12 +27,12 @@ Production-style run and checks:
 
 ```bash
 npm run build             # bundles server/vercelEntry.ts → api/index.js, then Vite
-npm start                 # tsx server.ts (serves dist/ if it exists)
+npm start                 # production security + static dist/; fails if build missing
 npm run lint              # tsc --noEmit — must stay clean
-npm test                  # 67 suites, 819 tests
+npm test                  # typecheck + deterministic Node suites + review regressions
 ```
 
-Requires Node 22+. `npm start` uses `tsx` because Node's type stripping cannot
+Requires Node 22.22+ (also declared in package.json). `npm start` uses `tsx` because Node's type stripping cannot
 transform TypeScript parameter properties.
 
 ## Scripts
@@ -40,12 +40,37 @@ transform TypeScript parameter properties.
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Express + Vite dev middleware on `PORT` (default 3000) |
-| `npm start` | Production mode: static `dist/` + API |
+| `npm start` | Enforces production security; requires static `dist/` + API |
 | `npm run build` | Server bundle + client build |
 | `npm run lint` | `tsc --noEmit` |
 | `npm test` | lint + every suite (API, APOD, Earth, NOVA, videos, news, community, workspace, NASA, Guardian, Forge, rate limiting) |
 | `npm run test:guardian` | Fleet diagnostics suite only (56 tests) |
 | `npm run check:apis` · `verify:earth` · `verify:explore` | Optional live probes (need outbound network) |
+
+### Browser and scientific verification
+
+```bash
+npx playwright install --with-deps chromium
+npm run build
+npm run test:e2e -- --strict    # fails if Chromium or axe is missing
+# screenshots, Playwright trace, report, and server log: test-results/browser/
+
+cd COSMORA_AI_v3
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+MPLBACKEND=Agg python -m unittest discover -s tests -v
+```
+
+CI runs separate Node, strict production-browser, and scientific Python jobs,
+without deployment credentials. Browser diagnostics are uploaded even on failure.
+Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use an existing Chromium installation.
+
+Signed-in chat now saves mutations to an **account-scoped device outbox** before
+network delivery. Pending changes survive reload and retry on reconnect, focus,
+or manual sync; the sync badge distinguishes pending work from cloud delivery.
+Blocked/full device storage is reported as unsaved rather than silently dropping
+old edits. Guest chat remains separate and is never automatically uploaded.
 
 ## How the API is organised
 
@@ -89,7 +114,9 @@ URL, or written to a log; upstream bodies are scrubbed before they leave the ser
 ## Deployment
 
 Vercel builds with `npm run build` and serves `api/index.js` for `/api/*`; all other
-paths fall through to the SPA (`vercel.json`). Set only the variables you need —
+paths fall through to the SPA (`vercel.json`). For database setup, read [migration safety and existing-project reconciliation](supabase/README.md) before `supabase db push`. Historical duplicate migration versions have been renamed; existing projects require an operator-reviewed ledger reconciliation, not blind reapplication.
+
+Set only the variables you need —
 `.env.example` marks which are public, which are server-only, and which must be a
 service-role key. Do not deploy the Guardian migration or cron entry without
 reading its limitations first.

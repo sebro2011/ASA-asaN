@@ -5,7 +5,7 @@
 -- owner, AFTER the project has Auth enabled. Safe to re-run: every statement is
 -- idempotent. `supabase/cosmovision.sql` is not touched by this migration.
 --
--- Rollback: supabase/migrations/20261105_nova_workspace_rollback.sql
+-- Rollback: supabase/rollbacks/20261105_nova_workspace_rollback.sql
 --           (destructive — drops these tables and their policies; run manually).
 --
 -- Security model
@@ -266,7 +266,7 @@ create trigger document_revisions_prune
 
 -- ------------------------------------------------------------- knowledge files
 -- Metadata only. The bytes live in the private `knowledge` storage bucket
--- (see 20261105_nova_workspace_storage.sql).
+-- (see 20261105000001_nova_workspace_storage.sql).
 
 create table if not exists public.knowledge_files (
   id uuid primary key default gen_random_uuid(),

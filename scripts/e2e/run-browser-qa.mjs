@@ -13,7 +13,7 @@
  */
 
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../..');
 const require = createRequire(import.meta.url);
+const ARTIFACTS = process.env.E2E_ARTIFACT_DIR || path.join(ROOT, 'test-results/browser');
 
 export const E2E_ROUTES = [
   { id: 'home', path: '/' },
@@ -65,7 +66,7 @@ export async function probeBrowserCapability() {
   let executablePath = null;
   if (playwrightModule?.chromium?.executablePath) {
     try {
-      const candidate = playwrightModule.chromium.executablePath();
+      const candidate = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || playwrightModule.chromium.executablePath();
       if (candidate && existsSync(candidate)) {
         executablePath = candidate;
       }
@@ -78,6 +79,7 @@ export async function probeBrowserCapability() {
     playwrightInstalled: Boolean(playwrightModule),
     playwrightPackage,
     browserBinaryAvailable: Boolean(executablePath),
+    executablePath,
     axeCoreInstalled: axeAvailable,
     distBuilt: existsSync(path.join(ROOT, 'dist', 'index.html')),
     status: playwrightModule && executablePath ? 'READY' : 'NOT MEASURED',
@@ -92,8 +94,14 @@ async function startLocalProductionServer(port) {
   });
 
   await new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error('Timed out waiting for local production server')), 15_000);
+    const timeout = setTimeout(() => { child.kill('SIGTERM'); reject(new Error('Timed out waiting for local production server')); }, 15_000);
+    const log = chunk => {
+      mkdirSync(ARTIFACTS, { recursive: true });
+      writeFileSync(path.join(ARTIFACTS, 'server.log'), chunk, { flag: 'a' });
+    };
+    child.stderr.on('data', log);
     child.stdout.on('data', (chunk) => {
+      log(chunk);
       if (chunk.toString().includes(String(port))) {
         clearTimeout(timeout);
         resolve();
@@ -198,7 +206,15 @@ async function checkWelcome(page, port, width) {
 
 // Exercise the archive against a deterministic image record, not a live NASA
 // response. Hit-test the overlap: DOM-only tests cannot catch stacking bugs.
-async function checkApodArchive(page, port, width) {
+async function checkApodArchive(parentPage, port, width) {
+  // Service-worker fetch interception bypasses Playwright fixtures. Isolate
+  // this deterministic interaction test; the route sweep still exercises PWA.
+  const context = await parentPage.context().browser().newContext({ serviceWorkers: 'block' });
+  await context.addInitScript(() => {
+    localStorage.setItem('nasa_welcome_preference_v1', JSON.stringify({ showOnStartup: false, dismissedAt: new Date().toISOString() }));
+    localStorage.setItem('i18nextLng', 'en');
+  });
+  const page = await context.newPage();
   await page.setViewportSize({ width, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const apiPattern = '**/api/apod**';
@@ -239,9 +255,10 @@ async function checkApodArchive(page, port, width) {
     await page.keyboard.press('Escape');
     if (await trigger.getAttribute('aria-expanded') !== 'false' || !(await trigger.evaluate((el) => document.activeElement === el))) throw new Error('Escape did not close the archive and restore focus');
   } finally {
+    await page.screenshot({ path: path.join(ARTIFACTS, `apod-archive-${width}.png`), fullPage: true }).catch(() => {});
     await page.unroute(apiPattern);
     await page.unroute(imagePattern);
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await context.close();
   }
 }
 
@@ -268,12 +285,13 @@ async function checkWorkspaceHome(page, port, width) {
     const video = page.locator('.nova-ambient video');
     const control = page.locator('.nova-ambient__control');
     await video.waitFor({ state: 'attached' });
-    const initiallyPaused = await video.evaluate((element) => element.paused);
+    // Establish playback before testing Pause; autoplay may race the first
+    // click, especially while the mobile viewport is loading the MP4.
+    await video.evaluate(element => element.play());
     await control.click();
-    await page.waitForFunction((initial) => {
-      const element = document.querySelector('.nova-ambient video');
-      return element && element.paused !== initial;
-    }, initiallyPaused);
+    await page.waitForFunction(() => document.querySelector('.nova-ambient video')?.paused === true);
+    await control.click();
+    await page.waitForFunction(() => document.querySelector('.nova-ambient video')?.paused === false);
     await page.locator('#nova-home-prompt').click();
   } finally {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -281,7 +299,9 @@ async function checkWorkspaceHome(page, port, width) {
 }
 
 async function runSuite({ strict = false } = {}) {
+  mkdirSync(ARTIFACTS, { recursive: true });
   const probe = await probeBrowserCapability();
+  if (strict && !probe.axeCoreInstalled) throw new Error('Strict browser QA requires @axe-core/playwright.');
   if (probe.status !== 'READY') {
     const summary = {
       status: 'NOT MEASURED',
@@ -313,7 +333,9 @@ async function runSuite({ strict = false } = {}) {
 
   const port = 41700 + Math.floor(Math.random() * 1000);
   const server = await startLocalProductionServer(port);
-  const browser = await pw.chromium.launch({ headless: true });
+  let browser;
+  try { browser = await pw.chromium.launch({ headless: true, executablePath: probe.executablePath }); }
+  catch (error) { server.kill('SIGTERM'); throw error; }
 
   const results = [];
   const overlayChecks = [];
@@ -324,7 +346,12 @@ async function runSuite({ strict = false } = {}) {
 
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await context.tracing.start({ screenshots: true, snapshots: true });
     const page = await context.newPage();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    // Test actual pages in the route sweep; the welcome flow has its own checks.
+    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded' });
+    await page.evaluate(() => localStorage.setItem('nasa_welcome_preference_v1', JSON.stringify({ showOnStartup: false, dismissedAt: new Date().toISOString() })));
 
     for (const route of E2E_ROUTES) {
       const consoleErrors = [];
@@ -344,7 +371,7 @@ async function runSuite({ strict = false } = {}) {
 
       await page.setViewportSize({ width: 1280, height: 800 });
       const response = await page.goto(`http://127.0.0.1:${port}${route.path}`, { waitUntil: 'domcontentloaded' });
-      await page.waitForSelector('#root', { timeout: 10_000 });
+      await page.waitForSelector('#root > *', { timeout: 10_000 });
       const title = await page.title();
 
       const reflowChecks = [];
@@ -366,7 +393,7 @@ async function runSuite({ strict = false } = {}) {
         const axeResult = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
         axeViolations = axeResult.violations
           .filter((v) => v.impact === 'critical' || v.impact === 'serious')
-          .map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length }));
+          .map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.map(n => ({ target: n.target, html: n.html, failureSummary: n.failureSummary })) }));
       }
 
       page.off('console', onConsole);
@@ -380,6 +407,7 @@ async function runSuite({ strict = false } = {}) {
         (!axeViolations || axeViolations.length === 0);
 
       if (!routePassed) failures += 1;
+      await page.screenshot({ path: path.join(ARTIFACTS, `${route.id}.png`), fullPage: true });
       results.push({
         route: route.path,
         status: routePassed ? 'PASS' : 'FAIL',
@@ -430,6 +458,9 @@ async function runSuite({ strict = false } = {}) {
       }
     }
   } finally {
+    for (const context of browser.contexts()) {
+      await context.tracing.stop({ path: path.join(ARTIFACTS, 'trace.zip') }).catch(() => {});
+    }
     await browser.close();
     server.kill('SIGTERM');
     await new Promise((resolve) => server.on('exit', resolve));
@@ -446,6 +477,7 @@ async function runSuite({ strict = false } = {}) {
     welcomeChecks,
     results,
   };
+  writeFileSync(path.join(ARTIFACTS, 'report.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
   if (failures > 0) process.exitCode = 1;
   return report;
@@ -458,6 +490,12 @@ if (isMain) {
     const probe = await probeBrowserCapability();
     console.log(JSON.stringify(probe, null, 2));
   } else {
-    await runSuite({ strict: args.has('--strict') });
+    try { await runSuite({ strict: args.has('--strict') }); }
+    catch (error) {
+      mkdirSync(ARTIFACTS, { recursive: true });
+      writeFileSync(path.join(ARTIFACTS, 'failure.json'), JSON.stringify({ status: 'FAIL', error: String(error) }, null, 2));
+      console.error(error);
+      process.exitCode = 1;
+    }
   }
 }

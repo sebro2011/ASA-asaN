@@ -28,12 +28,12 @@ import {
   type CloudConfig,
   type CloudConfigReason,
 } from '../data/config';
-import { getCloudClient } from '../data/supabaseClient';
+import { getCloudClient, resetCloudClient } from '../data/supabaseClient';
 import { Outbox, defaultStorage, type StorageLike } from '../data/outbox';
-import { SyncEngine } from '../data/sync';
+import type { SyncEngine } from '../data/sync';
+import { workspaceOutbox, workspaceSyncEngine, clearDurableChat, CHAT_SYNC_EVENT } from '../data/durableChat';
 import {
   conversationRepo,
-  createSupabaseTransport,
   deleteMyWorkspaceData,
   exportWorkspace,
   messageRepo,
@@ -126,12 +126,12 @@ function safeStorage(): StorageLike {
 
 export function AuthProvider({ children, createClient, storage }: AuthProviderProps) {
   const store = useMemo(() => storage ?? safeStorage(), [storage]);
-  const outbox = useMemo(() => new Outbox(store), [store]);
 
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [config, setConfig] = useState<CloudConfig | null>(null);
   const [client, setClient] = useState<SupabaseClient | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
+  const outbox = useMemo(() => user ? workspaceOutbox(user.id, store) : new Outbox(store), [store, user?.id]);
   const [profile, setProfile] = useState<ProfileRow | null>(null);
   const [sync, setSync] = useState<SyncState>(EMPTY_SYNC);
   const [localThreadMessages, setLocalThreadMessages] = useState(0);
@@ -257,6 +257,7 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
     setStatus('loading');
     setConfig(null);
     resetCloudConfigCache();
+    resetCloudClient();
     setAttempt((value) => value + 1);
   }, []);
 
@@ -310,13 +311,7 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
       return;
     }
 
-    engineRef.current = new SyncEngine({
-      outbox,
-      transport: createSupabaseTransport(client),
-      onEvent: () => {
-        /* events are summarised in SyncState; individual entries stay internal */
-      },
-    });
+    engineRef.current = workspaceSyncEngine(client, user.id, store);
 
     void flush();
     return () => {
@@ -336,17 +331,19 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
       if (document.visibilityState === 'visible') void flush();
     };
 
+    window.addEventListener(CHAT_SYNC_EVENT, refreshPending);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
+      window.removeEventListener(CHAT_SYNC_EVENT, refreshPending);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [flush, outbox]);
+  }, [flush, outbox, refreshPending]);
 
   // Local thread + migration marker are read after hydration so SSR/first paint
   // never touches storage.
@@ -532,13 +529,13 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
     if (!activeClient || !user) return { ok: false, code: 'session-missing' };
     try {
       await deleteMyWorkspaceData(activeClient);
-      outbox.clear();
+      clearDurableChat(user.id, store);
       setSync((current) => ({ ...current, pending: 0 }));
       return { ok: true };
     } catch {
       return { ok: false, code: 'unknown' };
     }
-  }, [outbox, requireClient, user]);
+  }, [outbox, requireClient, user, store]);
 
   const syncNow = useCallback(async () => {
     await flush();

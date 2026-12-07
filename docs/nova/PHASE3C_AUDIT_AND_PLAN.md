@@ -122,7 +122,7 @@ Recommendation: **B**, with the migration written and PGlite-tested like 3B's. I
 
 ### Search
 
-- Option B migration `20261106_nova_search.sql`: generated `tsvector` columns + GIN indexes on `conversations.title`, `messages.content`, `documents.title`; `searchRepo` calling `websearch_to_tsquery` through PostgREST RPC.
+- Option B migration `20261106000000_nova_search.sql`: generated `tsvector` columns + GIN indexes on `conversations.title`, `messages.content`, `documents.title`; `searchRepo` calling `websearch_to_tsquery` through PostgREST RPC.
 - `SearchSurface` at `/search` + palette integration (Cmd/Ctrl+K gains a second group once results exist).
 - PGlite tests: ranking order, RLS isolation, empty query, SI/TA text.
 
@@ -138,7 +138,7 @@ All work is additive and route-scoped:
 
 - `navConfig` entries flip back to `planned` → the existing `PlannedSurface` returns, nothing else changes.
 - New files live under `src/workspace/chat|settings|search`; deleting the folder plus the two route lines restores 3B exactly.
-- One optional migration (`20261106_nova_search.sql`) with its own `..._rollback.sql` that drops only the generated columns and indexes.
+- One optional migration (`20261106000000_nova_search.sql`) with its own `..._rollback.sql` that drops only the generated columns and indexes.
 - No existing table, column, policy, route, provider or component is modified or removed.
 
 ---
@@ -212,7 +212,7 @@ The rule for this surface: **only controls that do something**. Every control be
 
 ### 7.2 Search — `/search`
 
-**Database** — `supabase/migrations/20261106_nova_search.sql`, additive and idempotent:
+**Database** — `supabase/migrations/20261106000000_nova_search.sql`, additive and idempotent:
 
 * `search_vector tsvector` **generated always … stored** on `messages`, `documents` (title weight `A`, body `B`) and `conversations` (title `A`), each with a **GIN** index. Generated columns cannot drift from the row, so there is no trigger to forget.
 * `to_tsvector('simple', …)` on purpose: NOVA is trilingual, and the language-specific configs would stem Sinhala and Tamil wrongly. `simple` tokenises and lowercases without inventing stems.

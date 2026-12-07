@@ -43,7 +43,7 @@ data.
 `IntelligenceSurface.tsx` (8 tabs), routed at `/intelligence`, listed in the nav
 with `status: live`. Copy in English, Sinhala and Tamil (`wsIntel*`, 104 keys).
 
-**Database** — `supabase/migrations/20261108_nova_life.sql` (13 `life_*` tables,
+**Database** — `supabase/migrations/20261108000000_nova_life.sql` (13 `life_*` tables,
 RLS, 4 policies each) and `20261108_nova_life_rollback.sql`.
 
 **Tests** — 6 new suites, 48 engine tests + 5 UI tests, all registered in

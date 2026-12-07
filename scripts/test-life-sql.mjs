@@ -15,9 +15,9 @@ import { PGlite } from '@electric-sql/pglite';
 const ALICE = '11111111-1111-4111-8111-111111111111';
 const BOB = '22222222-2222-4222-8222-222222222222';
 
-const workspaceSql = await readFile(new URL('../supabase/migrations/20261105_nova_workspace.sql', import.meta.url), 'utf8');
-const lifeSql = await readFile(new URL('../supabase/migrations/20261108_nova_life.sql', import.meta.url), 'utf8');
-const rollbackSql = await readFile(new URL('../supabase/migrations/20261108_nova_life_rollback.sql', import.meta.url), 'utf8');
+const workspaceSql = await readFile(new URL('../supabase/migrations/20261105000000_nova_workspace.sql', import.meta.url), 'utf8');
+const lifeSql = await readFile(new URL('../supabase/migrations/20261108000000_nova_life.sql', import.meta.url), 'utf8');
+const rollbackSql = await readFile(new URL('../supabase/rollbacks/20261108_nova_life_rollback.sql', import.meta.url), 'utf8');
 
 const LIFE_TABLES = [
   'life_approvals',

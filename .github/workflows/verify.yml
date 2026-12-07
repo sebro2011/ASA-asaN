@@ -80,3 +80,48 @@ jobs:
 
       - name: Dependency audit (high and above)
         run: npm audit --audit-level=high
+
+  browser:
+    name: Production browser · accessibility · reflow
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Required real-browser checks
+        run: |
+          mkdir -p test-results/browser
+          set -o pipefail
+          npm run test:e2e -- --strict 2>&1 | tee test-results/browser/runner.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-browser-diagnostics
+          path: test-results/browser/
+          if-no-files-found: warn
+
+  science:
+    name: Scientific Python unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: COSMORA_AI_v3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: COSMORA_AI_v3/requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - name: Leakage, gradients, splits, statistics and reporting
+        env:
+          MPLBACKEND: Agg
+        run: python -m unittest discover -s tests -v

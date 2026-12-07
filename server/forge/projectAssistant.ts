@@ -1,3 +1,4 @@
+import { resolveArenaEndpoint } from '../arenaEndpoint.js';
 /**
  * NOVA FORGE — contextual research assistant (server).
  *
@@ -275,7 +276,7 @@ export function createForgeProviders(options: { fetchImpl?: typeof fetch } = {})
       createChatCompletionsProvider('arena', 'Arena AI', {
         apiKey: arenaKey,
         model: process.env.FORGE_ASSISTANT_ARENA_MODEL || process.env.EARTH_ANALYST_ARENA_MODEL || 'gemini-2.5-flash',
-        baseUrl: (process.env.ARENA_BASE_URL || 'https://api.arena.ai/v1').replace(/\/$/, ''),
+        baseUrl: resolveArenaEndpoint(process.env.ARENA_BASE_URL).replace(/\/chat\/completions$/, ''),
         fetchImpl: options.fetchImpl,
         persona: FORGE_PERSONA,
       }),
@@ -394,7 +395,7 @@ export function assistantAvailability(env: Record<string, string | undefined> = 
   const providers = [
     { id: 'gemini', configured: Boolean(env.GEMINI_API_KEY) },
     { id: 'openrouter', configured: Boolean(env.OPENROUTER_API_KEY) },
-    { id: 'arena', configured: Boolean(env.ARENA_API_KEY && env.ARENA_BASE_URL) },
+    { id: 'arena', configured: Boolean(env.ARENA_API_KEY) },
   ];
   const configured = providers.some((provider) => provider.configured);
   return {

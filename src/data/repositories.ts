@@ -2,7 +2,7 @@
  * Supabase repositories (RLS-scoped).
  *
  * Every query runs with the signed-in user's JWT, so the policies in
- * supabase/migrations/20261105_nova_workspace.sql decide what is visible. There
+ * supabase/migrations/20261105000000_nova_workspace.sql decide what is visible. There
  * is deliberately **no** `user_id` filtering in application code: if a filter
  * were forgotten the database would still refuse the row — and if the database
  * were permissive the app filter would not save us.
@@ -189,17 +189,22 @@ export function conversationRepo(client: SupabaseClient) {
 
 export function messageRepo(client: SupabaseClient) {
   return {
-    async list(conversationId: string, afterSeq?: number): Promise<MessageRow[]> {
-      let query = client
-        .from('messages')
-        .select('*')
-        .eq('conversation_id', conversationId)
-        .order('seq', { ascending: true })
-        .limit(200);
-      if (afterSeq !== undefined) query = query.gt('seq', afterSeq);
-      const { data, error } = await query;
-      if (error) throw toRepositoryError(error);
-      return (data as MessageRow[] | null) ?? [];
+    async list(conversationId: string, afterSeq?: number | string): Promise<MessageRow[]> {
+      const rows: MessageRow[] = [];
+      let cursor = afterSeq;
+      for (;;) {
+        let query = client.from('messages').select('*')
+          .eq('conversation_id', conversationId).order('seq', { ascending: true }).limit(200);
+        if (cursor !== undefined) query = query.gt('seq', cursor);
+        const { data, error } = await query;
+        if (error) throw toRepositoryError(error);
+        const page = (data as MessageRow[] | null) ?? [];
+        rows.push(...page);
+        if (page.length < 200) return rows;
+        const next = page[page.length - 1].seq;
+        if (next === undefined || String(next) === String(cursor)) throw new Error('Invalid message pagination cursor');
+        cursor = next;
+      }
     },
 
     async countForConversation(conversationId: string): Promise<number> {

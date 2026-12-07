@@ -1,5 +1,5 @@
 /**
- * Row types for the Phase 3B schema (supabase/migrations/20261105_nova_workspace.sql).
+ * Row types for the Phase 3B schema (supabase/migrations/20261105000000_nova_workspace.sql).
  *
  * These mirror the SQL exactly — column names, not camelCase — so a row can be
  * passed straight to PostgREST and compared with what comes back.

@@ -12,7 +12,7 @@
 --   * `user_id` defaults to auth.uid() so a client cannot choose an owner;
 --   * no service-role key is used by the app for these tables.
 --
--- Rollback: supabase/migrations/20261108_nova_life_rollback.sql (destructive).
+-- Rollback: supabase/rollbacks/20261108_nova_life_rollback.sql (destructive).
 -- =============================================================================
 
 -- ---------------------------------------------------------------- memories

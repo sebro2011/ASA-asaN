@@ -1,3 +1,4 @@
+import { createRateLimiter } from './requestRateLimit';
 /**
  * Space news + astronomy papers.
  *
@@ -534,32 +535,6 @@ interface CacheEntry {
   body: unknown;
 }
 
-function rateLimit(buckets: Map<string, { count: number; resetAt: number }>, name: string, max: number, windowMs: number) {
-  return (req: Request, res: Response, next: NextFunction) => {
-    // Express resolves the client according to the application's trust proxy setting.
-    // Never trust an arbitrary forwarding header directly.
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
-    const bucketKey = `${name}:${ip}`;
-    const now = Date.now();
-    const bucket = buckets.get(bucketKey);
-    if (!bucket || now >= bucket.resetAt) {
-      buckets.set(bucketKey, { count: 1, resetAt: now + windowMs });
-      return next();
-    }
-    bucket.count += 1;
-    if (bucket.count > max) {
-      const retryAfter = Math.ceil((bucket.resetAt - now) / 1000);
-      res.setHeader('Retry-After', String(retryAfter));
-      return res.status(429).json({
-        ok: false,
-        code: 'rate-limited',
-        message: `Too many news requests. Try again in ${retryAfter} s.`,
-        retryAfter,
-      });
-    }
-    return next();
-  };
-}
 
 export function parseTopic(value: unknown): NewsTopic | null {
   const raw = typeof value === 'string' ? value.trim().toLowerCase() : '';
@@ -704,7 +679,6 @@ export function createSpaceNewsRouter() {
   const router = Router();
   const cache = new Map<string, CacheEntry>();
   // State is isolated per router and process, not shared across server instances.
-  const buckets = new Map<string, { count: number; resetAt: number }>();
 
   const readCache = (cacheKey: string, now: number): unknown | null => {
     const entry = cache.get(cacheKey);
@@ -753,7 +727,7 @@ export function createSpaceNewsRouter() {
     return res.status(ok ? 200 : 502).json({ ok, refreshed, generatedAt: new Date(now).toISOString() });
   });
 
-  router.get('/', rateLimit(buckets, 'news', RATE_MAX, RATE_WINDOW_MS), async (req, res) => {
+  router.get('/', createRateLimiter({ keyPrefix: 'news', max: RATE_MAX, windowMs: RATE_WINDOW_MS, code: 'rate-limited' }), async (req, res) => {
     const topic = parseTopic(req.query.topic);
     if (!topic) {
       return res.status(400).json({
@@ -817,7 +791,7 @@ export function createSpaceNewsRouter() {
     return res.json(body);
   });
 
-  router.get('/papers', rateLimit(buckets, 'papers', RATE_MAX, RATE_WINDOW_MS), async (req, res) => {
+  router.get('/papers', createRateLimiter({ keyPrefix: 'papers', max: RATE_MAX, windowMs: RATE_WINDOW_MS, code: 'rate-limited' }), async (req, res) => {
     const limit = parseLimit(req.query.limit);
     if (limit === null) {
       return res.status(400).json({

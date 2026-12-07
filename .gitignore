@@ -10,3 +10,8 @@ coverage/
 
 # NOVA L.I.F.E. local state — never commit the running database or simulation backups
 .nova-life/
+
+# Local QA artifacts and Python environments
+test-results/
+.venv/
+__pycache__/

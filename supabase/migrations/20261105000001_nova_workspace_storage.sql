@@ -1,13 +1,13 @@
 -- =============================================================================
 -- NOVA AI Workspace — Phase 3B storage
 -- =============================================================================
--- Run AFTER 20261105_nova_workspace.sql. Idempotent.
+-- Run AFTER 20261105000000_nova_workspace.sql. Idempotent.
 --
 -- One private bucket. Object keys are `{auth.uid()}/{file}` so a policy can
 -- check the folder rather than relying on object metadata (which a client can
 -- influence). No public access, no signed-URL shortcuts in policies.
 --
--- Rollback: supabase/migrations/20261105_nova_workspace_rollback.sql removes
+-- Rollback: supabase/rollbacks/20261105_nova_workspace_rollback.sql removes
 -- the policies; the bucket itself is emptied by the owner in the dashboard.
 -- =============================================================================
 

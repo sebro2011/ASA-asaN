@@ -23,6 +23,7 @@ import WelcomeScreen from '../components/WelcomeScreen';
 import { persistWelcomePreference, shouldShowWelcome } from '../lib/welcome';
 import { useFavorites } from '../utils/favorites';
 import { useTheme } from '../app/theme';
+import { useMediaQuery } from '../app/hooks';
 import { ArrowLeft, Download } from 'lucide-react';
 
 /* ------------------------------------------------------------------ chunks
@@ -93,7 +94,9 @@ export interface ExploreAppProps {
 
 export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpenChat }: ExploreAppProps) {
   const { t, i18n } = useTranslation();
-  const { reducedMotion } = useTheme();
+  const { reducedMotion: deviceReducedMotion } = useTheme();
+  const systemReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const reducedMotion = deviceReducedMotion || systemReducedMotion;
   const lang = ((i18n.language || 'en').slice(0, 2) as SupportedLanguage) || 'en';
 
   // The router owns the URL; the science suite keeps its original component
@@ -401,7 +404,8 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
     <div className="explore-space flex min-h-screen flex-col bg-void text-ink">
       {/* Honour prefers-reduced-motion across every framer-motion surface
           (page transitions, floating widgets, modals): transform/layout
-          animations become instant while opacity cross-fades remain. The
+          animations become instant; page fades are disabled explicitly below
+          because Framer otherwise keeps opacity animations even in reduced mode. The
           CSS media query in styles/tokens.css covers non-motion CSS. */}
       <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
       <a href="#main-content" className="skip-link">
@@ -432,10 +436,10 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
           {activeTab === 'home' ? (
             <motion.div
               key="home"
-              initial={{ opacity: 0, y: 10 }}
+              initial={reducedMotion ? false : { opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+              exit={reducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: -6 }}
+              transition={{ duration: reducedMotion ? 0 : 0.28, ease: [0.16, 1, 0.3, 1] }}
             >
               <HomePage lang={lang} onNavigate={handleTabSwitch} />
             </motion.div>
@@ -444,10 +448,10 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
               key={activeTab}
               id="page-top"
               tabIndex={-1}
-              initial={{ opacity: 0, y: 8 }}
+              initial={reducedMotion ? false : { opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              exit={reducedMotion ? { opacity: 1, y: 0 } : { opacity: 0, y: -6 }}
+              transition={{ duration: reducedMotion ? 0 : 0.22, ease: [0.16, 1, 0.3, 1] }}
               className="mx-auto max-w-[1400px] scroll-mt-24 px-4 pt-7 outline-none sm:px-6 sm:pt-9 lg:px-8"
             >
               {(() => {

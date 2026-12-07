@@ -1,3 +1,4 @@
+import { resolveArenaEndpoint } from './arenaEndpoint.js';
 import { createNasaSearch } from './novaNasaSearch.js';
 import { retrieveNasaReferences } from './novaNasaKnowledge.js';
 import { GEMINI_FLASH_MODEL, GEMINI_FLASH_FALLBACKS, GEMINI_DEEP_MODEL, GEMINI_RIGOROUS_MODEL, classifyGeminiRequest, selectGeminiModel } from './geminiRouting.js';
@@ -36,15 +37,7 @@ export function geminiModelCandidates(model, deep = false) {
 // Arena AI uses an OpenAI-compatible chat completions endpoint. The exact base
 // URL is instance-specific and shown on the Arena key creation screen.
 // Defaults to https://api.arena.ai/v1 per the official Arena documentation.
-export const ARENA_BASE_URL = (() => {
-  try {
-    const configured = process.env.ARENA_BASE_URL;
-    if (typeof configured === 'string' && configured.trim()) {
-      return configured.replace(/\/$/, '') + '/v1/chat/completions';
-    }
-  } catch {}
-  return 'https://api.arena.ai/v1/chat/completions';
-})();
+export const ARENA_BASE_URL = resolveArenaEndpoint(process.env.ARENA_BASE_URL);
 
 const MAX_REQUEST_BYTES = 24 * 1024;
 const MAX_TOTAL_MESSAGE_BYTES = 20 * 1024;

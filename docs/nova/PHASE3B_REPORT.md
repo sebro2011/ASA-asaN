@@ -19,8 +19,8 @@ integrations, streaming and the 15 science destinations are untouched.
 **Migrations** — `supabase/migrations/`
 | File | Lines | Purpose |
 | --- | --- | --- |
-| `20261105_nova_workspace.sql` | 716 | 9 tables, 6 functions, 33 RLS policies |
-| `20261105_nova_workspace_storage.sql` | 77 | private `knowledge` bucket + 4 storage policies |
+| `20261105000000_nova_workspace.sql` | 716 | 9 tables, 6 functions, 33 RLS policies |
+| `20261105000001_nova_workspace_storage.sql` | 77 | private `knowledge` bucket + 4 storage policies |
 | `20261105_nova_workspace_rollback.sql` | 41 | manual, destructive rollback (documented in §2) |
 
 **Server**
@@ -254,8 +254,8 @@ key-conflict`, so a misconfiguration degrades to the unconfigured UI instead of 
 2. **Authentication → Providers → Email:** enable it; set *Confirm email* to **on** (the UI expects
    confirmation); set the *Site URL* to your deployment origin and add `…/profile` to
    *Redirect URLs*.
-3. **SQL editor:** run `supabase/migrations/20261105_nova_workspace.sql`, then
-   `20261105_nova_workspace_storage.sql`. Both are idempotent.
+3. **SQL editor:** run `supabase/migrations/20261105000000_nova_workspace.sql`, then
+   `20261105000001_nova_workspace_storage.sql`. Both are idempotent.
 4. **Storage:** confirm a **private** bucket named `knowledge` exists with a 25 MB limit.
 5. **Project settings → API:** copy the URL and the **publishable/anon** key into the server env
    (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`). Never paste the service-role key into any variable

@@ -110,6 +110,18 @@ function createFakeClient(seed = {}) {
             Promise.resolve({ data: { ...stored }, error: null }).then(onFulfilled, onRejected),
         };
       },
+      upsert: async (row) => {
+        const index = rows[name].findIndex(item => item.id === row.id);
+        if (index >= 0) {
+          rows[name][index] = { ...rows[name][index], ...row };
+          calls.update.push({ table: name, patch: row, filters: [['id', row.id]] });
+        } else {
+          const stored = { seq: rows[name].length + 1, ...row };
+          rows[name].push(stored);
+          calls.insert.push({ table: name, row: stored });
+        }
+        return { error: null };
+      },
       delete: () => ({
         eq: (column, value) => {
           const before = rows[name].length;

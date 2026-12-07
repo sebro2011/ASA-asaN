@@ -75,7 +75,7 @@ test('.env.example documents variable names without values', async () => {
 });
 
 test('migrations enable RLS on every workspace table', async () => {
-  const sql = await readFile('supabase/migrations/20261105_nova_workspace.sql', 'utf8');
+  const sql = await readFile('supabase/migrations/20261105000000_nova_workspace.sql', 'utf8');
   const tables = [
     'profiles',
     'projects',
@@ -101,7 +101,7 @@ test('migrations enable RLS on every workspace table', async () => {
 });
 
 test('storage policies are scoped to the owner folder', async () => {
-  const sql = await readFile('supabase/migrations/20261105_nova_workspace_storage.sql', 'utf8');
+  const sql = await readFile('supabase/migrations/20261105000001_nova_workspace_storage.sql', 'utf8');
   const policyCount = (sql.match(/create policy knowledge_objects_/g) || []).length;
   assert.equal(policyCount, 4, 'select/insert/update/delete policies');
   assert.equal(

@@ -31,7 +31,7 @@ pg_roles: postgres.rolcreaterole = true, but admin_option on supabase_storage_ad
 `ADMIN OPTION` on that role, so it cannot grant itself membership either. Supabase
 changes these policies through the dashboard (which talks to the storage service),
 not through `postgres` SQL. The definitions in
-`supabase/migrations/20261105_nova_workspace_storage.sql` are correct — they just
+`supabase/migrations/20261105000001_nova_workspace_storage.sql` are correct — they just
 have to be created in a context that owns the table.
 
 ## Finish it in the dashboard (about two minutes)

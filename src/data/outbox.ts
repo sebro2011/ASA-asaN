@@ -11,7 +11,7 @@
  *     is what "last write wins on this device" means;
  *   * rows carry a client-generated primary key, so replaying an entry is an
  *     idempotent upsert rather than a duplicate row;
- *   * the queue is capped (oldest dropped, counted) so it cannot fill storage.
+ *   * the queue rejects overflow without dropping older unsynced edits.
  */
 import type { SyncTable } from './types';
 
@@ -20,6 +20,8 @@ export type OutboxOperation = 'upsert' | 'delete';
 export interface OutboxEntry {
   /** `${table}:${id}` — the dedupe key. */
   key: string;
+  /** Identifies exactly one mutation, not merely the row. */
+  revision: string;
   table: SyncTable;
   id: string;
   operation: OutboxOperation;
@@ -75,13 +77,16 @@ export class Outbox {
 
   private cap: number;
 
-  constructor(storage: StorageLike = defaultStorage(), cap: number = OUTBOX_CAP) {
+  private storageKey: string;
+
+  constructor(storage: StorageLike = defaultStorage(), cap: number = OUTBOX_CAP, accountId?: string) {
     this.storage = storage;
     this.cap = cap;
+    this.storageKey = accountId ? `${OUTBOX_KEY}:${accountId}` : OUTBOX_KEY;
   }
 
   list(): OutboxEntry[] {
-    const raw = this.storage.getItem(OUTBOX_KEY);
+    const raw = this.storage.getItem(this.storageKey);
     if (!raw) return [];
     try {
       const parsed = JSON.parse(raw);
@@ -89,26 +94,16 @@ export class Outbox {
       return parsed.filter(
         (entry): entry is OutboxEntry =>
           !!entry && typeof entry.key === 'string' && typeof entry.id === 'string',
-      );
+      ).map((entry) => ({ ...entry, revision: entry.revision ?? `legacy:${entry.key}` }));
     } catch {
       return [];
     }
   }
 
   private write(entries: OutboxEntry[]): void {
-    try {
-      this.storage.setItem(OUTBOX_KEY, JSON.stringify(entries));
-    } catch {
-      // Quota exceeded: drop the oldest half rather than lose the newest edits.
-      try {
-        this.storage.setItem(
-          OUTBOX_KEY,
-          JSON.stringify(entries.slice(Math.ceil(entries.length / 2))),
-        );
-      } catch {
-        /* nothing more we can do without lying about persistence */
-      }
-    }
+    // Never evict older unsynced work to hide a quota error. Callers must show
+    // that the write was not persisted when storage is blocked or full.
+    this.storage.setItem(this.storageKey, JSON.stringify(entries));
   }
 
   size(): number {
@@ -139,7 +134,7 @@ export class Outbox {
     payload?: Record<string, unknown> | null;
     baseUpdatedAt?: string | null;
     now?: string;
-  }): 'added' | 'replaced' | 'dropped' {
+  }): 'added' | 'replaced' {
     const key = `${input.table}:${input.id}`;
     const entries = this.list();
     const existingIndex = entries.findIndex((entry) => entry.key === key);
@@ -149,6 +144,7 @@ export class Outbox {
       const existing = entries[existingIndex];
       entries[existingIndex] = {
         ...existing,
+        revision: crypto.randomUUID(),
         operation: input.operation,
         payload: input.payload ?? existing.payload,
         // Keep the original base version: it is the server version the local
@@ -165,6 +161,7 @@ export class Outbox {
 
     entries.push({
       key,
+      revision: crypto.randomUUID(),
       table: input.table,
       id: input.id,
       operation: input.operation,
@@ -176,15 +173,9 @@ export class Outbox {
       deadLettered: false,
     });
 
-    let outcome: 'added' | 'dropped' = 'added';
-    if (entries.length > this.cap) {
-      // Drop the oldest still-pending entries; the caller can surface `dropped`.
-      const overflow = entries.length - this.cap;
-      entries.splice(0, overflow);
-      outcome = 'dropped';
-    }
+    if (entries.length > this.cap) throw new Error('OUTBOX_FULL');
     this.write(entries);
-    return outcome;
+    return 'added';
   }
 
   /** Oldest pending entries first. Dead-lettered entries are never retried. */
@@ -194,14 +185,15 @@ export class Outbox {
       .slice(0, limit);
   }
 
-  ack(keys: string[]): void {
-    const dropping = new Set(keys);
-    this.write(this.list().filter((entry) => !dropping.has(entry.key)));
+  ack(entries: Array<Pick<OutboxEntry, 'key' | 'revision'>>): void {
+    this.write(this.list().filter((current) => !entries.some((entry) =>
+      entry.key === current.key && entry.revision === current.revision,
+    )));
   }
 
-  fail(key: string, message: string): { attempts: number; deadLettered: boolean } {
+  fail(key: string, message: string, revision?: string): { attempts: number; deadLettered: boolean } {
     const entries = this.list();
-    const entry = entries.find((candidate) => candidate.key === key);
+    const entry = entries.find((candidate) => candidate.key === key && (!revision || candidate.revision === revision));
     if (!entry) return { attempts: 0, deadLettered: false };
     entry.attempts += 1;
     entry.lastError = message.slice(0, 240);
@@ -211,6 +203,6 @@ export class Outbox {
   }
 
   clear(): void {
-    this.storage.removeItem(OUTBOX_KEY);
+    this.storage.removeItem(this.storageKey);
   }
 }

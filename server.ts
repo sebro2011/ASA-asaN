@@ -1,7 +1,6 @@
+import { isProductionRuntime, assertProductionBuild } from './server/runtimeConfig.ts';
 import express, { type NextFunction, type Request as ExpressRequest, type RequestHandler, type Response as ExpressResponse } from 'express';
-import dotenv from 'dotenv';
 import path from 'path';
-import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { decideCors, parseAllowHosts, platformHosts } from './server/cors.ts';
 import { createRateLimiter } from './server/requestRateLimit.ts';
@@ -24,8 +23,6 @@ import { buildPermissionsPolicy, securityHeaders } from './server/securityHeader
 import { parseTrustProxy } from './server/trustProxy.ts';
 import { classifyServerError, createLogger, resolveRequestId } from './server/observability.ts';
 import pkg from './package.json' with { type: 'json' };
-
-dotenv.config();
 
 const serverLogger = createLogger('server');
 const serverStartedAt = Date.now();
@@ -60,7 +57,7 @@ app.use(express.json({ limit: '256kb' }));
 // Enable CORS for trusted origins only — see server/cors.ts for why an unknown
 // Origin is never answered with 403 (it used to break every Vercel preview).
 // CORS_ORIGINS is a comma-separated list of allowed origins (no trailing slashes).
-const isDev = process.env.NODE_ENV !== 'production';
+const isDev = !isProductionRuntime();
 const corsAllowHosts = parseAllowHosts(process.env.CORS_ORIGINS);
 for (const platformHost of platformHosts(process.env)) corsAllowHosts.add(platformHost);
 
@@ -97,7 +94,7 @@ app.use((req, res, next) => {
 // YouTube embeds, NASA/Gemini imagery and the /ws/live proxy working,
 // while blocking inline execution surprises and clickjacking.
 // ====================================================
-const isSecure = process.env.NODE_ENV === 'production';
+const isSecure = isProductionRuntime();
 
 // Proxy trust (audit M3). Without this, `req.ip` is the platform proxy's address,
 // so every per-IP rate limit becomes one shared bucket for the whole deployment.
@@ -465,15 +462,13 @@ app.use((error: unknown, req: ExpressRequest, res: ExpressResponse, next: NextFu
 
 // Setup Vite middleware in dev or static files in production
 async function startServer() {
-  const isProduction = 
-    process.env.NODE_ENV === 'production' || 
-    process.env.npm_lifecycle_event === 'start' || 
-    (process.env.PORT !== undefined && process.env.PORT !== '3000');
+  const isProduction = isProductionRuntime();
 
   const distPath = path.resolve(__dirname, 'dist');
   const indexHtmlPath = path.resolve(distPath, 'index.html');
 
-  if (isProduction && fs.existsSync(indexHtmlPath)) {
+  if (isProduction) assertProductionBuild(indexHtmlPath);
+  if (isProduction) {
     console.log(`[Production] Serving static build assets from: ${distPath}`);
     app.use(express.static(distPath));
     app.get('*', (req, res) => {
@@ -517,5 +512,8 @@ const isDirectExecution =
   !!process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isDirectExecution) {
-  startServer();
+  startServer().catch(() => {
+    console.error('[Startup] Could not start server. Ensure the production build exists and configuration is valid.');
+    process.exitCode = 1;
+  });
 }

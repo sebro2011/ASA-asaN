@@ -288,7 +288,7 @@ Existing `src/ui/primitives.tsx` (`Button`, `Panel`, `PageHeader`, `DataStateBad
 
 ## 5. Data architecture (Supabase)
 
-### 5.1 Schema — `supabase/migrations/20261105_nova_workspace.sql`
+### 5.1 Schema — `supabase/migrations/20261105000000_nova_workspace.sql`
 
 Idempotent, additive; `supabase/cosmovision.sql` is **not** modified.
 
@@ -485,7 +485,7 @@ src/data/                   client, repositories, types, migration              
 src/explore/                ExploreApp (today's App.tsx), destination registry     ~250
 src/ui/workspace/*          new primitives                                       ~800
 src/styles/themes.css                                                            ~150
-supabase/migrations/20261105_nova_workspace.sql                                  ~350 SQL
+supabase/migrations/20261105000000_nova_workspace.sql                                  ~350 SQL
 api/workspace/config.js · api/workspace/delete-account.js (Vercel adapters)
 ```
 
