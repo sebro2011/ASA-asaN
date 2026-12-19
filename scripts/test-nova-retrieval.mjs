@@ -17,8 +17,8 @@ const record = (id, name, text) => ({
   data: { name, text },
 });
 
-function fakeKnowledgeClient() {
-  const calls = { uploads: [], inserts: [], rpcs: [], removals: [] };
+function fakeKnowledgeClient({ storageRemoveError = null } = {}) {
+  const calls = { uploads: [], inserts: [], rpcs: [], removals: [], deletes: [] };
   return {
     calls,
     storage: {
@@ -30,7 +30,7 @@ function fakeKnowledgeClient() {
           },
           async remove(paths) {
             calls.removals.push({ bucket, paths });
-            return { error: null };
+            return { error: storageRemoveError };
           },
         };
       },
@@ -44,6 +44,14 @@ function fakeKnowledgeClient() {
               return {
                 single: async () => ({ data: { id: 'file-1', ...row }, error: null }),
               };
+            },
+          };
+        },
+        delete() {
+          return {
+            eq: async (key, value) => {
+              calls.deletes.push({ table, key, value });
+              return { error: null };
             },
           };
         },
@@ -67,7 +75,8 @@ test('knowledge uploads index supported text while preserving non-indexable file
   });
 
   assert.equal(indexed.index_status, 'ready');
-  assert.equal(client.calls.inserts[0].row.name, 'moon_notes.md');
+  assert.equal(client.calls.inserts[0].row.name, 'moon notes.md', 'display metadata preserves the original name');
+  assert.match(client.calls.uploads[0].path, /moon_notes\.md$/, 'storage paths still sanitize path segments');
   assert.equal(client.calls.inserts[0].row.extracted_text, 'Moon orbit café');
   assert.equal(client.calls.inserts[0].row.index_status, 'ready');
   assert.equal(client.calls.uploads[0].bucket, 'knowledge');
@@ -80,6 +89,22 @@ test('knowledge uploads index supported text while preserving non-indexable file
   });
   assert.equal(client.calls.inserts[1].row.extracted_text, null);
   assert.equal(client.calls.inserts[1].row.index_status, 'metadata_only');
+});
+
+test('private file deletion removes storage first and preserves metadata on policy failure', async () => {
+  const denied = fakeKnowledgeClient({ storageRemoveError: { code: '42501', message: 'row-level security policy denied' } });
+  const deniedRepo = knowledgeRepo(denied);
+  await assert.rejects(() => deniedRepo.remove('owner-1', 'file-1', 'someone-else/file.txt'));
+  assert.equal(denied.calls.removals.length, 0, 'a foreign path is rejected before storage access');
+
+  await assert.rejects(() => deniedRepo.remove('owner-1', 'file-1', 'owner-1/file.txt'));
+  assert.equal(denied.calls.removals.length, 1);
+  assert.equal(denied.calls.deletes.length, 0, 'metadata remains visible when the object policy rejects deletion');
+
+  const allowed = fakeKnowledgeClient();
+  await knowledgeRepo(allowed).remove('owner-1', 'file-1', 'owner-1/file.txt');
+  assert.deepEqual(allowed.calls.removals[0].paths, ['owner-1/file.txt']);
+  assert.deepEqual(allowed.calls.deletes, [{ table: 'knowledge_files', key: 'id', value: 'file-1' }]);
 });
 
 test('private retrieval calls the owner-scoped RPC with bounded arguments', async () => {

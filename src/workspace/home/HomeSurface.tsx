@@ -217,8 +217,8 @@ export default function HomeSurface() {
   }, [unavailable, thinking]);
 
   /**
-   * Hand the prompt to the chat surface. Guests are welcome: the chat keeps
-   * their thread on this device until they sign in.
+   * Hand the prompt to the account-gated chat route. The queued prompt stays
+   * in session storage while the visitor signs in or creates an account.
    */
   const sendPrompt = useCallback(
     (text: string, level: ThinkingLevel = thinking) => {

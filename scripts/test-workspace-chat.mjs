@@ -605,7 +605,8 @@ test('the composer sends the chosen thinking level, and remembers it', async () 
   }
 });
 
-test('a signed-out reader can chat: threads stay on this device and survive a reload', async () => {
+/** Component-level local-store fallback test; App gates every /chat route by account. */
+test('ChatSurface local-store mode survives reload when mounted standalone', async () => {
   const dom = installDom();
   try {
     stubFetch({

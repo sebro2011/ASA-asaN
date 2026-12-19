@@ -16,7 +16,7 @@ import { lazyWithRetry } from './lib/lazyWithRetry';
 import { useTranslation } from 'react-i18next';
 import { navigate, normalisePath, useNavigate, useRoute, type AppRoute } from './app/router';
 import AppShell from './app/AppShell';
-import { navItemForRoute } from './app/navConfig';
+import { ROUTE_LABEL_KEYS, navItemForRoute } from './app/navConfig';
 import HomeSurface from './workspace/home/HomeSurface';
 import RequireAuth from './auth/RequireAuth';
 import NotFound from './workspace/NotFound';
@@ -45,6 +45,7 @@ const DeepSkyResearchSurface = lazyWithRetry(() => import('./workspace/modules/s
 const ObservingPlanSurface = lazyWithRetry(() => import('./workspace/modules/surfaces').then((m) => ({ default: m.ObservingPlanSurface })));
 const OrbitLabSurface = lazyWithRetry(() => import('./workspace/modules/OrbitLabSurface'));
 const StarLibrarySurface = lazyWithRetry(() => import('./workspace/modules/StarLibrarySurface'));
+const DocumentDetailSurface = lazyWithRetry(() => import('./workspace/documents/DocumentDetailSurface'));
 // The L.I.F.E. engine surface (memory, skills, verification, security, benchmarks).
 const IntelligenceSurface = lazyWithRetry(() => import('./workspace/intelligence/IntelligenceSurface'));
 const RealityLabSurface = lazyWithRetry(() => import('./workspace/reality/RealityLabSurface'));
@@ -135,9 +136,6 @@ function WorkspaceSurface({ route }: { route: AppRoute }) {
   if (route.name === 'notFound') return <NotFound />;
 
   if (route.name === 'chat') {
-    // Chat is open to everyone. Signed-in readers get cloud-synced threads;
-    // signed-out readers get the on-device guest store (see localChat.ts), so a
-    // missing account never blocks the AI surface.
     return (
       <Suspense fallback={<ChatLoading />}>
         <ChatSurface />
@@ -147,11 +145,9 @@ function WorkspaceSurface({ route }: { route: AppRoute }) {
 
   if (route.name === 'search') {
     return (
-      <RequireAuth title={t('wsSearchPageTitle', 'Search your workspace')}>
-        <Suspense fallback={<SurfaceLoading label={t('loadingSearch', 'Loading search…')} />}>
-          <SearchSurface />
-        </Suspense>
-      </RequireAuth>
+      <Suspense fallback={<SurfaceLoading label={t('loadingSearch', 'Loading search…')} />}>
+        <SearchSurface />
+      </Suspense>
     );
   }
 
@@ -173,11 +169,19 @@ function WorkspaceSurface({ route }: { route: AppRoute }) {
 
   if (route.name === 'profile') {
     return (
-      <RequireAuth title={t('wsProfileTitle', 'Profile')}>
-        <Suspense fallback={<SurfaceLoading label={t('loadingProfile', 'Loading profile…')} />}>
-          <ProfileSurface />
-        </Suspense>
-      </RequireAuth>
+      <Suspense fallback={<SurfaceLoading label={t('loadingProfile', 'Loading profile…')} />}>
+        <ProfileSurface />
+      </Suspense>
+    );
+  }
+
+  // Search hits for cloud-backed documents use the detail id. The collection
+  // route remains the device-local Observation Logs module.
+  if (route.name === 'documents' && route.id) {
+    return (
+      <Suspense fallback={<SurfaceLoading label={t('wsDocumentLoading')} />}>
+        <DocumentDetailSurface documentId={route.id} />
+      </Suspense>
     );
   }
 
@@ -196,6 +200,7 @@ function WorkspaceSurface({ route }: { route: AppRoute }) {
 
 export default function App() {
   const route = useRoute();
+  const { t } = useTranslation();
 
   // Retired URLs keep working, but not as second addresses: each is rewritten
   // once so the address bar agrees with the canonical destination.
@@ -221,7 +226,11 @@ export default function App() {
   if (route.name === 'home') return <ExploreSurface route={{ ...route, tab: 'home' }} />;
   if (route.name === 'explore') return <ExploreSurface route={route} />;
 
-  return (
+  const titleKey =
+    route.name === 'chat' && route.mode === 'forge'
+      ? 'hfTitle'
+      : ROUTE_LABEL_KEYS[route.name] ?? navItemForRoute(route.name)?.labelKey;
+  const workspace = (
     <AppShell route={route}>
       <ErrorBoundary
         name={`WorkspaceSurface:${route.name}`}
@@ -232,5 +241,24 @@ export default function App() {
         <WorkspaceSurface route={route} />
       </ErrorBoundary>
     </AppShell>
+  );
+
+  // COSMORA/Explore stays public; every route in the NOVA workspace shell
+  // requires an account. Gate the shell itself so signed-out visitors cannot
+  // enter modules, navigate around the auth panel, or see workspace chrome.
+  return (
+    <ErrorBoundary
+      name={`WorkspaceAccess:${route.name}`}
+      resetKey={route.path}
+      maxRetries={2}
+      fallbackRender={(context) => <SurfaceErrorFallback context={context} tone="workspace" />}
+    >
+      <RequireAuth
+        title={t(titleKey ?? 'wsNotFoundTitle')}
+        notice={t('wsWorkspaceAccountRequired')}
+      >
+        {workspace}
+      </RequireAuth>
+    </ErrorBoundary>
   );
 }

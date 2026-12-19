@@ -29,7 +29,7 @@ import {
   type CloudConfigReason,
 } from '../data/config';
 import { getCloudClient } from '../data/supabaseClient';
-import { Outbox, defaultStorage, type StorageLike } from '../data/outbox';
+import { OUTBOX_CHANGED_EVENT, OUTBOX_KEY, Outbox, defaultStorage, type StorageLike } from '../data/outbox';
 import { SyncEngine } from '../data/sync';
 import {
   conversationRepo,
@@ -84,6 +84,8 @@ export interface AuthContextValue {
   status: AuthStatus;
   /** The live client, or null when the cloud is unconfigured/signed out. */
   client: SupabaseClient | null;
+  /** Account-scoped queue used by repository writes and the sync engine. */
+  outbox: Outbox;
   config: CloudConfig | null;
   reason: CloudConfigReason | null;
   user: AuthUser | null;
@@ -138,6 +140,7 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
   const [migration, setMigration] = useState<MigrationMarker | null>(null);
 
   const engineRef = useRef<SyncEngine | null>(null);
+  const flushRef = useRef<() => Promise<void>>(async () => {});
   const mountedRef = useRef(true);
   const profileRef = useRef<ProfileRow | null>(null);
 
@@ -174,24 +177,27 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
       setUser(nextUser);
       setStatus('signed-in');
 
-      const repo = profileRepo(activeClient);
+      const repo = profileRepo(activeClient, {
+        outbox,
+        ownerId: nextUser.id,
+        onQueued: () => flushRef.current(),
+      });
       try {
         let row = await repo.get(nextUser.id);
         if (!row) {
-          // The DB trigger creates the row; if it was skipped (for example a user
-          // created before the migration) create the minimal row here.
-          await activeClient.from('profiles').insert({ id: nextUser.id });
-          row = await repo.get(nextUser.id);
+          // The DB trigger normally creates this row. Keep the repair idempotent
+          // and queue it if the account is temporarily offline.
+          row = await repo.create(nextUser.id);
         }
         if (!mountedRef.current) return;
         setProfile(row);
 
         // Device preferences win, but they should survive onto other devices.
-        if (row) {
-          const diff = preferenceDiff(readDevicePreferences(store), row);
-          if (Object.keys(diff).length > 0) {
-            const updated = await repo.update(nextUser.id, diff);
-            if (mountedRef.current && updated) setProfile(updated);
+        const diff = preferenceDiff(readDevicePreferences(store), row);
+        if (Object.keys(diff).length > 0) {
+          const updated = await repo.update(nextUser.id, diff, row.updated_at);
+          if (mountedRef.current) {
+            setProfile(updated ?? { ...row, ...diff, updated_at: new Date().toISOString() });
           }
         }
       } catch {
@@ -199,7 +205,7 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
         if (mountedRef.current) setProfile(null);
       }
     },
-    [store],
+    [outbox, store],
   );
 
   // Bumped by `retryConnection()` so a failed probe is never cached for the session.
@@ -272,12 +278,28 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
   /* ---------------------------------------------------------------- sync */
 
   const refreshPending = useCallback(() => {
-    const pending = outbox.pending();
+    const pending = user?.id
+      ? outbox.pending(user.id)
+      : { upserts: 0, updates: 0, deletes: 0, dead: 0 };
     setSync((current) => ({
       ...current,
-      pending: pending.upserts + pending.deletes,
+      pending: pending.upserts + pending.updates + pending.deletes + pending.dead,
     }));
-  }, [outbox]);
+  }, [outbox, user?.id]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onOutboxChanged = () => refreshPending();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === OUTBOX_KEY) refreshPending();
+    };
+    window.addEventListener(OUTBOX_CHANGED_EVENT, onOutboxChanged);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(OUTBOX_CHANGED_EVENT, onOutboxChanged);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, [refreshPending]);
 
   const flush = useCallback(async () => {
     const engine = engineRef.current;
@@ -286,7 +308,7 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
       return;
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      setSync((current) => ({ ...current, status: 'offline', pending: outbox.size() }));
+      setSync((current) => ({ ...current, status: 'offline', pending: user?.id ? outbox.size(user.id) : 0 }));
       return;
     }
 
@@ -301,7 +323,8 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
       lastSyncedAt:
         summary.pushed > 0 ? new Date().toISOString() : current.lastSyncedAt,
     }));
-  }, [outbox]);
+  }, [outbox, user?.id]);
+  flushRef.current = flush;
 
   useEffect(() => {
     if (!client || !user) {
@@ -312,6 +335,7 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
 
     engineRef.current = new SyncEngine({
       outbox,
+      userId: user.id,
       transport: createSupabaseTransport(client),
       onEvent: () => {
         /* events are summarised in SyncState; individual entries stay internal */
@@ -330,7 +354,7 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
 
     const onOnline = () => void flush();
     const onOffline = () =>
-      setSync((current) => ({ ...current, status: 'offline', pending: outbox.size() }));
+      setSync((current) => ({ ...current, status: 'offline', pending: user?.id ? outbox.size(user.id) : 0 }));
     const onFocus = () => void flush();
     const onVisibility = () => {
       if (document.visibilityState === 'visible') void flush();
@@ -346,7 +370,7 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [flush, outbox]);
+  }, [flush, outbox, user?.id]);
 
   // Local thread + migration marker are read after hydration so SSR/first paint
   // never touches storage.
@@ -447,8 +471,21 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
       const activeClient = requireClient();
       if (!activeClient || !user) return { ok: false, code: 'session-missing' };
       try {
-        const updated = await profileRepo(activeClient).update(user.id, patch);
-        if (mountedRef.current && updated) setProfile(updated);
+        const currentProfile = profileRef.current;
+        const repo = profileRepo(activeClient, {
+          outbox,
+          ownerId: user.id,
+          onQueued: flush,
+        });
+        const updated = await repo.update(user.id, patch, currentProfile?.updated_at);
+        if (mountedRef.current) {
+          setProfile(
+            updated ??
+              (currentProfile
+                ? { ...currentProfile, ...patch, updated_at: new Date().toISOString() }
+                : null),
+          );
+        }
         return { ok: true };
       } catch (error) {
         const mapped = toRepositoryError(error);
@@ -458,32 +495,27 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
         };
       }
     },
-    [requireClient, user],
+    [flush, outbox, requireClient, user],
   );
 
   const importLocalThread = useCallback(async (): Promise<LegacyImportResult | { status: 'unavailable' }> => {
     const activeClient = requireClient();
     if (!activeClient || !user) return { status: 'unavailable' };
 
-    const conversations = conversationRepo(activeClient);
-    const messages = messageRepo(activeClient);
+    const repositoryWrites = { outbox, ownerId: user.id, onQueued: flush };
+    const conversations = conversationRepo(activeClient, repositoryWrites);
+    const messages = messageRepo(activeClient, repositoryWrites);
 
     const deps = createBrowserDeps({
       storage: store,
       async ensureConversation({ id, title, lastMessageAt }) {
         const existing = await conversations.get(id);
         if (existing) {
-          if (existing.title !== title) await conversations.update(id, { title });
+          if (existing.title !== title) await conversations.update(id, { title }, existing.updated_at);
           return;
         }
-        // Insert with the client-generated id so retries are idempotent.
-        const { error } = await activeClient.from('conversations').insert({
-          id,
-          user_id: user.id,
-          title,
-          last_message_at: lastMessageAt,
-        });
-        if (error && !/duplicate key/i.test(error.message)) throw toRepositoryError(error);
+        // Insert with the client-generated id so queued/replayed imports are idempotent.
+        await conversations.create(user.id, { id, title, lastMessageAt });
       },
       async insertMessages(conversationId, list) {
         // Skip messages that already exist (retry after a partial failure).
@@ -506,7 +538,7 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
     setLocalThreadMessages(localThreadCount(store));
     void flush();
     return result;
-  }, [flush, readMarker, requireClient, store, user]);
+  }, [flush, outbox, readMarker, requireClient, store, user]);
 
   const removeLocalThread = useCallback(() => {
     try {
@@ -532,9 +564,9 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
     if (!activeClient || !user) return { ok: false, code: 'session-missing' };
     try {
       await deleteMyWorkspaceData(activeClient);
-      outbox.clear();
-      setSync((current) => ({ ...current, pending: 0 }));
-      return { ok: true };
+      const queueCleared = outbox.clear(user.id);
+      setSync((current) => ({ ...current, pending: outbox.size(user.id) }));
+      return queueCleared ? { ok: true } : { ok: false, code: 'unknown' };
     } catch {
       return { ok: false, code: 'unknown' };
     }
@@ -548,6 +580,7 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
     () => ({
       status,
       client,
+      outbox,
       config,
       reason: config && !config.enabled ? config.reason : null,
       user,
@@ -573,6 +606,7 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
     [
       status,
       client,
+      outbox,
       config,
       user,
       profile,

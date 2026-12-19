@@ -1,9 +1,10 @@
 /**
- * Route guard for surfaces that render user-owned data.
+ * Gate the NOVA Workspace until a real account session exists.
  *
- * Never redirects: a redirect loop is worse than an honest panel, and the URL the
- * user asked for stays shareable/refreshable. Three states only — loading,
- * sign-in (or unconfigured), and children.
+ * App wraps the entire workspace shell with this guard, so even local modules
+ * share the same account requirement. Public COSMORA/Explore routes do not use
+ * it. Never redirects: the requested workspace URL stays in place while the
+ * visitor signs in or creates an account. States: loading, auth panel, children.
  */
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';

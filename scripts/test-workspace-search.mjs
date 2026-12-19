@@ -40,10 +40,24 @@ const ROWS = [
     rank: 0.3,
     created_at: '2026-01-30T10:00:00.000Z',
   },
+  {
+    kind: 'knowledge',
+    id: 'file-1',
+    conversation_id: null,
+    title: 'Crew radiation notes.md',
+    snippet: 'private source excerpt',
+    rank: 0.2,
+    created_at: '2026-01-29T10:00:00.000Z',
+  },
 ];
 
-function createFakeClient({ signedIn = true, responses = [{ data: ROWS, error: null }] } = {}) {
+function createFakeClient({
+  signedIn = true,
+  responses = [{ data: ROWS, error: null }],
+  documentResponse = { data: null, error: null },
+} = {}) {
   const calls = [];
+  const documentReads = [];
   let index = 0;
 
   const client = {
@@ -64,11 +78,22 @@ function createFakeClient({ signedIn = true, responses = [{ data: ROWS, error: n
       updateUser: async () => ({ error: null }),
       resend: async () => ({ error: null }),
     },
-    from: () => ({
+    from: (table) => ({
       select: () => {
+        let selectedId = null;
         const chain = {
-          eq: () => chain,
-          maybeSingle: async () => ({ data: null, error: null }),
+          eq: (key, value) => {
+            if (table === 'documents' && key === 'id') selectedId = value;
+            return chain;
+          },
+          is: () => chain,
+          maybeSingle: async () => {
+            if (table === 'documents') {
+              documentReads.push(selectedId);
+              return documentResponse;
+            }
+            return { data: null, error: null };
+          },
           single: async () => ({ data: null, error: null }),
         };
         return chain;
@@ -93,7 +118,7 @@ function createFakeClient({ signedIn = true, responses = [{ data: ROWS, error: n
     storage: { from: () => ({ upload: async () => ({ error: null }), remove: async () => ({ error: null }) }) },
   };
 
-  return { client, calls };
+  return { client, calls, documentReads };
 }
 
 function installDom(search = '') {
@@ -204,6 +229,56 @@ async function mountSearch({ client }) {
   };
 }
 
+async function mountDocumentDetail({ client, documentId }) {
+  const React = (await import('react')).default;
+  const { act } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  const { I18nextProvider } = await import('react-i18next');
+  const { RouterProvider } = await import('../src/app/router.tsx');
+  const { AuthProvider } = await import('../src/auth/AuthProvider.tsx');
+  const { default: DocumentDetailSurface } = await import('../src/workspace/documents/DocumentDetailSurface.tsx');
+  const { default: i18n } = await import('../src/i18n.ts');
+
+  await i18n.changeLanguage('en');
+  window.localStorage.clear();
+  const root = createRoot(document.getElementById('root'));
+  await act(async () => {
+    root.render(
+      React.createElement(
+        I18nextProvider,
+        { i18n },
+        React.createElement(
+          RouterProvider,
+          null,
+          React.createElement(
+            AuthProvider,
+            { createClient: async () => client },
+            React.createElement(DocumentDetailSurface, { documentId }),
+          ),
+        ),
+      ),
+    );
+  });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+  });
+
+  return {
+    act,
+    text: () => document.body.textContent || '',
+    settle: async (ms = 60) => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, ms));
+      });
+    },
+    unmount: async () => {
+      await act(async () => {
+        root.unmount();
+      });
+    },
+  };
+}
+
 function setInputValue(act, input, value) {
   const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
   return act(async () => {
@@ -249,10 +324,13 @@ test('typing debounces into one RPC call and renders the database order', async 
     assert.deepEqual(calls[0], { name: 'nova_search', args: { query: 'radiation', match_limit: 30 } });
 
     const items = [...document.querySelectorAll('ul[aria-label="Search results"] li')];
-    assert.equal(items.length, 3);
+    assert.equal(items.length, 4);
     assert.match(items[0].textContent, /Message/);
     assert.match(items[1].textContent, /Document/);
+    assert.equal(items[1].querySelector('a')?.getAttribute('href'), '/documents/doc-1', 'cloud document hit opens its detail route');
     assert.match(items[2].textContent, /Conversation/);
+    assert.match(items[3].textContent, /Star Library source/);
+    assert.equal(items[3].querySelector('a')?.getAttribute('href'), '/knowledge', 'private knowledge hit opens its live library');
 
     // ts_headline markers become real <mark> elements, not literal text.
     assert.equal(document.querySelectorAll('mark').length, 2);
@@ -262,7 +340,7 @@ test('typing debounces into one RPC call and renders the database order', async 
     assert.equal(document.querySelector('img'), null);
     assert.match(app.text(), /<img src=x onerror=alert\(1\)>/);
 
-    assert.match(app.text(), /3 match\(es\)/);
+    assert.match(app.text(), /4 match\(es\)/);
     await app.unmount();
   } finally {
     dom.window.close();
@@ -280,10 +358,10 @@ test('scope chips filter the list without another query', async () => {
     assert.equal(calls.length, 1);
 
     const chip = [...document.querySelectorAll('button')].find((node) =>
-      (node.textContent || '').startsWith('Observation Logs'),
+      (node.textContent || '').startsWith('Documents'),
     );
     assert.ok(chip, 'documents chip rendered with a count');
-    assert.match(chip.textContent, /Observation Logs 1/);
+    assert.match(chip.textContent, /Documents 1/);
 
     await app.act(async () => {
       chip.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
@@ -293,6 +371,20 @@ test('scope chips filter the list without another query', async () => {
     assert.equal(items.length, 1);
     assert.match(items[0].textContent, /Document/);
     assert.equal(chip.getAttribute('aria-pressed'), 'true');
+
+    const knowledgeChip = [...document.querySelectorAll('button')].find((node) =>
+      (node.textContent || '').startsWith('Star Library'),
+    );
+    assert.ok(knowledgeChip, 'knowledge scope is offered');
+    assert.match(knowledgeChip.textContent, /Star Library 1/);
+    await app.act(async () => {
+      knowledgeChip.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    });
+    const knowledgeItems = [...document.querySelectorAll('ul[aria-label="Search results"] li')];
+    assert.equal(knowledgeItems.length, 1);
+    assert.match(knowledgeItems[0].textContent, /Star Library source/);
+    assert.equal(knowledgeItems[0].querySelector('a')?.getAttribute('href'), '/knowledge');
+
     assert.equal(calls.length, 1, 'filtering is local');
     await app.unmount();
   } finally {
@@ -324,14 +416,14 @@ test('a failed query shows an error with a retry that recovers', async () => {
 
     assert.equal(calls.length, 2);
     assert.equal(document.querySelector('[role="alert"]'), null);
-    assert.equal(document.querySelectorAll('ul[aria-label="Search results"] li').length, 3);
+    assert.equal(document.querySelectorAll('ul[aria-label="Search results"] li').length, 4);
     await app.unmount();
   } finally {
     dom.window.close();
   }
 });
 
-test('document hits stay local-only, chat hits navigate to the thread', async () => {
+test('cloud document hits open their detail route, and chat hits open the thread', async () => {
   const dom = installDom();
   try {
     const { client } = createFakeClient();
@@ -342,21 +434,56 @@ test('document hits stay local-only, chat hits navigate to the thread', async ()
 
     const items = [...document.querySelectorAll('ul[aria-label="Search results"] li')];
     assert.equal(items[0].querySelector('a').getAttribute('href'), '/chat/conv-1');
-    assert.equal(items[1].querySelector('a'), null, 'no dead link: logs live on the device, not in search');
-    assert.match(items[1].textContent, /Observation logs are saved on this device/);
+    assert.equal(items[1].querySelector('a')?.getAttribute('href'), '/documents/doc-1');
+    assert.doesNotMatch(items[1].textContent, /Observation logs are saved on this device/);
 
-    // Keyboard: ArrowDown moves to the document row, ArrowUp back, Enter opens.
+    // Keyboard: ArrowDown moves to the document row, and Enter opens its detail.
     const input = searchInput();
     await app.act(async () => {
       input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     });
     await app.act(async () => {
-      input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-    });
-    await app.act(async () => {
       input.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     });
+    assert.equal(window.location.pathname, '/documents/doc-1');
+
+    // The conversation link still opens its owning thread.
+    await app.act(async () => {
+      items[0].querySelector('a').dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
+    });
     assert.equal(window.location.pathname, '/chat/conv-1');
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('document detail loads the owner-scoped row and treats its content as text', async () => {
+  const dom = installDom();
+  try {
+    const documentRow = {
+      id: 'doc-1',
+      user_id: 'user-1',
+      project_id: null,
+      kind: 'document',
+      title: 'Radiation notes',
+      content: 'Crew shielding notes <img src=x onerror=alert(1)>',
+      language: 'en',
+      metadata: {},
+      pinned: false,
+      deleted_at: null,
+      created_at: '2026-02-02T10:00:00.000Z',
+      updated_at: '2026-02-03T10:00:00.000Z',
+    };
+    const { client, documentReads } = createFakeClient({ documentResponse: { data: documentRow, error: null } });
+    const app = await mountDocumentDetail({ client, documentId: 'doc-1' });
+    await app.settle();
+
+    assert.deepEqual(documentReads, ['doc-1'], 'the repository fetch uses the route id');
+    assert.match(app.text(), /Radiation notes/);
+    assert.match(app.text(), /Crew shielding notes <img src=x onerror=alert\(1\)>/);
+    assert.equal(document.querySelector('img'), null, 'stored content is rendered as text, never HTML');
+    assert.equal(document.querySelector('script'), null);
     await app.unmount();
   } finally {
     dom.window.close();

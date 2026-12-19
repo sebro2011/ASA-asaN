@@ -3,6 +3,76 @@
 Newest first. Every entry states what changed, which files, and how it was verified.
 Nothing here is a plan; if it was not executed it is not listed.
 
+## 2026-12-18 — NOVA Workspace: cloud library, search, document route and account gate (branch `arena/7f52dc5d-asa-asan`)
+
+### What changed
+
+- `src/workspace/modules/StarLibrarySurface.tsx` now keeps device sources local
+  and makes private cloud upload an explicit, separate action. Signed-in users
+  can list, upload and remove owner-scoped knowledge files; failed uploads do
+  not mutate the device copy. Cloud source prompts opt the next chat into saved
+  source retrieval once, through `pendingPrompt.ts` and `ChatSurface.tsx`.
+- `src/data/repositories.ts` now preserves a cleaned original filename for
+  display while keeping the object key sanitized. Cloud removal checks Storage
+  deletion before removing its metadata row, so a denied delete stays visible.
+- `SearchSurface.tsx`/`searchClient.ts` now include private knowledge results and
+  the Star Library scope. Cloud document results link to a new read-only
+  `/documents/:id` detail surface; `documentRepo.get()` applies the deleted-row
+  filter and RLS remains the owner boundary. Document content is rendered as
+  text, not HTML. Device-local Observation Logs remain separate and are not
+  indexed.
+- English, Sinhala and Tamil copy was aligned for the cloud library, search and
+  document-detail states. Regression tests cover one-shot prompt hand-off,
+  explicit upload, owner-folder paths, private retrieval opt-in, safe document
+  rendering and removal failures.
+- The account requirement is now enforced around the entire NOVA AppShell, not
+  just Chat/Search/Profile: every workspace route (including detail routes,
+  Settings and modules) shows the sign-in/create-account gate before rendering
+  workspace chrome or data. The COSMORA public front door and Explore routes stay
+  public. The gate itself does not redirect away from the requested route, and
+  Home's queued prompt remains in session storage until Chat opens; its required-
+  account notice is translated in English, Sinhala and Tamil.
+- The existing `20261107_nova_knowledge_rag.sql` migration was applied to live
+  Supabase as `nova_knowledge_rag` (ledger version `20261219094431`); the exact
+  deployed SQL is preserved at `supabase/migrations/20261219094431_nova_knowledge_rag.sql`.
+  It adds bounded private chunks, an owner-scoped retrieval RPC and knowledge
+  search. At application time the live project had **0 knowledge files**; the
+  migration created no user-file content. Live checks confirmed the chunk table,
+  trigger, retrieval function and authenticated-only chunk SELECT policy.
+- A live no-match RPC probe then exposed a PostgreSQL `ESCAPE` error: with
+  `standard_conforming_strings=on`, the original backslash literal was two
+  characters, but `LIKE ... ESCAPE` accepts exactly one. Both retrieval/search
+  fallbacks now use `!` as the explicit wildcard escape marker. The corrective
+  migration `20261219094822_nova_search_wildcard_escape.sql` was applied to
+  Supabase as `nova_search_wildcard_escape`; live checks show both RPCs remain
+  `SECURITY INVOKER`, are executable only by `authenticated`, and both no-match
+  calls complete. The original migration sources were corrected too, and the
+  PGlite suite now applies the corrective migration idempotently.
+
+### Verification and remaining boundary
+
+- `npm run test:workspace` — passed (includes SQL/RLS PGlite coverage, sync tests,
+  prompt/search/module tests, document-reader checks, and the route-level required-
+  account matrix with the public Explore exception).
+- `npx tsc --noEmit --pretty false` — passed.
+- `npm run build` — passed; PWA check passed with 129 precached entries. The
+  existing >500 kB chunk warning remains.
+- Live `storage.objects` still has **zero policies**. A Storage-policy migration
+  attempt was rejected with `42501: must be owner of table objects` and rolled
+  back; the private bucket and policies were not changed. The cloud upload path
+  therefore remains blocked until the four owner-folder policies in
+  `docs/nova/STORAGE_POLICIES_DASHBOARD.md` are created in Supabase Storage.
+- Repository mutations now enqueue durable, owner-scoped work before cloud
+  requests. Profiles, conversations, messages, projects, documents, tasks,
+  knowledge-file metadata and append-only document revisions use replay-safe
+  upsert/patch/insert/delete operations; repository network failures retain the
+  queued operation and trigger a sync attempt. The sync engine drains only the
+  active account's entries, and partial updates preserve untouched cloud fields.
+  Storage binaries themselves are not queued: metadata is queued only after the
+  private object upload succeeds. Sync tests cover offline persistence, account
+  isolation, patch replay/conflicts, and repository-level queue callsites.
+- No Vercel deployment or browser-to-Supabase upload test was performed.
+
 ## 2026-12-02 — Hands-off updates: COSMORA refreshes itself when a deploy goes live (branch `arena/d660932e-asa-asan`)
 
 Follow-up to the stale-shell incident: the recovery path existed for a BROKEN

@@ -2,13 +2,17 @@
  * Data hooks for the chat surface (Phase 3D-1).
  *
  * Everything goes through the typed repositories from Phase 3B, so RLS is the
- * enforcement layer and the row shapes match the SQL exactly. Writes are
- * best-effort: when a write fails (offline, quota) the UI keeps the message and
- * marks it as not saved rather than pretending it was persisted.
+ * enforcement layer and the row shapes match the SQL exactly. Cloud mutations
+ * are queued before the request; retryable network failures stay in the durable
+ * account-scoped outbox, while permanent failures remain marked unsaved.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { conversationRepo, messageRepo } from '../../data/repositories';
+import {
+  conversationRepo,
+  messageRepo,
+  type RepositoryWriteOptions,
+} from '../../data/repositories';
 import type { ConversationRow, MessageRow } from '../../data/types';
 import {
   appendLocalMessage,
@@ -53,12 +57,19 @@ export interface ConversationActions {
   restore(id: string): Promise<void>;
 }
 
-export function useConversations(client: SupabaseClient | null, userId: string | null) {
+export function useConversations(
+  client: SupabaseClient | null,
+  userId: string | null,
+  writeOptions: RepositoryWriteOptions = {},
+) {
   const [items, setItems] = useState<ConversationRow[]>([]);
   const [state, setState] = useState<LoadState>('idle');
   const [error, setError] = useState<string | null>(null);
 
-  const repo = useMemo(() => (client ? conversationRepo(client) : null), [client]);
+  const repo = useMemo(
+    () => (client ? conversationRepo(client, writeOptions) : null),
+    [client, writeOptions],
+  );
   const localOnly = useLocalOnlyPreference();
   /**
    * Device store when there is no cloud session (signed out, or no Supabase on
@@ -125,32 +136,38 @@ export function useConversations(client: SupabaseClient | null, userId: string |
       },
       async rename(id, title) {
         const next = title.trim().slice(0, 160) || 'New conversation';
+        const baseUpdatedAt = items.find((item) => item.id === id)?.updated_at;
         patchLocal(id, { title: next });
         if (local) updateLocalConversation(id, { title: next });
-        else if (repo) await repo.update(id, { title: next });
+        else if (repo) await repo.update(id, { title: next }, baseUpdatedAt);
       },
       async setPinned(id, pinned) {
+        const baseUpdatedAt = items.find((item) => item.id === id)?.updated_at;
         patchLocal(id, { pinned });
         if (local) updateLocalConversation(id, { pinned });
-        else if (repo) await repo.update(id, { pinned });
+        else if (repo) await repo.update(id, { pinned }, baseUpdatedAt);
       },
       async setArchived(id, archived) {
+        const baseUpdatedAt = items.find((item) => item.id === id)?.updated_at;
         patchLocal(id, { archived });
         if (local) updateLocalConversation(id, { archived });
-        else if (repo) await repo.update(id, { archived });
+        else if (repo) await repo.update(id, { archived }, baseUpdatedAt);
       },
       async remove(id) {
-        patchLocal(id, { deleted_at: new Date().toISOString() });
-        if (local) updateLocalConversation(id, { deleted_at: new Date().toISOString() });
-        else if (repo) await repo.softDelete(id);
+        const baseUpdatedAt = items.find((item) => item.id === id)?.updated_at;
+        const deletedAt = new Date().toISOString();
+        patchLocal(id, { deleted_at: deletedAt });
+        if (local) updateLocalConversation(id, { deleted_at: deletedAt });
+        else if (repo) await repo.softDelete(id, baseUpdatedAt);
       },
       async restore(id) {
+        const baseUpdatedAt = items.find((item) => item.id === id)?.updated_at;
         patchLocal(id, { deleted_at: null });
         if (local) updateLocalConversation(id, { deleted_at: null });
-        else if (repo) await repo.update(id, { deleted_at: null });
+        else if (repo) await repo.update(id, { deleted_at: null }, baseUpdatedAt);
       },
     }),
-    [repo, userId, local, reload, patchLocal],
+    [repo, userId, local, reload, patchLocal, items],
   );
 
   return { items, state, error, ...actions };
@@ -174,13 +191,21 @@ export interface ThreadActions {
   remove(id: string): Promise<void>;
 }
 
-export function useThread(client: SupabaseClient | null, userId: string | null, conversationId: string | null) {
+export function useThread(
+  client: SupabaseClient | null,
+  userId: string | null,
+  conversationId: string | null,
+  writeOptions: RepositoryWriteOptions = {},
+) {
   const [messages, setMessages] = useState<MessageRow[]>([]);
   const [state, setState] = useState<LoadState>('idle');
   const [error, setError] = useState<string | null>(null);
   const [unsaved, setUnsaved] = useState<string[]>([]);
 
-  const repo = useMemo(() => (client ? messageRepo(client) : null), [client]);
+  const repo = useMemo(
+    () => (client ? messageRepo(client, writeOptions) : null),
+    [client, writeOptions],
+  );
   const localOnly = useLocalOnlyPreference();
   const local = !repo || !userId || localOnly;
   const mounted = useRef(true);
@@ -298,8 +323,8 @@ export function useThread(client: SupabaseClient | null, userId: string | null, 
 
   /**
    * Drop a message. The local list is updated first so the UI never lags behind
-   * the click; a failed delete leaves the row out of the transcript for this
-   * session and the next reload restores it — the safer of the two failures.
+   * the click; retryable network failures stay in the outbox, while a permanent
+   * delete failure leaves the server row to return on the next reload.
    */
   const remove = useCallback(
     async (id: string) => {
@@ -309,13 +334,13 @@ export function useThread(client: SupabaseClient | null, userId: string | null, 
         removeLocalMessage(id);
       } else if (repo && userId) {
         try {
-          await repo.remove(id);
+          await repo.remove(id, messages.find((message) => message.id === id)?.updated_at);
         } catch {
           /* offline: the row survives on the server and returns on reload */
         }
       }
     },
-    [repo, local, userId],
+    [repo, local, userId, messages],
   );
 
   return { messages, state, error, unsaved, reload, append, markUnsaved, remove };

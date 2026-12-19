@@ -481,7 +481,7 @@ test('sending from Home queues the prompt and opens the chat', async () => {
   }
 });
 
-test('a signed-out visitor is not blocked from the AI surface', async () => {
+test('a signed-out visitor keeps the home prompt for the required account step', async () => {
   const dom = installDom();
   try {
     stubFetch();
@@ -500,7 +500,7 @@ test('a signed-out visitor is not blocked from the AI surface', async () => {
     });
     await settle(app.act, 60);
 
-    // No sign-in detour: the guest lands in the chat workspace with the prompt.
+    // The sign-in gate keeps the requested route, and the queued prompt survives until authentication.
     assert.equal(window.location.pathname, '/chat');
     assert.equal(window.sessionStorage.getItem('nova_pending_prompt'), 'Explain the Moon phases');
     await app.unmount();
@@ -554,12 +554,20 @@ test('a pending prompt is delivered exactly once', async () => {
   const dom = installDom();
   try {
     window.sessionStorage.clear();
-    const { queuePrompt, takePrompt } = await import('../src/workspace/chat/pendingPrompt.ts');
+    const { queuePrompt, takePrompt, queueSavedSources, takeSavedSources } = await import('../src/workspace/chat/pendingPrompt.ts');
     assert.equal(takePrompt(), null);
     assert.equal(queuePrompt('   '), false, 'blank prompts are refused');
+    assert.equal(queueSavedSources(true), true);
     assert.equal(queuePrompt('  Summarise this  '), true);
+    assert.equal(takeSavedSources(), false, 'a normal prompt clears stale source opt-in');
     assert.equal(takePrompt(), 'Summarise this');
     assert.equal(takePrompt(), null, 'a reload cannot replay the prompt');
+
+    assert.equal(queuePrompt('Use my private library'), true);
+    assert.equal(queueSavedSources(true), true);
+    assert.equal(takePrompt(), 'Use my private library');
+    assert.equal(takeSavedSources(), true, 'library retrieval opt-in follows its prompt once');
+    assert.equal(takeSavedSources(), false, 'the source opt-in is consumed exactly once');
   } finally {
     dom.window.close();
   }
