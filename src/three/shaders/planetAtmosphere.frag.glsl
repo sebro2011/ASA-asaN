@@ -26,7 +26,7 @@ void main() {
 
   float sunDot = dot(normal, sunDir);
   float sunPresence = smoothstep(-0.40, 0.52, sunDot);
-  float terminatorBand = exp(-pow((sunDot + 0.04) * 4.5, 2.0));
+  float terminatorBand = exp(-pow(abs((sunDot + 0.04) * 4.5), 2.0));
 
   vec3 litColor = mix(uDayColor, uHorizonColor, cosmoraSaturate(backFacing * 1.9 + terminatorBand * 0.35));
   vec3 tint = mix(uNightColor, litColor, sunPresence);

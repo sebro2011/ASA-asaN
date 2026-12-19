@@ -237,9 +237,9 @@ const MarsModel = memo(function MarsModel({
         <meshStandardMaterial
           map={marsMap}
           bumpMap={marsMap}
-          bumpScale={0.045}
+          bumpScale={0.022}
           roughness={0.86}
-          metalness={0.04}
+          metalness={0}
           wireframe={wireframe}
         />
       </mesh>
@@ -294,11 +294,11 @@ const MoonModel = memo(function MoonModel({
           <sphereGeometry args={[2.4, sphereSegments, sphereSegments]} />
           <meshStandardMaterial
             map={moonMap}
-            bumpMap={moonMap || lunarTextures.bumpMap}
-            bumpScale={0.068}
+            bumpMap={moonMap === lunarTextures.albedoMap ? lunarTextures.bumpMap : moonMap}
+            bumpScale={0.032}
             color="#f4f6fa"
             roughness={0.94}
-            metalness={0.01}
+            metalness={0}
             wireframe={wireframe}
           />
         </mesh>
@@ -379,7 +379,7 @@ const JWSTModel = memo(function JWSTModel({
     const shieldGeo = buildSpaceLabSunshieldGeometry(3.25, 4.85, 4.35, 0.15);
 
     const goldMat = new THREE.MeshPhysicalMaterial({
-      color: '#f7be38',
+      color: '#ffd78a',
       metalness: 0.98,
       roughness: 0.07,
       clearcoat: 0.95,
@@ -673,7 +673,7 @@ function SpaceLab3D({ lang = 'en' }) {
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-[720px] sm:h-[800px] rounded-3xl overflow-hidden border border-cyan-500/30 bg-abyss shadow-2xl flex flex-col justify-between selection:bg-cyan-500/30"
+      className="relative w-full h-[720px] sm:h-[800px] rounded-3xl overflow-hidden cosmora-viewer border border-cyan-500/30 bg-abyss shadow-2xl flex flex-col justify-between selection:bg-cyan-500/30"
     >
       {/* 3D WebGL Canvas */}
       <div className="absolute inset-0 z-0">

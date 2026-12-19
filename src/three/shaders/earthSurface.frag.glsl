@@ -3,6 +3,7 @@
 // normal, and ocean specular-mask textures.
 // Composed with `common.glsl` (provides cosmoraSaturate, cosmoraFresnel, cosmoraTerminator).
 
+uniform mat4 modelMatrix;
 uniform sampler2D uDay;
 uniform sampler2D uNight;
 uniform sampler2D uClouds;
@@ -55,8 +56,9 @@ void main() {
   // via portable spherical tangent frame (no WebGL1-optional dFdx/dFdy needed).
   vec3 normal = geomNormal;
   if (uHasNormalMap > 0.5 && uReliefStrength > 0.001 && landMask > 0.02) {
-    vec3 upAxis = abs(geomNormal.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-    vec3 tangent = normalize(cross(upAxis, geomNormal));
+    // The map rotates with the tilted planet, not the world Y axis.
+    float longitude = vUv.x * 6.28318530718;
+    vec3 tangent = normalize(mat3(modelMatrix) * vec3(sin(longitude), 0.0, cos(longitude)));
     vec3 bitangent = cross(geomNormal, tangent);
     vec3 mapN = texture2D(uNormalMap, vUv).xyz * 2.0 - 1.0;
     float bumpGain = uReliefStrength * 2.35 * landMask;
@@ -79,8 +81,8 @@ void main() {
   }
 
   // Physically-plausible Lambertian + topographic day illumination.
-  float diffuse = smoothstep(-0.14, 0.92, sunDot);
-  vec3 dayLit = dayTex * (0.12 + 1.04 * diffuse) * reliefShade;
+  float diffuse = max(0.0, sunDot);
+  vec3 dayLit = dayTex * (0.065 + 1.12 * diffuse) * reliefShade;
 
   // Cloud-cast shadow projected gently onto the sunlit surface.
   float cloudCover = 0.0;
@@ -96,13 +98,15 @@ void main() {
   float specCore = pow(specBase, 68.0);
   float specBroad = pow(specBase, 14.0);
   float cloudAtten = 1.0 - cloudCover * 0.80;
-  float glintWeight = oceanMask * dayMix * cloudAtten * uOceanSpecularStrength;
+  float grazing = 1.0 - cosmoraSaturate(dot(viewDir, halfVec));
+  float fresnelWater = 0.54 + 3.5 * pow(grazing, 5.0);
+  float glintWeight = fresnelWater * oceanMask * dayMix * cloudAtten * uOceanSpecularStrength;
   vec3 oceanGlint = (vec3(1.0, 0.96, 0.88) * specCore * 0.82 + vec3(0.52, 0.80, 1.0) * specBroad * 0.24) * glintWeight;
 
   // Warm Rayleigh sunset/sunrise scattering band hugging the solar terminator.
-  float twilightBand = exp(-pow((sunDotGeom - 0.03) * 6.2, 2.0));
+  float twilightBand = exp(-pow(abs((sunDotGeom - 0.03) * 6.2), 2.0));
   float limbBoost = 0.45 + 0.55 * cosmoraFresnel(geomNormal, viewDir, 1.8);
-  vec3 twilightTint = vec3(0.96, 0.44, 0.18) * twilightBand * limbBoost * 0.24;
+  vec3 twilightTint = vec3(0.96, 0.44, 0.18) * twilightBand * limbBoost * 0.085;
 
   // NASA 4K Black Marble night side: crisp sodium-amber urban corridors + faint airglow.
   vec3 cityLights = pow(max(nightTex, vec3(0.0)), vec3(1.22)) * vec3(1.48, 1.12, 0.70);
@@ -112,9 +116,10 @@ void main() {
 
   // Inner Rayleigh atmospheric veil strongest toward the sunlit horizon limb.
   float fresnel = cosmoraFresnel(geomNormal, viewDir, 2.85);
-  vec3 dayAtmo = vec3(0.24, 0.62, 0.98) * fresnel * (0.14 + 0.94 * dayMix);
-  vec3 nightAtmo = vec3(0.06, 0.15, 0.32) * fresnel * (1.0 - dayMix) * 0.42;
+  vec3 dayAtmo = vec3(0.16, 0.43, 0.88) * fresnel * (0.035 + 0.68 * dayMix);
+  vec3 nightAtmo = vec3(0.06, 0.15, 0.32) * fresnel * (1.0 - dayMix) * 0.12;
 
   vec3 surface = mix(nightColor, dayLit, dayMix) + oceanGlint + twilightTint + dayAtmo + nightAtmo;
   gl_FragColor = vec4(cosmoraFilmicSoft(surface), 1.0);
+  #include <colorspace_fragment>
 }

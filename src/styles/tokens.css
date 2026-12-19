@@ -23,14 +23,9 @@
 
   /* ---- ink ---- */
   --color-ink: #eef3fb;
-  --color-ink-2: #b9c6da;
-  --color-ink-3: #8294ad;
-  /* Accessibility fix (Phase 3A): the previous #5f7290 measured 3.20–4.15:1 on
-     the science surfaces — below WCAG AA for the 9.5–11 px metadata it is used
-     for. #8494ab measures 5.07:1 on the darkest surface (#14243a) and 6.03:1 on
-     surface-2, so every metadata label now passes AA without changing the
-     palette's character. */
-  --color-ink-4: #8494ab;
+  --color-ink-2: #d1dcef;
+  --color-ink-3: #b3c1dd;
+  --color-ink-4: #abbcd6;
 
   /* ---- accents (atmosphere) ---- */
   --color-atmo: #5ed3f2;
@@ -86,7 +81,7 @@
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
-  --radius-panel: 18px;
+  --radius-panel: 24px;
   --radius-xl: 24px;
 
   /* ---- elevation ---- */
@@ -110,7 +105,7 @@
 :root {
   --app-bg: #03060e;
   --app-bg-elevated: #050b16;
-  --hairline: rgba(148, 178, 214, 0.12);
+  --hairline: rgba(206, 224, 255, 0.2);
   --hairline-strong: rgba(148, 178, 214, 0.22);
   --glass-fill: rgba(10, 19, 34, 0.66);
   --glass-fill-solid: rgba(8, 16, 29, 0.94);
@@ -245,22 +240,22 @@
 @layer components {
   /* ---------------------------------------------------------------- surfaces */
   .surface {
-    background: linear-gradient(180deg, rgba(16, 29, 49, 0.72), rgba(8, 16, 29, 0.82));
+    background: var(--lg-panel-fill);
     border: 1px solid var(--hairline);
     border-radius: var(--radius-panel);
-    box-shadow: var(--shadow-panel);
+    box-shadow: var(--lg-shadow-md);
     -webkit-backdrop-filter: blur(var(--lg-blur-md)) saturate(var(--lg-saturate-sm));
     backdrop-filter: blur(var(--lg-blur-md)) saturate(var(--lg-saturate-sm));
   }
 
   .surface-quiet {
-    background: rgba(7, 15, 27, 0.62);
+    background: var(--lg-control-fill);
     border: 1px solid var(--hairline);
     border-radius: var(--radius-lg);
   }
 
   .surface-inset {
-    background: rgba(4, 9, 17, 0.6);
+    background: var(--lg-bg-inset);
     border: 1px solid rgba(148, 178, 214, 0.09);
     border-radius: var(--radius-md);
   }
@@ -292,7 +287,7 @@
   .glass-inset {
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
     backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-    background-color: var(--glass-fill);
+    background: var(--lg-sheen), var(--glass-fill);
   }
 
   /* Only the default panel contributes an edge. A sheet or an inset that draws its
@@ -379,8 +374,8 @@
   /* -------------------------------------------------- shader/3D vignette scrim */
   .hero-scrim {
     background:
-      linear-gradient(90deg, rgba(3, 6, 14, 0.96) 0%, rgba(3, 6, 14, 0.82) 38%, rgba(3, 6, 14, 0.25) 62%, rgba(3, 6, 14, 0) 78%),
-      linear-gradient(180deg, rgba(3, 6, 14, 0.55) 0%, rgba(3, 6, 14, 0) 30%, rgba(3, 6, 14, 0.9) 100%);
+      linear-gradient(95deg, #05092280, #070d2752 39%, transparent 72%),
+      linear-gradient(180deg, transparent 65%, #05092294);
   }
 
   /* ------------------------------------------------------------- chart tokens */

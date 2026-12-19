@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 
-test('welcome slider supports drag, keyboard, cancellation and a single-tap alternative', async () => {
+test('welcome dialog supports drag, keyboard, cancellation, language selection and direct destinations', async () => {
   const dom = new JSDOM('<!doctype html><html><body><button id="previous">Previous</button><div id="root"></div></body></html>', { url: 'http://localhost/' });
   for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'Element', 'Node', 'Event', 'CustomEvent', 'localStorage', 'getComputedStyle']) Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true, writable: true });
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
@@ -17,10 +17,18 @@ test('welcome slider supports drag, keyboard, cancellation and a single-tap alte
   await i18n.changeLanguage('en');
   const { WelcomeScreen } = await import('../src/components/WelcomeScreen.tsx');
   const root = createRoot(document.getElementById('root'));
-  let dismissals = [];
+  const dismissals = [];
+  const destinations = [];
   const mount = async (reducedMotion = true) => {
     document.getElementById('previous').focus();
-    await act(async () => { root.render(React.createElement(I18nextProvider, { i18n }, React.createElement(WelcomeScreen, { lang: 'en', reducedMotion, onDismiss: value => dismissals.push(value) }))); await new Promise(r => setTimeout(r, 25)); });
+    await act(async () => {
+      root.render(React.createElement(I18nextProvider, { i18n }, React.createElement(WelcomeScreen, {
+        lang: 'en', reducedMotion,
+        onDismiss: value => dismissals.push(value),
+        onNavigate: tab => destinations.push(tab),
+      })));
+      await new Promise(r => setTimeout(r, 25));
+    });
     const slider = document.getElementById('welcome-begin');
     Object.defineProperty(slider, 'clientWidth', { value: 364, configurable: true });
     slider.setPointerCapture = () => {};
@@ -87,6 +95,36 @@ test('welcome slider supports drag, keyboard, cancellation and a single-tap alte
     await act(async () => { await new Promise(r => setTimeout(r, 1100)); });
     assert.deepEqual(dismissals, [true, false, false, false, false]);
     await unmount();
+    assert.deepEqual(destinations, []);
+
+    await mount();
+    const language = document.querySelector('.welcome-screen select');
+    assert.deepEqual(Array.from(language.options, option => option.value), ['en', 'si', 'ta']);
+    await act(async () => {
+      language.value = 'si';
+      language.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+    });
+    await settle();
+    assert.equal(localStorage.getItem('i18nextLng'), 'si');
+    assert.equal(document.documentElement.lang, 'si');
+    assert.equal(document.getElementById('welcome-title').textContent, i18n.t('welcomeTitle'));
+    await unmount();
+    await i18n.changeLanguage('en');
+
+    const topics = ['earth', 'missions', 'exoplanets'];
+    for (const [index, tab] of topics.entries()) {
+      await mount();
+      const buttons = document.querySelectorAll('.welcome-screen__topics button');
+      await act(async () => {
+        buttons[index].click();
+        buttons[(index + 1) % topics.length].click();
+      });
+      await settle();
+      assert.equal(destinations[index], tab);
+      await unmount();
+    }
+    assert.deepEqual(destinations, topics);
+    assert.equal(dismissals.length, 5 + topics.length);
   } finally {
     await act(async () => root.unmount());
     dom.window.close();

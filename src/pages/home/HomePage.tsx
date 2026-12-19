@@ -102,7 +102,7 @@ export default function HomePage({
       )}
 
       <div className="mx-auto mt-16 max-w-[1400px] px-4 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-[18px] border border-line bg-[linear-gradient(120deg,rgba(79,141,255,0.12),rgba(94,211,242,0.05)_48%,rgba(3,6,14,0)_100%)] p-6 sm:p-8">
+        <div className="surface surface-highlight overflow-hidden p-6 sm:p-8">
           <div className="pointer-events-none absolute inset-0 grid-field opacity-50" aria-hidden="true" />
           <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-xl">

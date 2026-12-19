@@ -185,9 +185,8 @@ export const interfaceCopyEn: Copy = {
   welcomeMissions: 'Missions',
   welcomeDeepSpace: 'Deep space',
   welcomeArtwork: 'Illustrative artwork',
-  welcomeTitle: 'Welcome to your space observation deck',
-  welcomeBody:
-    'Explore real NASA imagery, Earth climate records, near-Earth objects and landmark missions — every figure traced to its source, in English, සිංහල and தமிழ்.',
+  welcomeTitle: 'Welcome to Cosmora',
+  welcomeBody: 'Explore Earth from orbit, follow NASA missions and discover worlds beyond our solar system.',
   welcomeBegin: 'Begin Exploration',
   welcomeSkip: 'Skip',
   welcomeShowOnStartup: 'Show welcome screen on startup',

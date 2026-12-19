@@ -27,6 +27,8 @@ export function useFocusTrap(active: boolean, ref: RefObject<HTMLElement | null>
 
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const raf = requestAnimationFrame(() => {
+      // Preserve a dialog’s explicit initial focus (e.g. the welcome slider).
+      if (container.contains(document.activeElement)) return;
       const [first] = visibleFocusable(container);
       (first || container).focus({ preventScroll: true });
     });

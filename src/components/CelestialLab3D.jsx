@@ -710,9 +710,9 @@ const UltraMars = memo(function UltraMars({
           <meshStandardMaterial
             map={marsMap}
             bumpMap={marsMap}
-            bumpScale={0.064}
+            bumpScale={0.022}
             roughness={0.83}
-            metalness={0.03}
+            metalness={0}
             wireframe={wireframe}
           />
         </mesh>
@@ -766,11 +766,11 @@ const UltraMoon = memo(function UltraMoon({
           <sphereGeometry args={[2.25, labConfig.sphereSegments, labConfig.sphereSegments]} />
           <meshStandardMaterial
             map={moonMap}
-            bumpMap={moonMap || lunarTextures.bumpMap}
+            bumpMap={moonMap === lunarTextures.albedoMap ? lunarTextures.bumpMap : moonMap}
             color="#f4f6fa"
             roughness={0.94}
-            metalness={0.01}
-            bumpScale={0.068}
+            metalness={0}
+            bumpScale={0.032}
             wireframe={wireframe}
           />
         </mesh>
@@ -803,7 +803,7 @@ const UltraJWST = memo(function UltraJWST({
     const shieldGeo = buildCurvedSunshieldGeometry(3.25, 4.85, 4.35, 0.15);
 
     const goldMat = new THREE.MeshPhysicalMaterial({
-      color: '#f7be38',
+      color: '#ffd78a',
       metalness: 0.98,
       roughness: 0.07,
       clearcoat: 0.95,
@@ -1190,7 +1190,7 @@ function CelestialLab3D({ lang = 'en' }) {
   return (
     <div
       ref={containerRef}
-      className="w-full rounded-3xl overflow-hidden border border-cyan-500/30 bg-abyss shadow-2xl selection:bg-cyan-500/30"
+      className="w-full rounded-3xl overflow-hidden cosmora-viewer border border-cyan-500/30 bg-abyss shadow-2xl selection:bg-cyan-500/30"
     >
       {/* 1. Top Header & Clear World / Telescope Picker */}
       <div className="flex flex-col gap-3.5 border-b border-white/10 p-4 sm:p-5">

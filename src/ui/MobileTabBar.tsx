@@ -8,13 +8,13 @@
  * app shell reserves matching bottom padding.
  */
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Clapperboard, Grid2x2, House, Leaf, MoreHorizontal, X } from 'lucide-react';
 import { NAV_ENTRIES, NAV_GROUPS, type TabId } from './navigation';
 import type { SupportedLanguage } from '../i18n/translations';
 import { cx } from './primitives';
-import { useBodyScrollLock, useEscape, useFocusTrap } from '../app/hooks';
+import { useBodyScrollLock, useEscape, useFocusTrap, useMediaQuery } from '../app/hooks';
 import Glass from './Glass';
 
 const ITEMS: Array<{
@@ -39,6 +39,10 @@ export default function MobileTabBar({
   lang: SupportedLanguage;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const desktop = useMediaQuery('(min-width: 1024px)');
+  useEffect(() => {
+    if (desktop) setMenuOpen(false);
+  }, [desktop]);
   // Same contract as the header sheet: Escape closes, Tab stays inside, and the
   // page behind does not scroll under the panel.
   const menuSheetRef = useRef<HTMLDivElement>(null);
@@ -58,7 +62,7 @@ export default function MobileTabBar({
         tone="strong"
         specular
         aria-label="Primary mobile"
-        className="lg-nav lg-specular safe-bottom fixed inset-x-0 bottom-0 z-[var(--lg-z-nav)] border-t border-line/80 bg-abyss/95 lg:hidden"
+        className="cosmora-dock lg-nav lg-specular fixed z-[var(--lg-z-nav)] lg:hidden"
       >
         <div className="mx-auto flex max-w-lg items-stretch justify-between px-1.5 pt-1.5">
           {ITEMS.map((item) => {
@@ -113,7 +117,7 @@ export default function MobileTabBar({
               exit={{ y: 20, opacity: 0 }}
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
               ref={menuSheetRef}
-              className="lg-elevated lg-specular absolute inset-x-0 bottom-0 max-h-[82vh] overflow-y-auto rounded-t-[20px] border-t border-line bg-abyss px-4 pb-[max(env(safe-area-inset-bottom),1rem)] pt-3"
+              className="cosmora-sheet cosmora-sheet--bottom lg-elevated absolute overflow-y-auto px-4 pb-4 pt-3"
             >
               <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line-strong" />
               <div className="flex items-center justify-between">

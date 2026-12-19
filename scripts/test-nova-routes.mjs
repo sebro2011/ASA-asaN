@@ -1,9 +1,9 @@
 /**
  * The four NOVA chat entry points must be one route, not four copies.
  *
- * They were three byte-identical Express handlers plus a fourth path
- * (`/api/nasa-ai`) that the rate limiter counted but nothing routed. The client
- * calls `/api/nasa-ai` first, so every ask spent a 404 before falling back.
+ * The browser uses `/api/nova/chat`; legacy aliases remain available for older
+ * callers. All paths must pass through the same authenticated handler so no
+ * alias can bypass account checks or drift away from the rate-limit list.
  *
  * These tests hold the shape: all four paths answer identically, none 404s, and
  * only one place calls the chat handler.
@@ -90,17 +90,8 @@ test('the chat handler is wired once, from the same set the limiter uses', () =>
   assert.deepEqual(listed.sort(), [...PATHS].sort(), 'the limiter list and the tested paths must match');
 });
 
-test('the client stops paying a 404 for a path the server never had', async () => {
+test('the browser client uses the canonical authenticated NOVA chat route', () => {
   const client = readFileSync('lib/nasaApi.js', 'utf8');
-  // Other functions in this file also declare `endpoints` (the NeoWs helper uses
-  // template literals); askNasaAi's is the one that lists literal /api paths.
-  const lists = [...client.matchAll(/const endpoints = (\[[^\]]+\])/g)].map((match) => match[1]);
-  assert.ok(lists.length > 0, 'askNasaAi should list its endpoints');
-
-  const literalLists = lists.filter((list) => list.includes("'/api/"));
-  assert.ok(literalLists.length > 0, 'at least one endpoint list must use literal paths');
-  assert.ok(
-    literalLists.some((list) => list.includes("'/api/nasa-ai'")),
-    'the client must call /api/nasa-ai — and the server must now route it',
-  );
+  assert.match(client, /fetch\(['"]\/api\/nova\/chat['"]/, 'chat requests use the canonical route');
+  assert.doesNotMatch(client, /fetch\(['"]\/api\/nasa-ai['"]/, 'the legacy alias is not the browser default');
 });

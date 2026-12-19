@@ -195,8 +195,9 @@
   min-width: 0;
   padding: 14px 16px;
   border: 1px solid var(--line);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border-radius: var(--lg-radius-md);
+  background: var(--lg-panel-fill);
+  box-shadow: var(--lg-shadow-sm);
 }
 
 .gd-card__label {
@@ -237,8 +238,9 @@
   min-width: 0;
   padding: 16px;
   border: 1px solid var(--line);
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  border-radius: var(--lg-radius-lg);
+  background: var(--lg-panel-fill);
+  box-shadow: var(--lg-shadow-md);
 }
 
 .gd-panel__head h2 {

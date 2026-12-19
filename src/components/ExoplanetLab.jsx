@@ -108,7 +108,7 @@ function InteractivePlanetGlobe({
             bumpMap={bumpMap}
             bumpScale={bumpScale}
             roughness={roughness}
-            metalness={0.08}
+            metalness={0}
             wireframe={wireframe}
           />
         </mesh>
@@ -244,17 +244,40 @@ function ExoplanetLab({ lang = 'en' }) {
     [selectedPlanet]
   );
 
-  // Deterministic seeded albedo + relief bump map for the selected exoplanet
-  const exoplanetTextures = useMemo(
-    () =>
-      createExoplanetSurfaceTextures(
-        selectedPlanet?.pl_name || 'exoplanet-default',
-        visualProfile.archetype
-      ),
-    [selectedPlanet?.pl_name, visualProfile.archetype]
-  );
+  const canMeasureCanvas = typeof ResizeObserver !== 'undefined';
+  const showWebGL =
+    canMeasureCanvas && supportsWebGL && labConfig.enableWebGL && !isOptimizedModeActive && !contextLost && !canvasCrashed;
 
-  useEffect(() => () => exoplanetTextures.dispose(), [exoplanetTextures]);
+  // Deterministic seeded albedo + relief bump map for the selected exoplanet
+  const planetName = selectedPlanet?.pl_name;
+  const archetype = visualProfile.archetype;
+  const [surface, setSurface] = useState(null);
+  const exoplanetTextures = surface?.name === planetName && surface?.archetype === archetype
+    ? surface.textures : null;
+
+  useEffect(() => {
+    if (!planetName || !showWebGL) return;
+    let worker;
+    let textures;
+    const finish = (maps) => {
+      worker?.terminate();
+      textures = createExoplanetSurfaceTextures(planetName, archetype, maps);
+      setSurface({ name: planetName, archetype, textures });
+    };
+    try {
+      worker = new Worker(new URL('../three/textures/exoplanet.worker.ts', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }) => finish(data);
+      worker.onerror = () => finish();
+      worker.postMessage({ name: planetName, archetype });
+    } catch {
+      finish();
+    }
+    return () => {
+      worker?.terminate();
+      textures?.dispose();
+      setSurface(null);
+    };
+  }, [planetName, archetype, showWebGL]);
 
   // Scaled Radius for 3D Viewport (clamped cleanly so Earth & Target sit side-by-side)
   const displayRadius = useMemo(
@@ -333,10 +356,6 @@ function ExoplanetLab({ lang = 'en' }) {
   };
 
   const t = UI[lang] || UI.en;
-  const canMeasureCanvas = typeof ResizeObserver !== 'undefined';
-  const showWebGL =
-    canMeasureCanvas && supportsWebGL && labConfig.enableWebGL && !isOptimizedModeActive && !contextLost && !canvasCrashed;
-
   // Dynamic horizontal spacing so Earth (radius 1.0) and Target never collide
   const earthX = -1.65;
   const targetX = 1.45 + Math.max(0, (displayRadius - 1.0) * 0.55);
@@ -492,7 +511,7 @@ function ExoplanetLab({ lang = 'en' }) {
                   />
 
                   {/* Right Sphere: Selected Target Exoplanet */}
-                  {selectedPlanet && (
+                  {selectedPlanet && exoplanetTextures && (
                     <InteractivePlanetGlobe
                       position={[targetX, 0, 0]}
                       radius={displayRadius}

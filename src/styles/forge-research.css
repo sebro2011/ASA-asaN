@@ -12,7 +12,7 @@
    ========================================================================== */
 
 .fr-workspace {
-  --fr-radius: 14px;
+  --fr-radius: var(--lg-radius-md);
   --fr-nav-width: 264px;
   display: flex;
   flex-direction: column;
@@ -320,7 +320,7 @@
   padding: 14px;
   border: 1px solid var(--color-line, rgba(120, 160, 220, 0.14));
   border-radius: var(--fr-radius);
-  background: linear-gradient(168deg, rgba(16, 27, 45, 0.7), rgba(6, 11, 21, 0.7));
+  background: var(--forge-glass);
 }
 
 /* ------------------------------------------------------------- full screen */

@@ -44,7 +44,7 @@ export default function Discovery({
         <p className="max-w-sm text-[12px] leading-relaxed text-ink-3">{t('discoveryDescription')}</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-[16px] border border-line bg-line/70 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {FEATURED.map((item) => {
           const entry = NAV_ENTRIES.find((candidate) => candidate.id === item.id);
           if (!entry) return null;
@@ -54,7 +54,7 @@ export default function Discovery({
               key={item.id}
               type="button"
               onClick={() => onNavigate(item.id)}
-              className="group relative flex min-h-[168px] flex-col justify-between bg-abyss/85 p-5 text-left transition-colors duration-300 hover:bg-surface/70"
+              className="surface surface-highlight lg-interactive group flex min-h-[168px] flex-col justify-between p-5 text-left transition duration-300"
             >
               <div className="flex items-start justify-between">
                 <span className="grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-surface/70 text-atmo transition-colors group-hover:border-atmo/40">

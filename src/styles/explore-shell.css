@@ -1,0 +1,326 @@
+/* A single sky behind the public routes. The hero uses its own rotating globe. */
+.explore-space {
+  isolation: isolate;
+  color-scheme: dark;
+}
+.cosmora-sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(155deg, #03071c52, #060e256b 50%, #050a1cb3),
+    url('/images/cosmora-nebula.webp') center / cover;
+}
+.cosmora-mark { width: 42px; flex: none; filter: drop-shadow(0 3px 10px #81b8ff44); }
+.cosmora-wordmark { font-size: 15px; font-weight: 700; letter-spacing: .15em; }
+
+/* Only the row blurs its backdrop. The mobile sheet stays fixed to the viewport. */
+.cosmora-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--lg-z-nav);
+  padding: max(14px, env(safe-area-inset-top)) clamp(16px, 3vw, 52px) 0;
+}
+.cosmora-header__row, .cosmora-dock {
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--lg-shadow-floating);
+  background: var(--lg-sheen), var(--lg-bg-floating);
+  border-radius: var(--lg-radius-pill);
+}
+.cosmora-header__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-inline: auto;
+  padding: 10px 14px 10px 20px;
+  max-width: 1400px;
+  min-height: 68px;
+}
+.cosmora-nav, .cosmora-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.cosmora-nav { margin-inline: auto; gap: 2px; }
+.cosmora-header__row button { cursor: pointer; }
+.cosmora-nav > button, .cosmora-nav > div > button,
+.cosmora-actions > button, .cosmora-actions > div > button, .cosmora-workspace-link {
+  min-height: 40px;
+  border-radius: var(--lg-radius-pill);
+  color: var(--color-ink);
+}
+.cosmora-header .cosmora-workspace-link {
+  margin: 0;
+  color: var(--color-ink-2);
+  border: 0;
+  background: transparent;
+}
+.cosmora-nav button:is([aria-current="page"], [aria-expanded="true"], [data-active="true"]),
+.cosmora-actions [aria-expanded="true"], .cosmora-dock [aria-current="page"] {
+  background: var(--lg-active-fill);
+  box-shadow: var(--lg-shadow-sm), inset 0 0 0 1px var(--lg-border);
+  color: white;
+}
+.cosmora-header .lg-menu {
+  top: calc(100% + 22px);
+  border-radius: 21px;
+  background: var(--lg-sheen), linear-gradient(145deg, var(--lg-tint-elevated-top), var(--lg-tint-elevated-bottom));
+  border-color: var(--lg-border);
+  box-shadow: var(--lg-shadow-lg);
+  max-height: calc(100dvh - 108px);
+  overflow-y: auto;
+}
+.cosmora-nav > div:last-child .lg-menu { left: auto; right: 0; }
+.cosmora-header .lg-menu button { border-radius: 14px; }
+.cosmora-header .lg-menu button:hover, .cosmora-workspace-link:hover,
+.cosmora-nav > button:hover, .cosmora-nav > div > button:hover {
+  background-color: #fff2;
+}
+.cosmora-menu-button { display: none; width: 40px; height: 40px; place-items: center; }
+.cosmora-status { display: none; }
+@media (min-width: 1450px) {
+  .cosmora-status { display: block; }
+}
+@media (min-width: 1024px) {
+  .cosmora-menu-layer, .cosmora-dock { display: none; }
+}
+@media (min-width: 1024px) and (max-width: 1210px) {
+  .cosmora-header { padding-inline: 12px; }
+  .cosmora-nav > div > button, .cosmora-nav > button { padding-inline: 8px; }
+  .cosmora-header__row { gap: 4px; padding-inline: 12px; }
+}
+@media (max-width: 1023px) {
+  .cosmora-nav { display: none; }
+  .cosmora-actions { margin-left: auto; }
+  .cosmora-menu-button { display: grid; }
+  .cosmora-header { padding: max(env(safe-area-inset-top), 10px) 10px 0; }
+  .cosmora-header__row { min-height: 58px; padding: 7px 9px 7px 13px; }
+  .cosmora-header__row > button:first-child { gap: 6px; }
+  .cosmora-mark { width: 36px; }
+  .cosmora-wordmark { font-size: 13px; }
+  .explore-space {
+    --dock-bottom: max(10px, env(safe-area-inset-bottom));
+    --dock-gap: 8px;
+    --voice-size: clamp(48px, 14vw, 56px);
+    --dock-edge: max(10px, (100vw - 520px - var(--voice-size) - var(--dock-gap)) / 2);
+  }
+  .cosmora-sheet {
+    inset-inline: 10px;
+    max-height: min(86dvh, 840px);
+    max-width: 520px;
+    margin-inline: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--lg-radius-xl);
+    border: 1px solid var(--lg-border-strong);
+    box-shadow: var(--lg-shadow-lg);
+    background: var(--lg-sheen), linear-gradient(145deg, var(--lg-tint-elevated-top), var(--lg-tint-elevated-bottom));
+  }
+  .cosmora-sheet--top { top: max(10px, env(safe-area-inset-top)); }
+  .cosmora-sheet--bottom { bottom: var(--dock-bottom); }
+  .cosmora-sheet button {
+    border-radius: var(--lg-radius-md);
+    background: var(--lg-control-fill);
+    border: 1px solid var(--lg-border);
+    box-shadow: var(--lg-shadow-sm);
+    overflow-wrap: anywhere;
+  }
+  .cosmora-sheet button[aria-current="page"] { background: var(--lg-active-fill); }
+  .cosmora-sheet button[aria-label^="Close"] { border-radius: 50%; }
+  .cosmora-dock {
+    z-index: calc(var(--lg-z-nav) - 1);
+    bottom: var(--dock-bottom);
+    left: var(--dock-edge);
+    right: calc(var(--dock-edge) + var(--voice-size) + var(--dock-gap));
+    max-width: 520px;
+    margin-inline: auto;
+    padding: 6px;
+    background-color: var(--lg-bg-elevated);
+  }
+  .cosmora-header__row, .cosmora-dock {
+    -webkit-backdrop-filter: blur(var(--lg-blur-sm)) saturate(var(--lg-saturate-sm));
+    backdrop-filter: blur(var(--lg-blur-sm)) saturate(var(--lg-saturate-sm));
+  }
+  .cosmora-dock > div { padding: 0; }
+  .cosmora-dock button { border-radius: 28px; gap: 2px; }
+  .cosmora-dock button:nth-child(3) { flex-grow: 1.35; }
+  .cosmora-dock button span:first-child { max-width: 100%; height: 24px; background: none; }
+  .cosmora-dock button span:last-child { font-size: clamp(9px, 2.55vw, 11px); }
+}
+@media (max-width: 639px) {
+  .cosmora-ask, .cosmora-workspace-link { display: none; }
+}
+@media (max-width: 370px) {
+  .cosmora-mark { width: 30px; }
+  .cosmora-wordmark { font-size: 12px; letter-spacing: .09em; }
+  .cosmora-header__row { padding-inline: 9px; gap: 5px; }
+  .cosmora-actions > div > button { padding-inline: 6px; }
+}
+
+/* Matching highlights on the controls in cards, navigation and toolbars. */
+.cosmora-actions > div > button, .cosmora-menu-button, .cosmora-secondary,
+.cosmora-segments, .explore-space .lg-btn:not(.lg-btn--ghost, .lg-btn--primary) {
+  background: var(--lg-control-fill);
+  border: 1px solid var(--lg-border);
+  box-shadow: var(--lg-shadow-sm);
+}
+.cosmora-header .cosmora-ask, .cosmora-primary, .explore-space .lg-btn--primary,
+.explore-space button.bg-atmo, .btn-primary-cyan {
+  background: linear-gradient(115deg, #e4fbff, #a5dcff 52%, #b8baff);
+  border-radius: var(--lg-radius-pill);
+  color: #0b1b3b;
+  font-weight: 620;
+  box-shadow: inset 0 1px 2px 1px #fffc, inset 0 -2px 4px #6060c52e, 0 6px 22px #568eff33;
+}
+.cosmora-header .cosmora-ask { padding-inline: 17px; }
+.cosmora-segments, .cosmora-segments button, .explore-space .lg-btn { border-radius: var(--lg-radius-pill); }
+.cosmora-segments button[aria-selected="true"] { background: var(--lg-active-fill); box-shadow: var(--lg-shadow-sm); }
+.explore-space :is(input[type="search"], input[type="text"], input[type="date"], input[type="number"], select, textarea):where(.border) {
+  color-scheme: dark;
+  background-color: var(--lg-bg-inset);
+  border-color: var(--lg-border);
+  border-radius: 14px;
+  box-shadow: inset 0 2px 5px #03091f40, 0 1px #fff1;
+}
+.explore-space option { background-color: #101c36; color: white; }
+@media (hover: hover) and (pointer: fine) {
+  :is(.cosmora-primary,.cosmora-ask,.cosmora-secondary,.lg-btn,.cosmora-menu-button):hover:enabled {
+    filter: brightness(1.1);
+    box-shadow: inset 0 1px 3px #fffa, 0 6px 26px #a3c0ff40;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-nova-motion='reduced']) :is(.cosmora-button, .cosmora-actions button, .nova-btn, .welcome-screen__topics button):active:enabled {
+    scale: .97;
+  }
+}
+
+.cosmora-hero > .absolute:first-child,
+.cosmora-hero .hero-scrim {
+  mask-image: linear-gradient(transparent, black 18% 76%, transparent);
+}
+.cosmora-hero .eyebrow { padding: 9px 16px; color: #d2e5ff; letter-spacing: .12em; }
+.cosmora-hero h1 { letter-spacing: -.05em; line-height: 1.05; }
+.cosmora-hero h1:is(:lang(si), :lang(ta)) { letter-spacing: 0; line-height: 1.35; font-size: clamp(29px, 8.5vw, 32px); overflow-wrap: anywhere; }
+@media (min-width: 960px) {
+  .cosmora-hero h1:is(:lang(si), :lang(ta)) { font-size: min(3.5vw, 54px); }
+}
+.cosmora-horizon {
+  background: linear-gradient(110deg, #b7f3ff 8%, #86cfff 38%, #c2abff 90%);
+  background-clip: text;
+  color: transparent;
+}
+.cosmora-facts {
+  padding: 16px 22px;
+  border-radius: var(--lg-radius-lg);
+  background: var(--lg-panel-fill);
+}
+.cosmora-facts a { width: 36px; padding: 0; }
+.cosmora-footer { background: linear-gradient(150deg, #132148ba, #050a1ae6); }
+.cosmora-voice {
+  z-index: calc(var(--lg-z-nav) - 1);
+  right: 22px;
+  bottom: 24px;
+  max-width: calc(100vw - 44px);
+}
+.cosmora-voice__button {
+  display: grid;
+  place-items: center;
+  width: var(--voice-size, 52px);
+  aspect-ratio: 1;
+  cursor: pointer;
+  color: #e0faff;
+  background: radial-gradient(at 15% 0%, #aeecff59, transparent 68%), var(--lg-sheen), var(--lg-bg-elevated);
+  border: 1px solid var(--lg-border-strong);
+  border-radius: 50%;
+  box-shadow: var(--lg-shadow-floating);
+  -webkit-backdrop-filter: blur(var(--lg-blur-sm));
+  backdrop-filter: blur(var(--lg-blur-sm));
+}
+.cosmora-voice__button:disabled { cursor: default; color: var(--color-ink-4); }
+.cosmora-voice__button:hover:enabled { border-color: #b7e8ff; }
+.cosmora-voice__button[aria-pressed="true"] {
+  background: var(--lg-sheen), #ac2548;
+  border-color: #ffafbd;
+  color: white;
+  box-shadow: 0 0 0 4px #ff829937, var(--lg-shadow-floating);
+}
+@media (max-width: 1023px) {
+  .cosmora-voice {
+    bottom: calc(var(--dock-bottom) + (64px - var(--voice-size)) / 2);
+    right: var(--dock-edge);
+    max-width: calc(100vw - 2 * var(--dock-edge));
+  }
+  .cosmora-mobile-scrim {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(transparent 8%, #040b21ad 38%, #040b219e 70%, transparent);
+  }
+  .cosmora-hero .eyebrow { font-size: 10px; }
+  .cosmora-facts { padding: 16px; }
+}
+@media (max-width: 639px) {
+  .cosmora-hero > .absolute:first-child { top: -20%; right: -25%; bottom: 20%; }
+  .cosmora-hero > .mx-auto { padding-top: 9rem; }
+  .cosmora-hero h1 { font-size: clamp(36px, 9vw, 48px); }
+  .cosmora-hero .eyebrow { padding: 8px 12px; letter-spacing: .03em; line-height: 1.4; text-wrap: balance; }
+  .cosmora-facts > div:first-child { gap: 6px 16px; letter-spacing: .04em; }
+  .cosmora-facts > div:first-child .bg-line-strong { display: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .cosmora-header__row, .cosmora-dock, .cosmora-voice__button {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .cosmora-horizon { color: CanvasText; }
+  .cosmora-nav button[aria-current], .cosmora-dock button[aria-current] { outline: 1px solid Highlight; }
+}
+
+.cosmora-tabs {
+  width: fit-content;
+  max-width: 100%;
+  gap: 4px;
+  border: 1px solid var(--lg-border);
+  border-radius: var(--lg-radius-pill);
+  background: var(--lg-control-fill);
+  padding: 5px;
+}
+.cosmora-tabs button { padding: 9px 16px; border-radius: inherit; }
+.cosmora-tabs button[aria-selected='true'] { background: var(--lg-active-fill); box-shadow: var(--lg-shadow-sm); }
+.cosmora-tabs button .absolute { display: none; }
+.explore-space .cosmora-viewer {
+  border-radius: var(--lg-radius-xl);
+  border-color: var(--lg-border);
+  background: var(--lg-panel-fill);
+  box-shadow: var(--lg-shadow-lg);
+}
+.explore-space .cosmora-viewer .glass-strong {
+  background: var(--lg-sheen), var(--lg-bg-elevated);
+  border-radius: var(--lg-radius-lg);
+  border-color: var(--lg-border);
+  box-shadow: var(--lg-shadow-floating);
+}
+.explore-space .cosmora-viewer .glass-strong button { border-radius: var(--lg-radius-pill); }
+.explore-space .glass-strong.shadow-xl { background: var(--lg-panel-fill); box-shadow: var(--lg-shadow-md); }
+.explore-space .glass-strong.shadow-xl:hover { border-color: var(--lg-border-strong); }
+.explore-space :is(.surface, .apple-liquid-glass, .glass, .glass-strong, .earth-glass-panel)
+  :is(.surface, .apple-liquid-glass, .glass, .glass-inset, .earth-glass-panel) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--lg-shadow-sm);
+}
+.explore-space .apple-liquid-glass .apple-liquid-glass {
+  background: var(--lg-bg-inset);
+  border-radius: var(--lg-radius-sm);
+}
+.explore-space .space-shorts :is(.ss-mode-switch, .ss-mode-switch button, .ss-short-controls) {
+  border-radius: var(--lg-radius-pill);
+}
+.explore-space .space-shorts .ss-mode-switch { background: var(--lg-control-fill); box-shadow: var(--lg-shadow-sm); }
+.explore-space .space-shorts .ss-mode-switch button.is-active { box-shadow: var(--lg-shadow-sm); }
