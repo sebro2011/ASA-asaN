@@ -36,6 +36,10 @@ const ragSql = await readFile(
   new URL('../supabase/migrations/20261107_nova_knowledge_rag.sql', import.meta.url),
   'utf8',
 );
+const searchEscapeFixSql = await readFile(
+  new URL('../supabase/migrations/20261219094822_nova_search_wildcard_escape.sql', import.meta.url),
+  'utf8',
+);
 
 /** Supabase-managed objects that the migrations reference. */
 const shimSql = `
@@ -92,6 +96,7 @@ async function freshDatabase() {
   await db.exec(searchSql);
   await db.exec(storageSql);
   await db.exec(ragSql);
+  await db.exec(searchEscapeFixSql);
   // Two confirmed accounts. The trigger must create their profiles.
   await db.query('insert into auth.users (id, email) values ($1, $3), ($2, $4)', [
     ALICE,
@@ -122,6 +127,7 @@ test('migrations are idempotent and bootstrap profiles from auth.users', async (
     await db.exec(searchSql);
     await db.exec(storageSql);
     await db.exec(ragSql);
+    await db.exec(searchEscapeFixSql);
 
     const profiles = await db.query('select id, locale, theme from public.profiles order by id');
     assert.equal(profiles.rows.length, 2, 'one profile per account, created by trigger');

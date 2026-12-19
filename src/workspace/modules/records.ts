@@ -3,10 +3,10 @@
  *
  * Missions, observation logs, the research journal, deep-sky research, the star
  * library and the observing plan all persist through this one versioned store.
- * It is deliberately local-first: a signed-out reader gets a real, usable tool
- * the moment the page loads, and a failed write is reported instead of being
- * pretended away (`writeRecords` returns a boolean and the UI marks the record
- * "not saved").
+ * It is deliberately device-local even though the NOVA Workspace route itself
+ * requires an account; these records are not silently uploaded or synced. A
+ * failed write is reported instead of being pretended away (`writeRecords`
+ * returns a boolean and the UI marks the record "not saved").
  *
  * Rules:
  *   - reads are validated, so a corrupt payload is ignored rather than trusted;

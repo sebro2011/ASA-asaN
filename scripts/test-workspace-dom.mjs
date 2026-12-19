@@ -21,6 +21,8 @@ function installDom(acceptQuery = () => false) {
   });
   const { window } = dom;
   window.scrollTo = () => {};
+  window.requestIdleCallback = (callback) => window.setTimeout(callback, 0);
+  window.cancelIdleCallback = (id) => window.clearTimeout(id);
   window.matchMedia = (query) => ({
     matches: acceptQuery(query),
     media: query,
@@ -58,8 +60,94 @@ function installDom(acceptQuery = () => false) {
   return dom;
 }
 
+const TEST_USER = {
+  id: 'workspace-user',
+  email: 'workspace@example.test',
+  email_confirmed_at: '2026-01-01T00:00:00.000Z',
+};
+const TEST_PROFILE = {
+  id: TEST_USER.id,
+  display_name: 'Workspace User',
+  locale: 'en',
+  theme: 'system',
+  reduce_motion: false,
+  high_contrast: false,
+  sidebar_collapsed: false,
+  font_scale: 1,
+  preferred_provider: 'auto',
+  default_surface: 'home',
+  created_at: '2026-01-01T00:00:00.000Z',
+  updated_at: '2026-01-01T00:00:00.000Z',
+};
+
+function jsonResponse(body, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: { get: () => 'application/json' },
+    json: async () => body,
+  };
+}
+
+function stubWorkspaceFetch() {
+  globalThis.fetch = async (input) => {
+    const target = String(input);
+    if (target.includes('/api/workspace/config')) {
+      return jsonResponse({
+        enabled: true,
+        url: 'https://project.supabase.co',
+        publishableKey: 'sb_publishable_test_key_123456',
+      });
+    }
+    if (target.includes('/api/nova/config')) {
+      return jsonResponse({ providers: { auto: true, local: true, arena: false, gemini: false, openrouter: false } });
+    }
+    return jsonResponse({}, 404);
+  };
+}
+
+async function resetWorkspaceConfig() {
+  const { resetCloudConfigCache } = await import('../src/data/config.ts');
+  resetCloudConfigCache();
+}
+
+function createWorkspaceClient({ signedIn = true } = {}) {
+  const session = signedIn ? { user: TEST_USER } : null;
+  return {
+    auth: {
+      getSession: async () => ({ data: { session }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+      signInWithPassword: async () => ({ data: { session }, error: null }),
+      signUp: async () => ({ data: { user: TEST_USER, session: null }, error: null }),
+      signOut: async () => ({ error: null }),
+      resetPasswordForEmail: async () => ({ error: null }),
+      updateUser: async () => ({ error: null }),
+      resend: async () => ({ error: null }),
+    },
+    from: (table) => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({ data: table === 'profiles' ? { ...TEST_PROFILE } : null, error: null }),
+        }),
+      }),
+      update: (patch) => ({
+        eq: () => ({
+          select: () => ({ maybeSingle: async () => ({ data: { ...TEST_PROFILE, ...patch }, error: null }) }),
+        }),
+      }),
+      insert: (row) => ({
+        select: () => ({ single: async () => ({ data: { ...TEST_PROFILE, ...row }, error: null }) }),
+      }),
+    }),
+    rpc: async () => ({ data: null, error: null }),
+    storage: { from: () => ({}) },
+  };
+}
+
 test('workspace shell renders, searches, switches theme and explains planned modules', async () => {
   const dom = installDom();
+  stubWorkspaceFetch();
+  await resetWorkspaceConfig();
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const React = (await import('react')).default;
@@ -84,17 +172,18 @@ test('workspace shell renders, searches, switches theme and explains planned mod
           React.createElement(
             RouterProvider,
             null,
-            // No cloud in the shell tests: the workspace must render its
-            // "unconfigured" state, which is exactly what a bare deployment is.
             React.createElement(
               AuthProvider,
-              { createClient: async () => null },
+              { createClient: async () => createWorkspaceClient() },
               React.createElement(App),
             ),
           ),
         ),
       ),
     );
+  });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 60));
   });
 
   // 1. Shell structure: one nav landmark, all thirteen destinations linked.
@@ -211,6 +300,90 @@ test('workspace shell renders, searches, switches theme and explains planned mod
   dom.window.close();
 });
 
+test('every NOVA route requires an account while the public Explore front door stays open', async () => {
+  const dom = installDom();
+  const realFetch = globalThis.fetch;
+  stubWorkspaceFetch();
+  await resetWorkspaceConfig();
+
+  const { act } = await import('react');
+  const React = (await import('react')).default;
+  const { createRoot } = await import('react-dom/client');
+  const { I18nextProvider } = await import('react-i18next');
+  const i18n = (await import('../src/i18n.ts')).default;
+  const { ThemeProvider } = await import('../src/app/theme.tsx');
+  const { RouterProvider, navigate } = await import('../src/app/router.tsx');
+  const App = (await import('../src/App.tsx')).default;
+  const { AuthProvider } = await import('../src/auth/AuthProvider.tsx');
+  const root = createRoot(document.getElementById('root'));
+
+  try {
+    await act(async () => {
+      root.render(
+        React.createElement(
+          I18nextProvider,
+          { i18n },
+          React.createElement(
+            ThemeProvider,
+            null,
+            React.createElement(
+              RouterProvider,
+              null,
+              React.createElement(
+                AuthProvider,
+                { createClient: async () => createWorkspaceClient({ signedIn: false }) },
+                React.createElement(App),
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+
+    const emailField = () => document.querySelector('input[type="email"]');
+    assert.ok(emailField(), 'a configured signed-out visitor receives the account form');
+    assert.match(document.body.textContent || '', /Sign in or create an account to use NOVA Workspace/);
+    assert.match(document.body.textContent || '', /Create account/);
+    assert.equal(document.querySelector('aside[aria-label="Workspace navigation"]'), null,
+      'the workspace shell is hidden until sign-in');
+
+    for (const path of [
+      '/workspace', '/chat', '/news', '/projects', '/documents', '/documents/private-doc',
+      '/writing', '/research', '/code', '/knowledge', '/tasks', '/intelligence',
+      '/reality-lab', '/guardian', '/settings', '/search', '/profile',
+    ]) {
+      await act(async () => {
+        navigate(path);
+      });
+      assert.ok(emailField(), `${path} remains behind the account gate`);
+      assert.equal(document.querySelector('aside[aria-label="Workspace navigation"]'), null,
+        `${path} does not expose Workspace navigation before sign-in`);
+      if (path === '/chat') {
+        assert.equal(document.querySelector('#nova-chat-composer'), null,
+          'the chat composer never mounts before sign-in');
+      }
+    }
+
+    await act(async () => {
+      navigate('/');
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    assert.equal(emailField(), null, 'the COSMORA front door remains public');
+    assert.equal(document.querySelector('.nova-app'), null, 'public Explore does not mount the NOVA shell');
+  } finally {
+    await act(async () => {
+      root.unmount();
+    });
+    dom.window.close();
+    globalThis.fetch = realFetch;
+  }
+});
+
 /* ------------------------------------------------------- i18n key resolution */
 
 test('Explore still mounts its science destinations behind the workspace', async () => {
@@ -314,6 +487,8 @@ test('Explore still mounts its science destinations behind the workspace', async
 
 async function renderShell(acceptQuery) {
   const dom = installDom(acceptQuery);
+  stubWorkspaceFetch();
+  await resetWorkspaceConfig();
   const { act } = await import('react');
   const React = (await import('react')).default;
   const { createRoot } = await import('react-dom/client');
@@ -336,17 +511,18 @@ async function renderShell(acceptQuery) {
           React.createElement(
             RouterProvider,
             null,
-            // No cloud in the shell tests: the workspace must render its
-            // "unconfigured" state, which is exactly what a bare deployment is.
             React.createElement(
               AuthProvider,
-              { createClient: async () => null },
+              { createClient: async () => createWorkspaceClient() },
               React.createElement(App),
             ),
           ),
         ),
       ),
     );
+  });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 60));
   });
 
   const cleanup = async () => {
@@ -540,7 +716,7 @@ test('the front door is COSMORA, not the NOVA workspace', async () => {
               null,
               React.createElement(
                 AuthProvider,
-                { createClient: async () => null },
+                { createClient: async () => createWorkspaceClient() },
                 React.createElement(App),
               ),
             ),

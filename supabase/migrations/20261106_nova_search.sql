@@ -86,7 +86,7 @@ begin
 
   tsq := websearch_to_tsquery('simple', raw);
   -- Escape wildcards so a literal '%' or '_' does not turn into a pattern.
-  needle := '%' || replace(replace(replace(raw, '\', '\\'), '%', '\%'), '_', '\_') || '%';
+  needle := '%' || replace(replace(replace(raw, '!', '!!'), '%', '!%'), '_', '!_') || '%';
 
   return query
     with hits as (
@@ -167,7 +167,7 @@ begin
       m.created_at
     from public.messages m
     join public.conversations c on c.id = m.conversation_id
-    where m.content ilike needle escape '\'
+    where m.content ilike needle escape '!'
       and not m.is_error
       and c.deleted_at is null
 
@@ -182,7 +182,7 @@ begin
       0::real,
       d.created_at
     from public.documents d
-    where (d.title ilike needle escape '\' or d.content ilike needle escape '\')
+    where (d.title ilike needle escape '!' or d.content ilike needle escape '!')
       and d.deleted_at is null
 
     union all
@@ -196,7 +196,7 @@ begin
       0::real,
       c.created_at
     from public.conversations c
-    where c.title ilike needle escape '\'
+    where c.title ilike needle escape '!'
       and c.deleted_at is null
 
     order by 7 desc

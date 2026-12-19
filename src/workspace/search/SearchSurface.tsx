@@ -9,12 +9,12 @@
  * Honesty notes:
  *  - results are the database's ranking, not re-sorted here;
  *  - a transport or permission failure shows a retry, never "no results";
- *  - document hits have no live module yet (Phase 4B) and say so instead of
- *    linking into a placeholder.
+ *  - knowledge hits open the private Star Library; cloud documents open their
+ *    owner-scoped detail route. Device-local Observation Logs are not indexed.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, FileText, Loader2, MessageSquare, Search, TriangleAlert, X } from 'lucide-react';
+import { ArrowRight, BookOpen, FileText, Loader2, MessageSquare, Search, TriangleAlert, X } from 'lucide-react';
 import { useAuth } from '../../auth/AuthProvider';
 import { Link, navigate } from '../../app/router';
 import {
@@ -36,6 +36,7 @@ const SCOPES: Array<{ id: SearchScope; labelKey: string }> = [
   { id: 'all', labelKey: 'wsSearchScopeAll' },
   { id: 'message', labelKey: 'wsSearchScopeMessages' },
   { id: 'document', labelKey: 'wsSearchScopeDocuments' },
+  { id: 'knowledge', labelKey: 'wsSearchScopeKnowledge' },
   { id: 'conversation', labelKey: 'wsSearchScopeConversations' },
 ];
 
@@ -46,6 +47,8 @@ function kindLabel(kind: SearchKind, t: (key: string) => string): string {
       return t('wsSearchKindMessage');
     case 'document':
       return t('wsSearchKindDocument');
+    case 'knowledge':
+      return t('wsSearchKindKnowledge');
     default:
       return t('wsSearchKindConversation');
   }
@@ -53,6 +56,7 @@ function kindLabel(kind: SearchKind, t: (key: string) => string): string {
 
 function KindIcon({ kind }: { kind: SearchKind }) {
   if (kind === 'document') return <FileText size={13} strokeWidth={1.8} aria-hidden="true" />;
+  if (kind === 'knowledge') return <BookOpen size={13} strokeWidth={1.8} aria-hidden="true" />;
   if (kind === 'conversation') return <Search size={13} strokeWidth={1.8} aria-hidden="true" />;
   return <MessageSquare size={13} strokeWidth={1.8} aria-hidden="true" />;
 }
@@ -301,11 +305,16 @@ export default function SearchSurface() {
                     <Highlighted snippet={hit.snippet} />
                   </p>
                 ) : (
-                  <p className="mt-1 text-[12px] text-ws-text-2">{t('wsSearchOpenChat')}</p>
+                  <p className="mt-1 text-[12px] text-ws-text-2">
+                    {t(
+                      hit.kind === 'knowledge'
+                        ? 'wsSearchOpenLibrary'
+                        : hit.kind === 'document'
+                          ? 'wsSearchOpenDocument'
+                          : 'wsSearchOpenChat',
+                    )}
+                  </p>
                 )}
-                {hit.kind === 'document' ? (
-                  <p className="mt-1 text-[11px] text-ws-text-3">{t('wsSearchDocSoon')}</p>
-                ) : null}
               </>
             );
 

@@ -111,13 +111,23 @@ export interface KnowledgeFileRow {
 }
 
 /** Tables the sync engine is allowed to write. */
-export type SyncTable = 'projects' | 'conversations' | 'messages' | 'documents' | 'tasks' | 'knowledge_files';
+export type SyncTable =
+  | 'profiles'
+  | 'projects'
+  | 'conversations'
+  | 'messages'
+  | 'documents'
+  | 'document_revisions'
+  | 'tasks'
+  | 'knowledge_files';
 
 export const SYNC_TABLES: readonly SyncTable[] = [
+  'profiles',
   'projects',
   'conversations',
   'messages',
   'documents',
+  'document_revisions',
   'tasks',
   'knowledge_files',
 ] as const;

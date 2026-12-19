@@ -10,6 +10,7 @@
 export const PENDING_PROMPT_KEY = 'nova_pending_prompt';
 /** The thinking level the sender chose on the dashboard (optional). */
 export const PENDING_THINKING_KEY = 'nova_pending_thinking';
+export const PENDING_SAVED_SOURCES_KEY = 'nova_pending_saved_sources';
 const MAX_PROMPT_CHARS = 4_000;
 const THINKING_VALUES = new Set(['auto', 'flash', 'flash-thinking', 'thinking', 'deep-thinking']);
 
@@ -28,6 +29,7 @@ export function queuePrompt(text: string): boolean {
   if (!store) return false;
   try {
     store.setItem(PENDING_PROMPT_KEY, value);
+    store.removeItem(PENDING_SAVED_SOURCES_KEY);
     return true;
   } catch {
     return false;
@@ -78,5 +80,31 @@ export function takeThinking(): string | null {
     return THINKING_VALUES.has(value) ? value : null;
   } catch {
     return null;
+  }
+}
+
+/** Request owner-scoped library retrieval for the next queued prompt. */
+export function queueSavedSources(include: boolean): boolean {
+  const store = storage();
+  if (!store) return false;
+  try {
+    if (include) store.setItem(PENDING_SAVED_SOURCES_KEY, 'true');
+    else store.removeItem(PENDING_SAVED_SOURCES_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Read-and-clear the saved-source opt-in; it never carries to another prompt. */
+export function takeSavedSources(): boolean {
+  const store = storage();
+  if (!store) return false;
+  try {
+    const value = store.getItem(PENDING_SAVED_SOURCES_KEY);
+    store.removeItem(PENDING_SAVED_SOURCES_KEY);
+    return value === 'true';
+  } catch {
+    return false;
   }
 }

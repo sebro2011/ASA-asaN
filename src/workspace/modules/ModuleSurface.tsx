@@ -11,7 +11,7 @@ import { useId, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MessageSquare, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { navigate } from '../../app/router';
-import { queuePrompt, queueThinking } from '../chat/pendingPrompt';
+import { queuePrompt, queueSavedSources, queueThinking } from '../chat/pendingPrompt';
 import { recordToText, type ModuleId, type ModuleRecord } from './records';
 import { useRecords } from './useRecords';
 
@@ -64,9 +64,13 @@ function defaultsFor(fields: FieldSpec[]): Record<string, string> {
   return values;
 }
 
-export function askNovaWithPrompt(prompt: string): void {
+export function askNovaWithPrompt(
+  prompt: string,
+  options: { includeSavedSources?: boolean } = {},
+): void {
   if (!queuePrompt(prompt)) return;
   queueThinking('thinking');
+  queueSavedSources(options.includeSavedSources === true);
   navigate('/chat');
 }
 

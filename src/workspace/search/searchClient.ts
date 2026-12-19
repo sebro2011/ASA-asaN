@@ -11,7 +11,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-export type SearchKind = 'message' | 'document' | 'conversation';
+export type SearchKind = 'message' | 'document' | 'conversation' | 'knowledge';
 export type SearchScope = 'all' | SearchKind;
 
 /** `nova_search` refuses shorter input; the UI says so instead of guessing. */
@@ -73,7 +73,7 @@ export function snippetSegments(raw: string): SnippetSegment[] {
 }
 
 function normaliseKind(value: unknown): SearchKind | null {
-  return value === 'message' || value === 'document' || value === 'conversation' ? value : null;
+  return value === 'message' || value === 'document' || value === 'conversation' || value === 'knowledge' ? value : null;
 }
 
 function asText(value: unknown): string {
@@ -104,11 +104,14 @@ export function normaliseHit(row: Record<string, unknown>): SearchHit | null {
  * A message opens the conversation it belongs to. The router normalises query
  * strings away, so a `?message=` anchor would be dropped; the thread is the
  * honest destination until the chat surface can scroll to a message id.
+ * Cloud document hits have an owner-scoped `/documents/:id` detail loader; local
+ * Observation Logs remain a separate device-only module and are not indexed.
  */
 export function hitHref(hit: SearchHit): string | null {
   if (hit.kind === 'conversation') return `/chat/${encodeURIComponent(hit.id)}`;
   if (hit.kind === 'message' && hit.conversationId) return `/chat/${encodeURIComponent(hit.conversationId)}`;
-  // Documents land in Phase 4B; a link into a placeholder would be a dead end.
+  if (hit.kind === 'knowledge') return '/knowledge';
+  if (hit.kind === 'document') return `/documents/${encodeURIComponent(hit.id)}`;
   return null;
 }
 
@@ -170,6 +173,7 @@ export function hitCounts(hits: SearchHit[]): Record<SearchScope, number> {
     message: hits.filter((hit) => hit.kind === 'message').length,
     document: hits.filter((hit) => hit.kind === 'document').length,
     conversation: hits.filter((hit) => hit.kind === 'conversation').length,
+    knowledge: hits.filter((hit) => hit.kind === 'knowledge').length,
   };
 }
 

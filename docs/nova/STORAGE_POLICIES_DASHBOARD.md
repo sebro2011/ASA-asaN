@@ -1,6 +1,6 @@
 # Storage policies — what is left, and exactly how to finish it
 
-_Last checked against the live project `fktqzfzzsjaaaiqfimax` (spce) on 2026-11-06._
+_Last checked against the live project `fktqzfzzsjaaaiqfimax` (spce) on 2026-12-18._
 
 ## State right now
 
@@ -8,8 +8,9 @@ _Last checked against the live project `fktqzfzzsjaaaiqfimax` (spce) on 2026-11-
 | --- | --- |
 | `knowledge` bucket | exists, **private**, 25 MB per object, MIME allow-list applied |
 | `storage.objects` RLS | **enabled** |
-| Policies on `storage.objects` | **0 — none at all** |
-| Effect on clients | **fails closed**: a signed-in client can read nothing and upload nothing |
+| Policies on `storage.objects` | **0 — none at all** (rechecked 2026-12-18) |
+| Star Library cloud flow | explicit upload/list/remove and opt-in retrieval are implemented in the app; local sources are never uploaded automatically |
+| Effect on clients | **fails closed**: signed-in clients cannot upload, download, or remove `knowledge` objects until the four policies are added |
 
 This is not a bug in the workspace tables. Every NOVA workspace table (`profiles`,
 `conversations`, `messages`, `documents`, …) has its own policies and was applied
@@ -32,7 +33,11 @@ pg_roles: postgres.rolcreaterole = true, but admin_option on supabase_storage_ad
 changes these policies through the dashboard (which talks to the storage service),
 not through `postgres` SQL. The definitions in
 `supabase/migrations/20261105_nova_workspace_storage.sql` are correct — they just
-have to be created in a context that owns the table.
+have to be created in a context that owns the table. A recheck on 2026-12-18
+found **zero policies across `storage.objects`**. A Management API migration
+attempt returned `42501: must be owner of table objects` and rolled back; no live
+policy or bucket change was applied. The remaining step is still the Storage
+dashboard flow below.
 
 ## Finish it in the dashboard (about two minutes)
 
@@ -115,9 +120,12 @@ Then, from a signed-in browser session:
 
 ## Notes
 
-* Nothing in the app uploads yet — the Knowledge module is Phase 4E — so this gap
-  blocks no shipped feature today. It is recorded now so the module is not built
-  on top of a bucket that silently refuses every write.
+* The Star Library now has an explicit cloud upload/list/remove path and an
+  opt-in retrieval hand-off to NOVA. Device-local sources are never copied to
+  the cloud automatically. Until these policies exist, cloud uploads and object
+  deletion fail closed; the UI keeps the device source unchanged and reports the
+  failure. Do not describe this cloud path as production-ready before the live
+  policy and owner-isolation checks below pass.
 * Do not make the bucket public to work around this. Keys live under user folders
   precisely so a folder policy can do the enforcement.
 * The service-role key must never be shipped to the browser; nothing in this

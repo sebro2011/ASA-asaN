@@ -12,9 +12,10 @@
  * and explicit uncertainty; none of them asks NOVA to pretend it has live
  * telemetry.
  *
- * Honesty notes (unchanged from Phase 3D-1):
+ * Honesty notes:
  *  - local-model replies can stream; other replies use a typewriter effect;
- *  - a message that could not be persisted is marked "not saved";
+ *  - retryable cloud writes are durable in the account-scoped outbox and shown
+ *    by the sync badge; permanent failures are marked "not saved";
  *  - the model and provider that actually answered are recorded on the bubble.
  */
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -71,7 +72,7 @@ import { citedSources, withCitationReferences, withUncitedNasaResults } from './
 import { isChatLocalOnly } from './chatStorage';
 import { readRecords } from '../modules/records';
 import { cloudChunksToEvidence, mergeEvidence, retrieveDeviceLibrary } from './retrieval';
-import { takePrompt, takeThinking } from './pendingPrompt';
+import { takePrompt, takeSavedSources, takeThinking } from './pendingPrompt';
 import MessageBody from './MessageBody';
 import ThinkingMenu from './ThinkingMenu';
 import {
@@ -196,13 +197,17 @@ export default function ChatSurface() {
   const systemReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const shouldReduceMotion = reducedMotion || systemReducedMotion;
   const route = useRoute();
-  const { client, user, profile, status: authStatus } = useAuth();
+  const { client, user, profile, status: authStatus, outbox, syncNow } = useAuth();
   const { providers, thinking: thinkingCatalogue } = useProviderConfig();
   const userId = user?.id ?? null;
   const conversationId = route.id ?? null;
+  const repositoryWrites = useMemo(
+    () => ({ outbox, ownerId: userId, onQueued: syncNow }),
+    [outbox, syncNow, userId],
+  );
 
-  const conversations = useConversations(client, userId);
-  const thread = useThread(client, userId, conversationId);
+  const conversations = useConversations(client, userId, repositoryWrites);
+  const thread = useThread(client, userId, conversationId, repositoryWrites);
 
   // Two modes share one NOVA assistant: the conversational astronomy chat and
   // the evidence-based investigation workspace. Neither replaces the other.
@@ -479,9 +484,11 @@ export default function ChatSurface() {
   );
 
   const send = useCallback(
-    async (override?: string, levelOverride?: ThinkingLevel) => {
+    async (override?: string, levelOverride?: ThinkingLevel, savedSourcesOverride?: boolean) => {
       const text = (override ?? draft).trim();
       if (!text || sending) return;
+      const useSavedSources = savedSourcesOverride ?? includeSavedSources;
+      if (savedSourcesOverride !== undefined) setIncludeSavedSources(savedSourcesOverride);
       const requested = levelOverride ?? thinking;
       const level: ThinkingLevel = unavailable.includes(requested) ? 'auto' : requested;
       if (levelOverride && level !== thinking) setThinking(level);
@@ -515,11 +522,11 @@ export default function ChatSurface() {
           ...thread.messages.map((row) => ({ role: row.role, content: row.content })),
           { role: 'user' as const, content: text },
         ],
-        includeSavedSources ? { maxTextBytes: 10 * 1024, maxSerializedBytes: 15 * 1024 } : undefined,
+        useSavedSources ? { maxTextBytes: 10 * 1024, maxSerializedBytes: 15 * 1024 } : undefined,
       );
 
       setNasaQuery('');
-      await requestReply(history, targetId, level, text, includeSavedSources, nasaQuery.trim());
+      await requestReply(history, targetId, level, text, useSavedSources, nasaQuery.trim());
     },
     [draft, sending, thinking, unavailable, conversationId, conversations, thread, requestReply, includeSavedSources, nasaQuery],
   );
@@ -619,8 +626,13 @@ export default function ChatSurface() {
     pendingRef.current = true;
     const pending = takePrompt();
     const pendingLevel = takeThinking();
+    const includePendingSources = takeSavedSources();
     if (pending) {
-      void send(pending, isThinkingLevel(pendingLevel) ? pendingLevel : undefined);
+      void send(
+        pending,
+        isThinkingLevel(pendingLevel) ? pendingLevel : undefined,
+        includePendingSources,
+      );
     }
   }, [authStatus, conversationId, conversations.state, send]);
 
