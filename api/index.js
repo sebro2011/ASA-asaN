@@ -10165,6 +10165,76 @@ workspaceConfigRouter.get("/config", (_req, res) => {
   res.json(readWorkspaceCloudConfig());
 });
 
+// server/workspaceChatAuth.ts
+import { createClient as createClient2 } from "@supabase/supabase-js";
+var AUTH_REQUIRED = {
+  ok: false,
+  status: 401,
+  code: "AUTH_REQUIRED",
+  message: "A signed-in workspace account is required."
+};
+var AUTH_UNAVAILABLE = {
+  ok: false,
+  status: 503,
+  code: "AUTH_UNAVAILABLE",
+  message: "Workspace authentication is temporarily unavailable."
+};
+var authClientCache = null;
+function parseWorkspaceBearerToken(authorization) {
+  if (typeof authorization !== "string" || authorization.length > 8200) return null;
+  const match = /^Bearer ([A-Za-z0-9._~+\/-]+={0,})$/i.exec(authorization);
+  if (!match || match[0] !== authorization || match[1].length < 20) return null;
+  return match[1];
+}
+function getAuthClient(config) {
+  const key2 = `${config.url}\0${config.publishableKey}`;
+  if (authClientCache?.key === key2) return authClientCache.client;
+  const client = createClient2(config.url, config.publishableKey, {
+    auth: {
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      persistSession: false
+    }
+  });
+  authClientCache = { key: key2, client };
+  return client;
+}
+async function verifyWithSupabase(token, config) {
+  const { data, error } = await getAuthClient(config).auth.getUser(token);
+  if (error) {
+    const failure2 = new Error("Supabase session verification failed");
+    if (typeof error.status === "number") failure2.status = error.status;
+    throw failure2;
+  }
+  return typeof data.user?.id === "string" && data.user.id ? data.user.id : null;
+}
+function isInvalidCredential(error) {
+  const status = Number(error?.status);
+  return status === 400 || status === 401 || status === 403 || status === 404;
+}
+function createWorkspaceChatAuthenticator(dependencies = {}) {
+  const readConfig = dependencies.readConfig ?? (() => readWorkspaceCloudConfig());
+  const verifyToken = dependencies.verifyToken ?? verifyWithSupabase;
+  return async (authorization) => {
+    const token = parseWorkspaceBearerToken(authorization);
+    if (!token) return AUTH_REQUIRED;
+    let config;
+    try {
+      config = readConfig();
+    } catch {
+      return AUTH_UNAVAILABLE;
+    }
+    if (!config.enabled) return AUTH_UNAVAILABLE;
+    try {
+      const userId = await verifyToken(token, config);
+      return userId ? { ok: true, userId } : AUTH_REQUIRED;
+    } catch (error) {
+      return isInvalidCredential(error) ? AUTH_REQUIRED : AUTH_UNAVAILABLE;
+    }
+  };
+}
+var authenticateWorkspaceChat = createWorkspaceChatAuthenticator();
+
 // server/spaceNews.ts
 import { Router as Router4 } from "express";
 
@@ -21961,6 +22031,12 @@ app.get("/api/nova/diagnostics", async (req, res) => {
   }
 });
 var novaChatHandler = async (req, res) => {
+  const auth = await authenticateWorkspaceChat(req.headers.authorization);
+  if (!auth.ok) {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    return res.status(auth.status).json({ error: auth.message, code: auth.code });
+  }
   const stream = req.body?.provider === "local" && String(req.headers.accept || "").includes("text/event-stream");
   const controller = new AbortController();
   const abort = () => {

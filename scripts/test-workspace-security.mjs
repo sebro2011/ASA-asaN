@@ -13,6 +13,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import {
+  createWorkspaceChatAuthenticator,
+  parseWorkspaceBearerToken,
+} from '../server/workspaceChatAuth.ts';
 
 async function walk(dir, extensions) {
   const files = [];
@@ -28,6 +32,95 @@ async function walk(dir, extensions) {
   }
   return files;
 }
+
+const VALID_CHAT_TOKEN = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyLTEifQ.signature';
+const VALID_CHAT_CONFIG = {
+  enabled: true,
+  url: 'https://workspace-auth.example.test',
+  publishableKey: 'sb_publishable_test_key_123456',
+};
+
+test('NOVA bearer parsing rejects missing, malformed, injected and oversized credentials', () => {
+  assert.equal(parseWorkspaceBearerToken(`Bearer ${VALID_CHAT_TOKEN}`), VALID_CHAT_TOKEN);
+  assert.equal(parseWorkspaceBearerToken(`bearer ${VALID_CHAT_TOKEN}`), VALID_CHAT_TOKEN, 'scheme is case-insensitive');
+  assert.equal(parseWorkspaceBearerToken(undefined), null);
+  assert.equal(parseWorkspaceBearerToken(`Bearer ${VALID_CHAT_TOKEN} extra`), null);
+  assert.equal(parseWorkspaceBearerToken(`Bearer ${VALID_CHAT_TOKEN}${String.fromCharCode(10)}`), null);
+  assert.equal(parseWorkspaceBearerToken(`Bearer ${'x'.repeat(8_300)}`), null);
+  assert.equal(parseWorkspaceBearerToken(['Bearer', VALID_CHAT_TOKEN]), null);
+});
+
+test('NOVA auth fails closed before verification when credentials or server config are absent', async () => {
+  let configReads = 0;
+  let verifierCalls = 0;
+  const authenticate = createWorkspaceChatAuthenticator({
+    readConfig: () => {
+      configReads += 1;
+      return { enabled: false, reason: 'not-configured' };
+    },
+    verifyToken: async () => {
+      verifierCalls += 1;
+      return 'must-not-run';
+    },
+  });
+
+  const missing = await authenticate(undefined);
+  assert.equal(missing.ok, false);
+  assert.equal(missing.status, 401);
+  assert.equal(missing.code, 'AUTH_REQUIRED');
+  assert.equal(configReads, 0, 'missing headers do not call the Auth service');
+
+  const unconfigured = await authenticate(`Bearer ${VALID_CHAT_TOKEN}`);
+  assert.equal(unconfigured.ok, false);
+  assert.equal(unconfigured.status, 503);
+  assert.equal(unconfigured.code, 'AUTH_UNAVAILABLE');
+  assert.equal(verifierCalls, 0, 'unconfigured auth fails closed');
+});
+
+test('NOVA auth trusts only the user returned by the injected Supabase verifier', async () => {
+  let verifiedToken = '';
+  let verifiedConfig;
+  const authenticate = createWorkspaceChatAuthenticator({
+    readConfig: () => VALID_CHAT_CONFIG,
+    verifyToken: async (token, config) => {
+      verifiedToken = token;
+      verifiedConfig = config;
+      return 'supabase-user-42';
+    },
+  });
+
+  const result = await authenticate(`Bearer ${VALID_CHAT_TOKEN}`);
+  assert.deepEqual(result, { ok: true, userId: 'supabase-user-42' });
+  assert.equal(verifiedToken, VALID_CHAT_TOKEN);
+  assert.equal(verifiedConfig.publishableKey, VALID_CHAT_CONFIG.publishableKey);
+});
+
+test('NOVA auth rejects invalid tokens and hides verifier failures', async () => {
+  const invalid = createWorkspaceChatAuthenticator({
+    readConfig: () => VALID_CHAT_CONFIG,
+    verifyToken: async () => null,
+  });
+  const invalidResult = await invalid(`Bearer ${VALID_CHAT_TOKEN}`);
+  assert.equal(invalidResult.ok, false);
+  assert.equal(invalidResult.status, 401);
+  assert.equal(invalidResult.code, 'AUTH_REQUIRED');
+
+  const unavailable = createWorkspaceChatAuthenticator({
+    readConfig: () => VALID_CHAT_CONFIG,
+    verifyToken: async () => { throw Object.assign(new Error(VALID_CHAT_TOKEN), { status: 503 }); },
+  });
+  const unavailableResult = await unavailable(`Bearer ${VALID_CHAT_TOKEN}`);
+  assert.equal(unavailableResult.ok, false);
+  assert.equal(unavailableResult.status, 503);
+  assert.equal(unavailableResult.code, 'AUTH_UNAVAILABLE');
+  assert.equal(JSON.stringify(unavailableResult).includes(VALID_CHAT_TOKEN), false);
+});
+
+test('the server chat authenticator never reads or embeds a service-role credential', async () => {
+  const source = await readFile('server/workspaceChatAuth.ts', 'utf8');
+  assert.doesNotMatch(source, /SUPABASE_SERVICE_ROLE_KEY|service_role|sb_secret_/i);
+  assert.match(source, /auth\.getUser\(token\)/, 'the supplied token is verified by Supabase Auth');
+});
 
 test('client code never references the service-role key', async () => {
   const files = await walk('src', ['.ts', '.tsx', '.js', '.jsx']);

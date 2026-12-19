@@ -77,7 +77,7 @@ export const workspaceCopySi: Copy = {
   wsHomeSuggestion2: 'ජේම්ස් වෙබ් දුරේක්ෂයේ නවතම විද්‍යාව පැහැදිලි කරන්න',
   wsHomeSuggestion3: 'නාසා පෘථිවියට සමීප වස්තු අවදානම වර්ග කරන්නේ කෙසේද?',
   wsHomeSuggestion4: 'ආටෙමිස් සහ ඇපලෝ වැඩසටහන් සසඳන්න',
-  wsHomeSignInNote: 'පිවිසීමකින් තොරවත් කතාබස් කළ හැක — පිවිසෙන තෙක් සංවාද මෙම බ්‍රව්සරයේ රැඳේ.',
+  wsHomeSignInNote: 'NOVA Workspace කතාබස් භාවිත කිරීමට පිවිසෙන්න. ඔබගේ සංවාද ඔබගේ ගිණුමට සුරැකේ.',
   wsHomeQuickTitle: 'ඉක්මන් ක්‍රියා',
   wsHomeQuickExploreBody: 'නාසා විද්‍යා කට්ටල, නොබැඳිව ද ක්‍රියා කරයි.',
   wsHomeQuickSettingsBody: 'තේමාව, චලනය සහ ප්‍රවේශ්‍යතාව.',
@@ -242,8 +242,18 @@ export const workspaceCopySi: Copy = {
   wsAreaProfileB2: 'ඉල්ලීම පරිදි ගිණුම සහ දත්ත මකන්න',
 
   // ---- Phase 3B: authentication, account and cloud sync ----
-  wsAuthTitle: 'NOVA වෙත පුරනය වන්න',
+  wsAuthTitle: 'නැවතත් සාදරයෙන් පිළිගනිමු',
   wsAuthSubtitle: 'ඔබේ සංවාද, ව්‍යාපෘති සහ ලේඛන සෑම උපාංගයකම.',
+  wsAuthHeroTitle: 'විශ්වය වඩා පැහැදිලිව දැකීම මෙතැනින් ඇරඹේ.',
+  wsAuthHeroBody: 'NOVA සමඟ ගවේෂණය දිගටම කරගෙන යාමට පුරනය වන්න. ඔබ යන සෑම තැනකම ඔබේ වැඩ අවකාශය ළඟ තබාගන්න.',
+  wsAuthBrandTag: 'අභ්‍යවකාශ විද්‍යා වැඩ අවකාශය',
+  wsAuthSecureLabel: 'ආරක්ෂිත ගිණුම් ප්‍රවේශය',
+  wsAuthPrivacyLabel: 'පෞද්ගලිකත්වය මුල් කරගෙන',
+  wsAuthContinuityLabel: 'ඔබේ වැඩ අවකාශය සමමුහුර්තයි',
+  wsAuthExplore: 'ගිණුමක් නොමැතිව ගවේෂණය කරන්න',
+  wsAuthResetHint: 'ඔබේ ගිණුමේ ඇති විද්‍යුත් තැපැල් ලිපිනයට ආරක්ෂිත සබැඳියක් එවන්නෙමු.',
+  wsAuthShowPassword: 'මුරපදය පෙන්වන්න',
+  wsAuthHidePassword: 'මුරපදය සඟවන්න',
   wsWorkspaceAccountRequired: 'NOVA Workspace භාවිත කිරීමට ගිණුමකට පුරනය වන්න, නැතිනම් නව ගිණුමක් සාදන්න. ඔබේ වැඩබිමේ දත්ත ඔබේ ගිණුමට සම්බන්ධව පවතී.',
   wsAuthSignIn: 'පුරනය වන්න',
   wsAuthSignUp: 'ගිණුමක් සාදන්න',
@@ -278,6 +288,7 @@ export const workspaceCopySi: Copy = {
   wsAuthErrEmailNotConfirmed: 'පළමුව ඔබේ විද්‍යුත් තැපෑල තහවුරු කරන්න — එන ලිපි පරීක්ෂා කරන්න.',
   wsAuthErrEmailTaken: 'මෙම විද්‍යුත් තැපෑල සමඟ ගිණුමක් දැනටමත් ඇත.',
   wsAuthErrWeakPassword: 'අවම අකුරු 8ක් සහිත මුරපදයක් භාවිත කරන්න.',
+  wsAuthErrPasswordMismatch: 'මුරපද දෙක නොගැළපේ. ඒවා පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
   wsAuthErrRateLimited: 'උත්සාහ ගණන වැඩියි. මොහොතක් රැඳී නැවත උත්සාහ කරන්න.',
   wsAuthErrInvalidEmail: 'වලංගු විද්‍යුත් තැපැල් ලිපිනයක් ඇතුළත් කරන්න.',
   wsAuthErrNetwork: 'Cloud වෙත ළඟා විය නොහැක. සම්බන්ධතාවය පරීක්ෂා කරන්න.',
@@ -419,8 +430,8 @@ export const workspaceCopySi: Copy = {
   wsChatGuestTitle: 'මෙම උපාංගයේ පමණි',
   wsChatLocalOnlyChipBody: 'කතාබහ මෙම බ්‍රව්සරයේම රැඳේ; ඒවා ඔබේ ගිණුමට සුරැකෙන්නේ නැත. සමමුහුර්ත කිරීමට සැකසුම් තුළ මෙය අක්‍රිය කරන්න.',
   wsChatGuestBody:
-    'ඔබ පිවිසී නැති නිසා සංවාද මෙම බ්‍රව්සරයේ රැඳේ. උපාංග අතර සමමුහුර්ත කිරීමට ඕනෑම වේලාවක පිවිසෙන්න.',
-  wsChatGuestCta: 'සමමුහුර්ත කිරීමට පිවිසෙන්න',
+    'NOVA කතාබස් සඳහා ගිණුමකට පිවිසිය යුතුය. පිවිසීමෙන් පසු උපාංගයේ පමණක් සුරැකීම තෝරාගතහොත්, සංවාද මෙම බ්‍රව්සරයේ පවතී.',
+  wsChatGuestCta: 'කතාබස් කිරීමට පිවිසෙන්න',
   wsChatGuestChip: 'මෙම උපාංගයේ',
 
   /* -------------------------------------------------- astronomy studio (v5) */

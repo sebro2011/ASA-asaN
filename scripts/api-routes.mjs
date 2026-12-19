@@ -33,9 +33,10 @@ export const API_ROUTES = [
   { method: 'GET', path: '/api/news/papers?limit=1', expect: [200, 502, 504], why: 'arXiv astro-ph preprints' },
 
   /* ------------------------------------------------------------ AI routes */
-  { method: 'POST', path: '/api/nova/chat', body: {}, expect: [400], why: 'validation before any provider call' },
-  { method: 'POST', path: '/api/chat', body: {}, expect: [400], why: 'legacy alias of /api/nova/chat' },
-  { method: 'POST', path: '/api/openrouter/chat', body: {}, expect: [400], why: 'legacy alias of /api/nova/chat' },
+  { method: 'POST', path: '/api/nova/chat', body: {}, expect: [401], why: 'verified Workspace account required before provider work' },
+  { method: 'POST', path: '/api/chat', body: {}, expect: [401], why: 'legacy alias enforces the same Workspace auth' },
+  { method: 'POST', path: '/api/openrouter/chat', body: {}, expect: [401], why: 'legacy alias enforces the same Workspace auth' },
+  { method: 'POST', path: '/api/nasa-ai', body: {}, expect: [401], why: 'legacy alias enforces the same Workspace auth' },
   { method: 'POST', path: '/api/translate', body: {}, expect: [400], why: 'requires title, explanation, targetLang' },
 
   /* ----------------------------------------------------------- NASA feeds */

@@ -2,9 +2,9 @@
  * Chat transport for the workspace (Phase 3D-1).
  *
  * The server contract is frozen — this is a thin, typed client of
- * `POST /api/nova/chat`, which is the same handler the legacy `/explore` chat
- * uses. Nothing here touches provider selection logic; it only forwards
- * `{ messages, lang, provider }` and normalises the reply or the error code.
+ * `POST /api/nova/chat`. It forwards bounded chat data and the current
+ * Supabase session's bearer token; the server verifies that token before any
+ * provider or local-model work is allowed.
  */
 
 export type ChatProvider = 'auto' | 'arena' | 'openrouter' | 'gemini' | 'local';
@@ -63,6 +63,8 @@ export type ChatErrorCode =
   | 'HISTORY_TOO_LONG'
   | 'MESSAGE_TOO_LARGE'
   | 'REQUEST_TOO_LARGE'
+  | 'AUTH_REQUIRED'
+  | 'AUTH_UNAVAILABLE'
   | 'INVALID_REQUEST'
   | 'INVALID_THINKING'
   | 'EMPTY_PROVIDER_RESPONSE'
@@ -96,6 +98,8 @@ const KNOWN_CODES = new Set<string>([
   'HISTORY_TOO_LONG',
   'MESSAGE_TOO_LARGE',
   'REQUEST_TOO_LARGE',
+  'AUTH_REQUIRED',
+  'AUTH_UNAVAILABLE',
   'INVALID_REQUEST',
   'INVALID_MESSAGES',
   'INVALID_CONTENT',
@@ -154,7 +158,10 @@ export function chatErrorKey(code: ChatErrorCode): string {
       return 'wsChatErrNetwork';
     case 'PROVIDER_UNAVAILABLE':
     case 'EMPTY_PROVIDER_RESPONSE':
+    case 'AUTH_UNAVAILABLE':
       return 'wsChatErrUnavailable';
+    case 'AUTH_REQUIRED':
+      return 'wsAuthErrSession';
     case 'RATE_LIMITED':
       return 'wsChatErrRateLimited';
     case 'PROVIDER_MODEL_NOT_FOUND':
@@ -189,6 +196,8 @@ export interface ChatEvidenceInput {
 export interface SendChatOptions {
   messages: ChatTurn[];
   lang: string;
+  /** Read from the active Supabase session and sent only in the Authorization header. */
+  accessToken?: string;
   evidence?: ChatEvidenceInput[];
   provider?: ChatProvider;
   /** Reasoning depth. `auto` keeps the deployment's default behaviour. */
@@ -198,9 +207,16 @@ export interface SendChatOptions {
   nasaQuery?: string;
 }
 
+function isSafeBearerToken(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length < 20 || value.length > 8_192) return false;
+  const match = /^([A-Za-z0-9._~+\/-]+={0,})$/.exec(value);
+  return Boolean(match && match[0] === value);
+}
+
 export async function sendChat({
   messages,
   lang,
+  accessToken,
   evidence = [],
   provider = 'auto',
   thinking = 'auto',
@@ -210,9 +226,15 @@ export async function sendChat({
 }: SendChatOptions): Promise<ChatResult> {
   let response: Response;
   try {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Accept: provider === 'local' && onDelta ? 'text/event-stream' : 'application/json',
+    };
+    if (isSafeBearerToken(accessToken)) headers.Authorization = `Bearer ${accessToken}`;
+
     response = await fetch('/api/nova/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: provider === 'local' && onDelta ? 'text/event-stream' : 'application/json' },
+      headers,
       body: JSON.stringify({ messages, lang, provider, thinking, ...(evidence.length ? { evidence } : {}), ...(nasaQuery.trim() ? { nasaQuery: nasaQuery.trim() } : {}) }),
       signal,
     });

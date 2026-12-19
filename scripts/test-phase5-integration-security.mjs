@@ -270,7 +270,7 @@ test('P5-Supabase: every SQL table enables Row Level Security and pins SECURITY 
   }
 });
 
-test('P5-Express: live HTTP integration check verifies headers, Permissions-Policy, NOVA, Earth, Guardian, LIFE & validation', async () => {
+test('P5-Express: live HTTP integration check verifies headers, Workspace chat auth, Earth, Guardian, LIFE & validation', async () => {
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
@@ -303,8 +303,8 @@ test('P5-Express: live HTTP integration check verifies headers, Permissions-Poli
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ provider: 'local', lang, messages: [{ role: 'user', content: 'What is Mars?' }] }),
       });
-      assert.equal(r.status, 200);
-      assert.ok(typeof r.json?.text === 'string' && r.json.text.length > 20);
+      assert.equal(r.status, 401, 'a valid-looking body cannot bypass the server auth boundary');
+      assert.equal(r.json?.code, 'AUTH_REQUIRED');
     }
 
     const novaBad = await req('/api/nova/chat', {
@@ -312,7 +312,8 @@ test('P5-Express: live HTTP integration check verifies headers, Permissions-Poli
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ messages: [] }),
     });
-    assert.equal(novaBad.status, 400);
+    assert.equal(novaBad.status, 401);
+    assert.equal(novaBad.json?.code, 'AUTH_REQUIRED');
 
     const earthHealth = await req('/api/earth/health');
     assert.equal(earthHealth.status, 200);

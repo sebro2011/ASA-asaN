@@ -74,13 +74,50 @@ test('translation client refuses an old unlabelled fallback and keys cache by en
   } finally { globalThis.fetch = realFetch; clearNasaApiCache(); }
 });
 
-test('legacy AI fallback uses local engine and does not invent NASA telemetry', async () => {
-  globalThis.fetch = async () => new Response('', { status: 503 });
+test('legacy assistant transport delegates to the authenticated NOVA route and keeps the token out of the body', async () => {
+  const token = 'test.legacy.nova.access.token.12345678';
+  let request;
+  globalThis.fetch = async (url, init) => {
+    request = { url: String(url), init, body: JSON.parse(init.body) };
+    return Response.json({
+      text: 'Authenticated local answer.',
+      suggestions: [],
+      model: 'nasa-local-engine',
+      provider: 'NOVA Local Space Engine',
+      lang: 'en',
+      fallback: true,
+    });
+  };
   try {
-    const reply = await askNasaAi('unrecognized xyzzy question', 'en');
+    const reply = await askNasaAi(
+      'unrecognized xyzzy question',
+      'en',
+      [],
+      { requestId: 'legacy-test' },
+      { accessToken: token },
+    );
+    assert.equal(request.url, '/api/nova/chat');
+    assert.equal(request.init.headers.Authorization, `Bearer ${token}`);
+    assert.equal(request.body.messages.at(-1).content, 'unrecognized xyzzy question');
+    assert.equal(JSON.stringify(request.body).includes(token), false);
+    assert.equal(JSON.stringify(request.body).includes('legacy-test'), false, 'legacy telemetry is not forwarded');
     assert.equal(reply.provider, 'NOVA Local Space Engine');
     assert.equal(reply.fallback, true);
-    assert.doesNotMatch(reply.text, /NASA Astrophysics telemetry confirms/);
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test('legacy assistant transport does not fall back to unauthenticated client chat after an auth refusal', async () => {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return Response.json({ error: 'Sign-in required.', code: 'AUTH_REQUIRED' }, { status: 401 });
+  };
+  try {
+    await assert.rejects(
+      askNasaAi('What is the Moon?', 'en'),
+      (error) => error.code === 'AUTH_REQUIRED' && error.status === 401,
+    );
+    assert.equal(calls, 1, 'an auth refusal is not retried through another alias or local fallback');
   } finally { globalThis.fetch = realFetch; }
 });
 

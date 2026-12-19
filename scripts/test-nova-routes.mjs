@@ -38,20 +38,18 @@ async function postChat(base, path, body) {
   return { status: response.status, body: await response.json() };
 }
 
-test('every NOVA chat path is routed and answers identically', async () => {
+test('every NOVA chat path is routed and denies unauthenticated requests identically', async () => {
   await withServer(async (base) => {
     const answers = [];
     for (const path of PATHS) {
-      // An empty body is rejected by validation before any provider is touched,
-      // so this needs no key and no network.
       const answer = await postChat(base, path, {});
       assert.notEqual(answer.status, 404, `${path} must be routed`);
       answers.push({ path, ...answer });
     }
 
     const [first, ...rest] = answers;
-    assert.equal(first.status, 400, `expected a validation error, got ${first.status}`);
-    assert.equal(first.body.code, 'INVALID_MESSAGES');
+    assert.equal(first.status, 401, `expected an auth refusal, got ${first.status}`);
+    assert.equal(first.body.code, 'AUTH_REQUIRED');
     for (const answer of rest) {
       assert.equal(answer.status, first.status, `${answer.path} status differs from ${first.path}`);
       assert.deepEqual(answer.body, first.body, `${answer.path} body differs from ${first.path}`);
@@ -59,9 +57,7 @@ test('every NOVA chat path is routed and answers identically', async () => {
   });
 });
 
-test('a local-only request answers on every path without any provider key', async () => {
-  // `provider: 'local'` is answered by the offline engine, so this exercises the
-  // shared handler end to end with no credentials and no egress.
+test('a valid-looking local request still requires an account before reaching the offline engine', async () => {
   await withServer(async (base) => {
     for (const path of PATHS) {
       const answer = await postChat(base, path, {
@@ -69,10 +65,9 @@ test('a local-only request answers on every path without any provider key', asyn
         messages: [{ role: 'user', content: 'What is the ISS?' }],
         lang: 'en',
       });
-      assert.equal(answer.status, 200, `${path} should answer locally, got ${answer.status}`);
-      assert.equal(typeof answer.body.text, 'string');
-      assert.ok(answer.body.text.length > 0, `${path} returned an empty answer`);
-      assert.equal(answer.body.provider, 'NOVA Local Space Engine');
+      assert.equal(answer.status, 401, `${path} must reject direct unauthenticated requests`);
+      assert.equal(answer.body.code, 'AUTH_REQUIRED');
+      assert.equal(typeof answer.body.text, 'undefined', 'no model work occurred');
     }
   });
 });

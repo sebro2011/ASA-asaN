@@ -41,9 +41,9 @@ export default function RequireAuth({ children, notice, title }: RequireAuthProp
 
   if (auth.status !== 'signed-in') {
     return (
-      <div className="mx-auto w-full max-w-md px-4 py-8 sm:px-6 sm:py-12">
+      <div className="nova-auth-gate">
         {title ? <h1 className="sr-only">{title}</h1> : null}
-        <AuthPanel notice={notice} />
+        <AuthPanel notice={notice} layout="immersive" />
       </div>
     );
   }

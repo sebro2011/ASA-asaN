@@ -387,9 +387,18 @@ export default function ChatSurface() {
         const savedEvidence = useSavedSources ? await retrieveEvidence(query) : [];
         const cachedNasa = groundQueryWithCachedNasa(query, undefined, 2);
         const evidence = [...savedEvidence, ...cachedNasa.evidence].slice(0, 5);
+        let accessToken: string | undefined;
+        try {
+          const sessionResult = client ? await client.auth.getSession() : null;
+          const token = sessionResult?.data.session?.access_token;
+          if (typeof token === 'string') accessToken = token;
+        } catch {
+          // The API rejects a missing session; never substitute a client-supplied user id.
+        }
         const result = await sendChat({
           messages: history,
           lang: locale.slice(0, 2),
+          accessToken,
           evidence,
           nasaQuery: nasaTerms,
           provider,
@@ -480,7 +489,7 @@ export default function ChatSurface() {
         setSending(false);
       }
     },
-    [locale, provider, t, thread, conversations, retrieveEvidence],
+    [client, locale, provider, t, thread, conversations, retrieveEvidence],
   );
 
   const send = useCallback(

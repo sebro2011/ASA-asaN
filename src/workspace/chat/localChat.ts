@@ -1,14 +1,15 @@
 /**
- * Guest chat store — the chat works without an account.
+ * Device-only conversation store for NOVA.
  *
- * Signed-in readers keep conversations in Supabase (RLS on every row). Signed-out
- * readers, and deployments with no Supabase credentials, keep them here: a small,
- * versioned localStorage store with hard caps, so a guest can still start a
- * conversation, reload the page and find it, without anything leaving the device.
+ * Workspace chat and every NOVA chat API request require a signed-in account.
+ * Signed-in readers may choose to keep conversation history in this bounded,
+ * versioned localStorage store instead of syncing it to Supabase. The no-client
+ * fallback remains useful for isolated component contexts, but it does not
+ * authorize a chat API request or bypass the server's bearer-token check.
  *
  * Honesty rules:
  *  - the store never pretends to be cloud data: the surface says "this device";
- *  - nothing is uploaded, and signing in does not silently merge guest rows;
+ *  - nothing is uploaded, and signing in does not silently merge legacy guest rows;
  *  - writes are best-effort — a blocked storage API degrades to session memory
  *    and the message is marked unsaved instead of being reported as saved.
  */
