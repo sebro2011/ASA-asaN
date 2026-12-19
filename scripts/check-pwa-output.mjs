@@ -43,6 +43,14 @@ if (existsSync(swPath)) {
   // workbox emits the manifest with unquoted keys: `{url:"assets/…",revision:null}`.
   const precacheUrls = [...sw.matchAll(/(?:^|[{,])url:"([^"]+)"/g)].map((m) => m[1]);
   precacheEntries = precacheUrls.length;
+  // An installed shell must be able to open Explore and local chat without
+  // having visited those routes or switched languages under an active worker.
+  for (const chunk of ['ExploreAppRoute', 'ChatSurface', 'vendor-motion', 'vendor-markdown', 'vendor-highlight', 'si', 'ta']) {
+    expected(precacheUrls.some(url => url.startsWith('assets/' + chunk + '-')), 'Missing offline chunk ' + chunk);
+  }
+  for (const globe of ['earth', 'moon', 'mars', 'luna']) {
+    expected(precacheUrls.includes('images/orb-' + globe + '.webp'), 'Missing globe ' + globe);
+  }
   for (const relUrl of precacheUrls) {
     if (relUrl.endsWith('.woff')) precacheWoffCount += 1;
     const target = join(dist, relUrl);

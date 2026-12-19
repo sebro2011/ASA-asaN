@@ -81,7 +81,7 @@ export default defineConfig(({ mode }) => {
         // Service Worker registrar.
         injectRegister: 'script',
         // Keep the lightweight stills available offline; the ambient video is on demand.
-        includeAssets: ['favicon.ico', 'manifest.json', 'media/nova-ai-poster.jpg', 'images/welcome-cosmos.webp', 'images/cosmora-nebula.webp'],
+        includeAssets: ['favicon.ico', 'manifest.json', 'media/nova-ai-poster.jpg', 'images/welcome-cosmos.webp', 'images/cosmora-nebula.webp', 'images/orb-*.webp'],
         manifest: false, // Use public/manifest.json directly
         workbox: {
           cleanupOutdatedCaches: true,
@@ -111,8 +111,9 @@ export default defineConfig(({ mode }) => {
             // P0-A: vendor-supabase (216 KB) is dynamically imported via getCloudClient() only
             // when workspace/auth/community routes need it — never on initial home load.
             // Exclude from precache so home avoids 216 KB parse; runtimeCaching still caches it 30d.
-            // P1+P2: narrow precache to shell <2 MiB — route JS loads on demand via runtimeCaching.
-            // P2: ta/si locales (222/191 KB) load only on language switch, not initial en home.
+            // Keep the home and chat routes, their static dependencies and both
+            // other language bundles available after the first install. They
+            // still load on demand at runtime. CI caps the precache at 4.5 MiB.
             'assets/three.module-*.js',
             'assets/model-viewer-*.js',
             'assets/Space3DViewer-*.js',
@@ -128,18 +129,11 @@ export default defineConfig(({ mode }) => {
             'assets/BarChart-*.js',
             'assets/leaflet-src-*.js',
             'assets/vendor-supabase-*.js',
-            'assets/vendor-highlight-*.js',
-            'assets/vendor-markdown-*.js',
             'assets/vendor-recharts-*.js',
-            'assets/vendor-motion-*.js',
             'assets/vendor-leaflet-*.js',
-            'assets/ta-*.js',
-            'assets/si-*.js',
-            // P1: heavy routes — on-demand only (saves ~1.3 MiB precache, shell stays <2 MiB)
-            'assets/ExploreAppRoute-*.js',
+            // Heavy online tools stay on demand.
             'assets/EarthIntelligenceLabRoute-*.js',
             'assets/ForgeSurfaceRoute-*.js',
-            'assets/ChatSurface-*.js',
             'assets/CommunityPage-*.js',
             'assets/IntelligenceSurface-*.js',
             'assets/GuardianSurfaceRoute-*.js',

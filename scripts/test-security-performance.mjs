@@ -110,10 +110,11 @@ test('rate limit headers are present on allowed requests', async () => {
 test('rate limiting returns 429 after exceeding the per-IP window', async () => {
   await start();
   try {
-    // YouTube meta limit is 30/min; make 31 requests to trigger 429 on the last.
+    // The middleware runs before URL validation. Keep these requests local so
+    // upstream latency cannot move them into a second rate-limit window.
     let last;
     for (let i = 0; i < 31; i++) {
-      last = await request('/api/youtube/meta?url=https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+      last = await request('/api/youtube/meta');
     }
     assert.equal(last.statusCode, 429, `expected 429, got ${last.statusCode}`);
     assert.equal(last.headers['x-ratelimit-limit'], '30');

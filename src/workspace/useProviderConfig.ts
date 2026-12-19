@@ -39,7 +39,7 @@ interface ConfigSnapshot {
 
 let cached: ConfigSnapshot | null = null;
 
-export function useProviderConfig(): {
+export function useProviderConfig(enabled = true): {
   status: Status;
   providers: ProviderAvailability | null;
   thinking: ThinkingCatalogue | null;
@@ -49,7 +49,7 @@ export function useProviderConfig(): {
   const [thinking, setThinking] = useState<ThinkingCatalogue | null>(cached?.thinking ?? null);
 
   useEffect(() => {
-    if (cached) return;
+    if (!enabled || cached) return;
     const controller = new AbortController();
     let mounted = true;
 
@@ -83,7 +83,7 @@ export function useProviderConfig(): {
       mounted = false;
       controller.abort();
     };
-  }, []);
+  }, [enabled]);
 
   return { status, providers, thinking };
 }

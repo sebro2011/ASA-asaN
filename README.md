@@ -1,17 +1,26 @@
 # COSMORA
 
-A trilingual (English · සිංහල · தமிழ்) space-exploration workspace built on real
-NASA data: APOD, Earth intelligence from NASA POWER and GIBS, missions, asteroids,
-space weather, a 3D celestial lab, and **NOVA** — an AI assistant that runs on a
-bundled local science engine and, when configured, on OpenRouter, Gemini or Arena.
+Explore NASA imagery, the space station, planetary science and missions in English,
+සිංහල and தமிழ். Switch between Earth, the Moon and Mars on the home page.
+The Moon calendar estimates phase and illumination at 20:00 local time using a
+mean lunar cycle. It does not predict moonrise, local visibility or eclipses.
 
-Everything scientific is sourced; where a source cannot be reached the interface
-says so instead of inventing a number.
+**NOVA** runs a built-in science guide in the browser. Ask “Why is Mars red?”,
+then “Compare it with Earth”, or try “What would I weigh on the Moon at 60 kg?”.
+The guide combines topic matching, reference facts and calculations. Chat
+history stays in this browser profile. Clearing site data removes local history.
+The server chat endpoint still requires a verified session for provider access.
+Adding a server key alone will not switch the device workspace to a cloud model.
+
+After the production service worker finishes installing over HTTPS or localhost,
+the main explorer, Moon calendar, language packs and device chat work offline.
+Live feeds require a connection. Audio starts only on request. The selected mix,
+volume and preference for interaction sounds persist across visits.
 
 - **Frontend:** React 19, Vite 8, TypeScript, Tailwind 4, three.js, i18next
 - **Server:** Express 4 on Node 22, TS via `tsx`; the same app is exported for
   Vercel (`api/index.js`, built by esbuild from `server/vercelEntry.ts`)
-- **Storage:** Supabase (optional) — workspace sync, community, Guardian fleet state
+- **Storage:** Browser storage for the device workspace. Supabase integrations are optional on the server.
 
 ---
 
@@ -29,7 +38,7 @@ Production-style run and checks:
 npm run build             # bundles server/vercelEntry.ts → api/index.js, then Vite
 npm start                 # tsx server.ts (serves dist/ if it exists)
 npm run lint              # tsc --noEmit — must stay clean
-npm test                  # 67 suites, 819 tests
+npm test                  # Typecheck and run all automated suites
 ```
 
 Requires Node 22+. `npm start` uses `tsx` because Node's type stripping cannot

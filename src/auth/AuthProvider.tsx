@@ -81,6 +81,7 @@ export interface SyncState {
 export type ActionResult<T = undefined> = { ok: true; value?: T } | { ok: false; code: AuthErrorCode };
 
 export interface AuthContextValue {
+  deviceOnly?: boolean;
   status: AuthStatus;
   /** The live client, or null when the cloud is unconfigured/signed out. */
   client: SupabaseClient | null;
@@ -113,6 +114,8 @@ export interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export interface AuthProviderProps {
+  /** Use the browser workspace without probing or waiting on a cloud endpoint. */
+  deviceOnly?: boolean;
   children: ReactNode;
   /** Test seam: replace the real client factory. */
   createClient?: () => Promise<SupabaseClient | null>;
@@ -126,7 +129,7 @@ function safeStorage(): StorageLike {
   return defaultStorage();
 }
 
-export function AuthProvider({ children, createClient, storage }: AuthProviderProps) {
+export function AuthProvider({ children, createClient, storage, deviceOnly = false }: AuthProviderProps) {
   const store = useMemo(() => storage ?? safeStorage(), [storage]);
   const outbox = useMemo(() => new Outbox(store), [store]);
 
@@ -216,11 +219,11 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
     const factory = createClient ?? getCloudClient;
 
     const bootstrap = async () => {
-      const cloudConfig = await loadCloudConfig();
+      const cloudConfig = deviceOnly ? null : await loadCloudConfig();
       if (!mountedRef.current) return;
       setConfig(cloudConfig);
 
-      const activeClient = await factory();
+      const activeClient = deviceOnly || createClient || cloudConfig?.enabled ? await factory() : null;
       if (!mountedRef.current) return;
       setClient(activeClient);
 
@@ -251,13 +254,14 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
       if (cic) return cic(id);
       clearTimeout(id);
     };
-    const id = schedule(() => void bootstrap());
+    const id = deviceOnly ? null : schedule(() => void bootstrap());
+    if (deviceOnly) void bootstrap();
 
     return () => {
       mountedRef.current = false;
-      cancel(id as number);
+      if (id !== null) cancel(id as number);
     };
-  }, [applySession, createClient, attempt]);
+  }, [applySession, createClient, attempt, deviceOnly]);
 
   const retryConnection = useCallback(async () => {
     setStatus('loading');
@@ -578,6 +582,7 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
 
   const value = useMemo<AuthContextValue>(
     () => ({
+      deviceOnly,
       status,
       client,
       outbox,
@@ -604,6 +609,7 @@ export function AuthProvider({ children, createClient, storage }: AuthProviderPr
       deleteAllData,
     }),
     [
+      deviceOnly,
       status,
       client,
       outbox,

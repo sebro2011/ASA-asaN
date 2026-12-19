@@ -24,6 +24,8 @@ import { useBodyScrollLock, useFocusTrap } from '../app/hooks';
 import { CosmoraMark } from '../ui/CosmoraMark';
 import { LANGUAGES, selectLanguage } from '../ui/languages';
 import type { TabId } from '../ui/navigation';
+import AmbientSoundscapeControl from './AmbientSoundscapeControl';
+import { spaceSoundscape } from '../utils/spaceSoundscape';
 import { APP_VERSION_LABEL } from '../lib/version';
 import { initialShowOnStartup } from '../lib/welcome';
 import type { SupportedLanguage } from '../i18n/translations';
@@ -65,6 +67,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ lang, onDismiss, o
     dragRef.current = null;
     setDragging(false);
     updateProgress(100);
+    spaceSoundscape.cue('open');
     setDeparting(true);
   }, []);
 
@@ -88,7 +91,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ lang, onDismiss, o
     const track = trackRef.current;
     if (!track) return;
     const handle = track.querySelector<HTMLElement>('[data-swipe-handle]');
-    const travel = track.clientWidth - (handle?.offsetWidth || 52) - 12;
+    const travel = track.clientWidth - (handle?.offsetWidth || 40) - 12;
     if (travel > 0) updateProgress(drag.startProgress + (event.clientX - drag.startX) / travel * 100);
   };
   const pointerEnd = (event: React.PointerEvent<HTMLDivElement>, cancelled = false) => {
@@ -122,7 +125,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ lang, onDismiss, o
 
   useEffect(() => {
     // Autofocus the primary action so keyboard users land on the obvious next step.
-    document.getElementById('welcome-begin')?.focus();
+    document.getElementById('welcome-begin')?.focus({ preventScroll: true });
   }, []);
 
   useEffect(() => {
@@ -148,7 +151,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ lang, onDismiss, o
       initial={{ opacity: 0 }}
       animate={departing ? { opacity: 0, scale: quietMotion ? 1 : 1.035 } : { opacity: 1, scale: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: departing ? (quietMotion ? 0 : 0.8) : (quietMotion ? 0 : 0.25), ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: departing ? (quietMotion ? 0 : 0.38) : (quietMotion ? 0 : 0.25), ease: [0.16, 1, 0.3, 1] }}
       onAnimationComplete={() => {
         if (!departing || completedRef.current) return;
         completedRef.current = true;
@@ -168,6 +171,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ lang, onDismiss, o
               <p className="welcome-screen__brand-caption">{t('welcomeBrandCaption')}</p>
             </div>
           </div>
+          <div className="welcome-screen__tools">
+          <AmbientSoundscapeControl lang={lang} />
           <label className="welcome-screen__language">
             <Globe2 size={17} strokeWidth={1.6} aria-hidden="true" />
             <span>{LANGUAGES.find(item => item.code === lang)?.native}</span>
@@ -180,6 +185,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ lang, onDismiss, o
               {LANGUAGES.map(({ code, native }) => <option key={code} value={code}>{native}</option>)}
             </select>
           </label>
+          </div>
         </header>
 
         <div className="welcome-screen__main">
@@ -189,6 +195,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ lang, onDismiss, o
             <p id="welcome-body" className="welcome-screen__body">{t('welcomeBody')}</p>
 
             <div className="welcome-screen__actions">
+              <button type="button" onClick={enter} disabled={departing} className="welcome-screen__alternative">{t('welcomeSwipeAlternative')} <ArrowRight size={18} aria-hidden="true" /></button>
               <div
                 ref={trackRef}
                 id="welcome-begin"
@@ -208,13 +215,12 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ lang, onDismiss, o
                 onLostPointerCapture={(event) => pointerEnd(event, true)}
                 onKeyDown={sliderKeyDown}
               >
-                <span className="welcome-screen__slide-fill" style={{ width: `calc(58px + ${progress}% - ${progress * 0.64}px)` }} aria-hidden="true" />
+                <span className="welcome-screen__slide-fill" style={{ width: `calc(46px + ${progress}% - ${progress * 0.52}px)` }} aria-hidden="true" />
                 <span className="welcome-screen__slide-label" style={{ opacity: Math.max(0, 1 - progress / 55) }} aria-hidden="true">{t('welcomeSwipe')}</span>
                 <ChevronsRight className="welcome-screen__slide-chevrons" size={18} aria-hidden="true" />
-                <span className="welcome-screen__slide-handle" style={{ left: `calc(6px + ${progress}% - ${progress * 0.64}px)` }} data-swipe-handle aria-hidden="true"><ArrowRight size={22} strokeWidth={1.8} /></span>
+                <span className="welcome-screen__slide-handle" style={{ left: `calc(6px + ${progress}% - ${progress * 0.52}px)` }} data-swipe-handle aria-hidden="true"><ArrowRight size={22} strokeWidth={1.8} /></span>
               </div>
               <p id="welcome-swipe-hint" className="sr-only">{t('welcomeSwipeHint')}</p>
-              <button type="button" onClick={enter} disabled={departing} className="welcome-screen__alternative">{t('welcomeSwipeAlternative')} <ArrowRight size={13} aria-hidden="true" /></button>
             </div>
             <label className="welcome-screen__preference">
               <input type="checkbox" disabled={departing} checked={showOnStartup} onChange={(event) => setShowOnStartup(event.target.checked)} />
