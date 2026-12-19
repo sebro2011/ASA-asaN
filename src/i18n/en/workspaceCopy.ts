@@ -77,7 +77,7 @@ export const workspaceCopyEn: Copy = {
   wsHomeSuggestion2: 'Explain the James Webb Space Telescope’s latest science',
   wsHomeSuggestion3: 'How does NASA classify near-Earth object risk?',
   wsHomeSuggestion4: 'Compare the Artemis and Apollo programmes',
-  wsHomeSignInNote: 'Chat works without signing in — threads stay in this browser until you sign in to sync them.',
+  wsHomeSignInNote: 'Sign in to use NOVA Workspace chat. Your conversations are saved to your account.',
   wsHomeQuickTitle: 'Quick actions',
   wsHomeQuickExploreBody: 'Live NASA science suites, offline-ready.',
   wsHomeQuickSettingsBody: 'Theme, motion and accessibility.',
@@ -242,8 +242,18 @@ export const workspaceCopyEn: Copy = {
   wsAreaProfileB2: 'Delete your account and data on request',
 
   // ---- Phase 3B: authentication, account and cloud sync ----
-  wsAuthTitle: 'Sign in to NOVA',
+  wsAuthTitle: 'Welcome back',
   wsAuthSubtitle: 'Your conversations, projects and documents, on every device.',
+  wsAuthHeroTitle: 'A clearer view of the universe starts here.',
+  wsAuthHeroBody: 'Sign in to continue exploring with NOVA and keep your workspace close, wherever you go.',
+  wsAuthBrandTag: 'SPACE SCIENCE WORKSPACE',
+  wsAuthSecureLabel: 'SECURE ACCOUNT ACCESS',
+  wsAuthPrivacyLabel: 'Private by design',
+  wsAuthContinuityLabel: 'Your workspace, in sync',
+  wsAuthExplore: 'Explore without an account',
+  wsAuthResetHint: 'We’ll send a secure link to the email address on your account.',
+  wsAuthShowPassword: 'Show password',
+  wsAuthHidePassword: 'Hide password',
   wsWorkspaceAccountRequired: 'Sign in or create an account to use NOVA Workspace. Your workspace data stays linked to your account.',
   wsAuthSignIn: 'Sign in',
   wsAuthSignUp: 'Create account',
@@ -278,6 +288,7 @@ export const workspaceCopyEn: Copy = {
   wsAuthErrEmailNotConfirmed: 'Confirm your email address first — check your inbox.',
   wsAuthErrEmailTaken: 'An account with this email already exists.',
   wsAuthErrWeakPassword: 'Use a password with at least 8 characters.',
+  wsAuthErrPasswordMismatch: 'The passwords do not match. Check them and try again.',
   wsAuthErrRateLimited: 'Too many attempts. Wait a moment and try again.',
   wsAuthErrInvalidEmail: 'Enter a valid email address.',
   wsAuthErrNetwork: 'The cloud is unreachable. Check your connection and try again.',
@@ -419,8 +430,8 @@ export const workspaceCopyEn: Copy = {
   wsChatGuestTitle: 'This device only',
   wsChatLocalOnlyChipBody: 'Chats stay in this browser and are not saved to your account. Turn this off in Settings to sync them.',
   wsChatGuestBody:
-    'You are signed out, so conversations stay in this browser. Sign in any time to keep them across devices.',
-  wsChatGuestCta: 'Sign in to sync',
+    'NOVA chat requires a signed-in account. If you choose device-only storage after signing in, conversations stay in this browser.',
+  wsChatGuestCta: 'Sign in to chat',
   wsChatGuestChip: 'On this device',
 
   /* -------------------------------------------------- astronomy studio (v5) */

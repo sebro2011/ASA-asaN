@@ -38,12 +38,12 @@ missing, crash, HTML, wrong status). It exits non-zero only when something faile
 | `/api/youtube/meta?url=…` | 502 `YOUTUBE_UNAVAILABLE` | We could not reach YouTube — the video is not necessarily gone |
 | NASA feeds (`/api/apod`, `/api/iss`, …) | 200 with fixture/fallback data | The app stays usable offline and says `isFallback` |
 
-## The surface (41 routes)
+## The surface (49 documented routes)
 
 **Platform** `GET /api/health` · `GET /api/nova/config` · `GET /api/nova/diagnostics` (and `?probe=1`) ·
 `GET /api/workspace/config` · `GET /api/community/config`
 
-**AI** `POST /api/nova/chat` · `POST /api/chat` · `POST /api/openrouter/chat` (legacy aliases) ·
+**AI** `POST /api/nova/chat` · `POST /api/chat` · `POST /api/openrouter/chat` · `POST /api/nasa-ai` (NOVA aliases; each requires a verified Workspace bearer token) ·
 `POST /api/translate`
 
 **NASA** `GET /api/apod` · `/api/apod-range` · `/api/asteroids/neows` · `/api/epic` · `/api/exoplanets` ·

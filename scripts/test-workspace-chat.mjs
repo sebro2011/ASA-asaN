@@ -14,6 +14,7 @@ import { JSDOM } from 'jsdom';
 /* ------------------------------------------------------------------ fixtures */
 
 const SESSION = {
+  access_token: 'test.workspace.access.token.1234567890',
   user: { id: 'user-1', email: 'ada@example.com', email_confirmed_at: '2026-01-01T00:00:00.000Z' },
 };
 
@@ -212,7 +213,7 @@ function stubFetch({ chatResponse } = {}) {
   const calls = [];
   globalThis.fetch = async (url, init) => {
     const target = String(url);
-    calls.push({ url: target, body: init?.body ? JSON.parse(String(init.body)) : null });
+    calls.push({ url: target, headers: init?.headers ?? {}, body: init?.body ? JSON.parse(String(init.body)) : null });
 
     if (target.includes('/api/workspace/config')) {
       return json({ enabled: true, url: 'https://project.supabase.co', publishableKey: 'sb_publishable_test_key_123456' });
@@ -480,6 +481,7 @@ test('sending a message creates the conversation and persists both turns', async
     assert.equal(chat.body.messages.at(-1).role, 'user');
     assert.equal(chat.body.provider, 'auto');
     assert.equal(chat.body.thinking, 'auto', 'the default rung travels with the request');
+    assert.equal(chat.headers.Authorization, `Bearer ${SESSION.access_token}`, 'the active account token is sent only as a bearer header');
 
     // Markdown in the reply is rendered as elements, not as literal asterisks.
     await settle(app.act, 400);

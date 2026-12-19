@@ -98,20 +98,49 @@ test('a malformed body is a typed 400, never an HTML error page', async () => {
   }
 });
 
-test('an oversized body is refused with a code, not a stack trace', async () => {
+test('an authenticated oversized chat body is refused with a code, not a stack trace', async () => {
+  const originalFetch = globalThis.fetch;
+  const previousSupabaseUrl = process.env.SUPABASE_URL;
+  const previousSupabaseKey = process.env.SUPABASE_PUBLISHABLE_KEY;
+  const testToken = 'test.api.routes.auth.access.token.12345678';
+  const supabaseUrl = 'https://api-routes-auth.example.test';
+  process.env.SUPABASE_URL = supabaseUrl;
+  process.env.SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_api_routes_test_key_123456';
+  let authChecks = 0;
+  globalThis.fetch = async (target, init) => {
+    if (String(target).startsWith(`${supabaseUrl}/auth/v1/user`)) {
+      authChecks += 1;
+      return Response.json({
+        id: 'api-routes-test-user',
+        aud: 'authenticated',
+        role: 'authenticated',
+        created_at: '2026-01-01T00:00:00.000Z',
+      });
+    }
+    return originalFetch(target, init);
+  };
   const { server, base } = await startServer();
   try {
     const response = await fetch(`${base}/api/nova/chat`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${testToken}`,
+      },
       body: JSON.stringify({ messages: [{ role: 'user', content: 'x'.repeat(200_000) }] }),
     });
-    assert.ok([400, 413].includes(response.status), `got ${response.status}`);
+    assert.equal(response.status, 413, `got ${response.status}`);
     const body = await response.json();
-    assert.ok(body.code, 'the refusal carries a code');
+    assert.equal(body.code, 'REQUEST_TOO_LARGE');
     assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(authChecks, 1, 'the oversized request is tested only after Supabase verifies its bearer token');
   } finally {
     server.close();
+    globalThis.fetch = originalFetch;
+    if (previousSupabaseUrl === undefined) delete process.env.SUPABASE_URL;
+    else process.env.SUPABASE_URL = previousSupabaseUrl;
+    if (previousSupabaseKey === undefined) delete process.env.SUPABASE_PUBLISHABLE_KEY;
+    else process.env.SUPABASE_PUBLISHABLE_KEY = previousSupabaseKey;
   }
 });
 
@@ -133,20 +162,19 @@ test('every failure is machine-readable, in one of the two documented shapes', a
   assert.deepEqual(offenders, [], `error bodies without a code:\n${offenders.join('\n')}`);
 });
 
-test('the AI endpoints reject bad input before touching a provider', async () => {
+test('every NOVA chat API alias requires a verified account before validation or provider work', async () => {
   const { server, base } = await startServer();
   try {
-    for (const path of ['/api/nova/chat', '/api/chat', '/api/openrouter/chat']) {
+    for (const path of ['/api/nova/chat', '/api/chat', '/api/openrouter/chat', '/api/nasa-ai']) {
       const response = await fetch(base + path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: [] }),
+        body: JSON.stringify({ provider: 'local', messages: [{ role: 'user', content: 'hello' }] }),
       });
       const body = await response.json();
-      assert.equal(response.status, 400, `${path} rejects an empty history`);
-      // No provider is configured in the test environment, so a valid request
-      // must not be able to reach the network either.
-      assert.equal(body.code, 'INVALID_MESSAGES');
+      assert.equal(response.status, 401, `${path} rejects a valid-looking unauthenticated request`);
+      assert.equal(body.code, 'AUTH_REQUIRED');
+      assert.equal(response.headers.get('cache-control'), 'no-store');
     }
   } finally {
     server.close();

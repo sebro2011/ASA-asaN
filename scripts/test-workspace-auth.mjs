@@ -394,6 +394,52 @@ test('wrong credentials show a translated error and never a raw message', async 
   }
 });
 
+test('sign-up mismatch is announced accessibly and never reaches the auth service', async () => {
+  const dom = installDom();
+  try {
+    const { AuthProvider } = await import('../src/auth/AuthProvider.tsx');
+    const { default: AuthPanel } = await import('../src/auth/AuthPanel.tsx');
+    const { client, state } = createFakeClient();
+
+    const app = await mount((React) =>
+      React.createElement(
+        AuthProvider,
+        { createClient: async () => client },
+        React.createElement(AuthPanel, { initialMode: 'sign-up' }),
+      ),
+    );
+    await settle(app.act, 60);
+
+    const email = document.querySelector('input[type="email"]');
+    const [password, confirm] = document.querySelectorAll('input[type="password"]');
+    assert.ok(email && password && confirm, 'sign-up renders both password fields');
+    await type(app.act, email, 'new@example.com');
+    await type(app.act, password, 'a long enough password');
+
+    const reveal = document.querySelector('button[aria-label="Show password"]');
+    assert.ok(reveal, 'password visibility control has a translated accessible name');
+    await app.act(async () => {
+      reveal.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    });
+    assert.equal(password.type, 'text', 'the visibility control reveals the password');
+    assert.equal(reveal.getAttribute('aria-pressed'), 'true');
+
+    await type(app.act, confirm, 'a different password');
+    await submit(app.act, document.querySelector('form'));
+
+    assert.equal(state.calls.signUp, 0, 'mismatched passwords are rejected before the request');
+    const alert = document.querySelector('[role="alert"]');
+    assert.match(alert.textContent, /passwords do not match/i);
+    assert.equal(password.getAttribute('aria-invalid'), 'true');
+    assert.equal(confirm.getAttribute('aria-invalid'), 'true');
+    assert.ok(password.getAttribute('aria-describedby').includes(alert.id));
+    assert.ok(confirm.getAttribute('aria-describedby').includes(alert.id));
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+});
+
 test('a successful sign-in resolves the session and loads the profile', async () => {
   const dom = installDom();
   try {
@@ -507,6 +553,8 @@ test('the guard shows the panel when signed out and the surface when signed in',
 
     assert.doesNotMatch(app.text(), /SECRET WORKSPACE CONTENT/, 'content is not rendered');
     assert.ok(document.querySelector('input[type="email"]'), 'sign-in form is shown instead');
+    assert.ok(document.querySelector('.nova-auth-frame'), 'the guard uses the immersive sign-in layout');
+    assert.ok(document.querySelector('.nova-auth-aside'), 'the full-page brand panel is present');
 
     await type(app.act, document.querySelector('input[type="email"]'), 'ada@example.com');
     await type(app.act, document.querySelector('input[type="password"]'), 'correct horse battery');
@@ -578,7 +626,7 @@ test('the panel is fully translated in Sinhala and Tamil', async () => {
       React.createElement(
         AuthProvider,
         { createClient: async () => client },
-        React.createElement(AuthPanel),
+        React.createElement(AuthPanel, { layout: 'immersive' }),
       ),
     );
     await settle(app.act, 60);
@@ -588,12 +636,18 @@ test('the panel is fully translated in Sinhala and Tamil', async () => {
     });
     assert.match(app.text(), /පුරනය වන්න/);
     assert.match(app.text(), /මුරපදය/);
+    assert.match(app.text(), /විශ්වය වඩා පැහැදිලිව දැකීම/);
+    assert.doesNotMatch(app.text(), /SPACE SCIENCE WORKSPACE/);
+    assert.match(document.querySelector('.nova-auth-password-toggle').getAttribute('aria-label'), /මුරපදය පෙන්වන්න/);
 
     await app.act(async () => {
       await app.i18n.changeLanguage('ta');
     });
     assert.match(app.text(), /உள்நுழையவும்/);
     assert.match(app.text(), /கடவுச்சொல்/);
+    assert.match(app.text(), /பிரபஞ்சத்தைத் தெளிவாகப் பார்ப்பது/);
+    assert.doesNotMatch(app.text(), /SPACE SCIENCE WORKSPACE/);
+    assert.match(document.querySelector('.nova-auth-password-toggle').getAttribute('aria-label'), /கடவுச்சொல்லைக் காட்டு/);
     assert.doesNotMatch(app.text(), /Sign in to NOVA/);
 
     await app.act(async () => {

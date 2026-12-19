@@ -207,8 +207,10 @@ test('multilingual evidence respects the server UTF-8 byte budget', () => {
 test('chat transport sends selected evidence and accepts only safe citation shapes', async () => {
   const originalFetch = globalThis.fetch;
   let payload;
+  let headers;
   globalThis.fetch = async (url, init) => {
     assert.equal(url, '/api/nova/chat');
+    headers = init.headers;
     payload = JSON.parse(init.body);
     return {
       ok: true,
@@ -225,11 +227,15 @@ test('chat transport sends selected evidence and accepts only safe citation shap
   };
 
   try {
+    const accessToken = 'test.workspace.access.token.1234567890';
     const result = await sendChat({
       messages: [{ role: 'user', content: 'What does my Moon note say?' }],
       lang: 'en',
+      accessToken,
       evidence: [{ id: 'moon-1', source: 'device-library', title: 'Moon notes', content: 'The Moon orbits Earth.' }],
     });
+    assert.equal(headers.Authorization, `Bearer ${accessToken}`);
+    assert.equal(JSON.stringify(payload).includes(accessToken), false, 'the token is not included in the JSON body');
     assert.equal(payload.evidence[0].id, 'moon-1');
     assert.deepEqual(result.ok && result.reply.sources, [
       { id: 'moon-1', source: 'device-library', title: 'Moon notes' },

@@ -1,13 +1,19 @@
 # NOVA AI — Local, Gemini, and OpenRouter setup
 
-NOVA uses a single same-origin chat API: `POST /api/nova/chat`. Vercel serves it through `api/nova/chat.js`; the local Express server exposes the same handler during `npm run dev`. The bundled local space engine is always available, including when no API keys are configured.
+NOVA uses a same-origin chat API: `POST /api/nova/chat`. Vercel serves the shared handler through the bundled Express entry at `api/index.js`; the local Express server exposes the same handler during `npm run dev`. The bundled local space engine is available when no hosted-provider API keys are configured.
+
+## Authentication
+
+Every NOVA chat POST alias (`/api/nova/chat`, `/api/chat`, `/api/openrouter/chat`, and `/api/nasa-ai`) requires a valid Supabase Auth access token. The server verifies it with Supabase Auth before chat validation or provider/local-engine work; it never trusts a client-supplied user ID or unverified token claims. This applies to Auto, Local, Gemini, OpenRouter, and Arena. Missing or invalid sessions receive `401`; unavailable or invalid server-side Supabase auth configuration receives `503`.
+
+The Workspace client reads the active session and sends its token only as `Authorization: Bearer …`, never in the JSON body. Configure `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (or the documented legacy anon-key name) for sign-in. Chat authentication uses the public/publishable key, not a service-role key.
 
 ## Provider modes
 
 The NOVA chat provider selector offers:
 
 - **Auto** — tries configured online providers in this order: OpenRouter, then Gemini. If neither is configured or both fail, NOVA answers with the bundled local space-knowledge engine.
-- **Local** — runs the bundled `src/utils/spaceLocalAiEngine.js` in the browser. No server request, external key, or internet connection is needed after the app has loaded.
+- **Local** — runs the bundled space-knowledge engine through the same-origin chat API without calling a hosted model provider. It still requires a verified Workspace session and an available chat server.
 - **Gemini** — sends chat requests to Google Gemini using `GEMINI_API_KEY`.
 - **OpenRouter** — sends chat requests to OpenRouter using `OPENROUTER_API_KEY` and the selected model.
 
@@ -17,18 +23,20 @@ The UI receives only provider availability flags from `GET /api/nova/config`; it
 
 ### Local development
 
-Copy `.env.example` to an ignored `.env` file and add one or both server-only keys:
+Copy `.env.example` to an ignored `.env` file. Configure Supabase Auth for Workspace sign-in, then add one or more server-only provider keys if you want hosted models:
 
 ```dotenv
+SUPABASE_URL="https://your-project.supabase.co"
+SUPABASE_PUBLISHABLE_KEY="sb_publishable_…"
 GEMINI_API_KEY="your-gemini-key"
 OPENROUTER_API_KEY="your-openrouter-key"
 ```
 
-Do not add a `VITE_` or `NEXT_PUBLIC_` prefix. Restart `npm run dev` after changing the environment. Without either key, NOVA still works in Local and Auto modes using its bundled engine.
+Do not add `VITE_` or `NEXT_PUBLIC_` prefixes to server-only provider keys. Restart `npm run dev` after changing the environment. Provider keys are optional: signed-in users can still use Local and Auto modes with the bundled engine. Supabase Auth configuration is required for every NOVA chat mode.
 
 ### Vercel
 
-In **Vercel → Project → Settings → Environment Variables**, add `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, or both to the Production and Preview environments as needed. Keep both values server-side; never put them in client-side code, browser storage, or frontend-prefixed variables. After changing environment variables, redeploy so the new function runtime receives them.
+In **Vercel → Project → Settings → Environment Variables**, configure `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` for Workspace sign-in, and add `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, or both when you want hosted providers. Keep provider keys server-side; never put them in client-side code, browser storage, or frontend-prefixed variables. After changing environment variables, redeploy so the new function runtime receives them.
 
 ## Models and routing
 

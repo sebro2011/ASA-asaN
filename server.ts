@@ -15,6 +15,7 @@ import { handleNovaDiagnostics } from './server/novaDiagnostics.js';
 import { setupNasaRoutes } from './server/nasaRoutes.ts';
 import { createMarsPhotosRouter } from './server/marsPhotos.ts';
 import { workspaceConfigRouter } from './server/workspaceConfig.ts';
+import { authenticateWorkspaceChat } from './server/workspaceChatAuth.ts';
 import { spaceNewsRouter } from './server/spaceNews.ts';
 import { forgeRouter } from './server/forgeRoutes.ts';
 import { createLifeRouter } from './server/life/router.js';
@@ -251,6 +252,15 @@ app.get('/api/nova/diagnostics', async (req, res) => {
 // 404 before falling back to `/api/chat`. One handler, registered from the same
 // set the limiter uses, removes both the duplication and the drift.
 const novaChatHandler: RequestHandler = async (req, res) => {
+  // The UI gate is not a security boundary: require Supabase to verify the
+  // caller's session before any provider or local-model work is performed.
+  const auth = await authenticateWorkspaceChat(req.headers.authorization);
+  if (!auth.ok) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.status(auth.status).json({ error: auth.message, code: auth.code });
+  }
+
   // Streaming is opt-in and local-only; the ordinary JSON contract remains unchanged.
   const stream = req.body?.provider === 'local' && String(req.headers.accept || '').includes('text/event-stream');
   const controller = new AbortController();

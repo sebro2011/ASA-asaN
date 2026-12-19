@@ -112,7 +112,9 @@ async function resetWorkspaceConfig() {
 }
 
 function createWorkspaceClient({ signedIn = true } = {}) {
-  const session = signedIn ? { user: TEST_USER } : null;
+  const session = signedIn
+    ? { access_token: 'test.workspace.access.token.1234567890', user: TEST_USER }
+    : null;
   return {
     auth: {
       getSession: async () => ({ data: { session }, error: null }),

@@ -10,7 +10,7 @@ import {
   OPENROUTER_FREE_MODEL,
   providerError,
 } from '../server/novaChat.js';
-import vercelNovaChatHandler from '../api/nova/chat.js';
+import vercelNovaChatHandler, { createNovaChatVercelHandler } from '../api/nova/chat.js';
 import vercelNovaConfigHandler from '../api/nova/config.js';
 import { askNovaAi } from '../lib/nasaApi.js';
 
@@ -298,11 +298,12 @@ test('browser helper posts only bounded history to the same-origin endpoint', as
       role: index % 2 ? 'assistant' : 'user',
       text: `Turn ${index}: ${'அ'.repeat(3_500)}`,
     }));
-    const result = await askNovaAi('ஜேம்ஸ் வெப் பற்றி விளக்குங்கள்.', 'ta-LK', history, { provider: 'gemini' });
+    const accessToken = 'test.access.token.for.nova.chat';
+    const result = await askNovaAi('ஜேம்ஸ் வெப் பற்றி விளக்குங்கள்.', 'ta-LK', history, { provider: 'gemini', accessToken });
 
     assert.equal(capturedRequest.url, '/api/nova/chat');
     assert.equal(capturedRequest.options.method, 'POST');
-    assert.equal(capturedRequest.options.headers.Authorization, undefined);
+    assert.equal(capturedRequest.options.headers.Authorization, `Bearer ${accessToken}`);
     assert.equal(capturedRequest.payload.lang, 'ta');
     assert.equal(capturedRequest.payload.provider, 'gemini');
     assert.ok(capturedRequest.payload.messages.length <= 12);
@@ -311,6 +312,7 @@ test('browser helper posts only bounded history to the same-origin endpoint', as
     assert.ok(Buffer.byteLength(capturedRequest.payload.messages.map((message) => message.content).join(''), 'utf8') <= 18 * 1024);
     assert.equal(result.provider, 'OpenRouter');
     assert.equal(result.model, 'example/test-model:free');
+    assert.equal(JSON.stringify(capturedRequest.payload).includes(accessToken), false, 'session credentials stay out of the body');
     assert.equal(JSON.stringify(capturedRequest.payload).includes('OPENROUTER_API_KEY'), false);
   } finally {
     globalThis.fetch = originalFetch;
@@ -334,16 +336,32 @@ test('Vercel function adapter enforces POST and handles fake-key requests withou
     };
   }
 
+  const testAccessToken = 'test.access.token.for.nova.chat';
+  const authenticatedHandler = createNovaChatVercelHandler({
+    authenticate: async (authorization) => authorization === `Bearer ${testAccessToken}`
+      ? { ok: true, userId: 'adapter-test-user' }
+      : { ok: false, status: 401, code: 'AUTH_REQUIRED', message: 'A signed-in workspace account is required.' },
+  });
+
   try {
     const methodResponse = mockResponse();
     await vercelNovaChatHandler({ method: 'GET', headers: {} }, methodResponse);
     assert.equal(methodResponse.statusCode, 405);
     assert.equal(methodResponse.headers.Allow, 'POST');
 
+    const unauthenticatedResponse = mockResponse();
+    await vercelNovaChatHandler({ method: 'POST', headers: {}, body: sampleBody }, unauthenticatedResponse);
+    assert.equal(unauthenticatedResponse.statusCode, 401);
+    assert.equal(unauthenticatedResponse.body.code, 'AUTH_REQUIRED');
+
     const missingKeyResponse = mockResponse();
-    await vercelNovaChatHandler({
+    await authenticatedHandler({
       method: 'POST',
-      headers: { 'x-forwarded-for': '198.51.100.25', 'content-length': '100' },
+      headers: {
+        authorization: `Bearer ${testAccessToken}`,
+        'x-forwarded-for': '198.51.100.25',
+        'content-length': '100',
+      },
       body: sampleBody,
       socket: { remoteAddress: '127.0.0.1' },
     }, missingKeyResponse);
@@ -371,9 +389,13 @@ test('Vercel function adapter enforces POST and handles fake-key requests withou
 
     try {
       const successResponse = mockResponse();
-      await vercelNovaChatHandler({
+      await authenticatedHandler({
         method: 'POST',
-        headers: { 'x-forwarded-for': '198.51.100.26', 'content-length': '100' },
+        headers: {
+          authorization: `Bearer ${testAccessToken}`,
+          'x-forwarded-for': '198.51.100.26',
+          'content-length': '100',
+        },
         body: sampleBody,
       }, successResponse);
 
