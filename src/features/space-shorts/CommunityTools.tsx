@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createLocalSupabaseClient } from '../../data/localSupabaseClient';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { AlertCircle, CheckCircle2, Flag, Link2, ShieldCheck, Upload, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { SpaceVideo, SpaceVideoCategory } from './types';
@@ -45,19 +46,8 @@ export function useCommunity() {
   const [submissions, setSubmissions] = useState<OwnSubmission[]>([]);
   const client = useRef<SupabaseClient | null>(null);
   useEffect(() => {
-    const controller = new AbortController();
-    requestJson<{ enabled?: boolean; url?: string; publicKey?: string }>('/config', undefined, { signal: controller.signal }).then((config) => {
-      if (controller.signal.aborted) return;
-      if (config.enabled === true && typeof config.url === 'string' && typeof config.publicKey === 'string') {
-        try {
-          client.current = createClient(config.url, config.publicKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
-          setConfiguration('enabled');
-          return;
-        } catch { /* show unavailable */ }
-      }
-      setConfiguration('disabled');
-    }).catch(() => { if (!controller.signal.aborted) setConfiguration('disabled'); });
-    return () => controller.abort();
+    client.current = createLocalSupabaseClient();
+    setConfiguration('enabled');
   }, []);
   const clearSession = () => {
     setToken(''); setModerator(false); setSubmissions([]);

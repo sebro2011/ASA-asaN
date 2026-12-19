@@ -1223,37 +1223,6 @@ export default function ChatSurface() {
             placeholder={t('wsChatComposerPlaceholder')}
             className="nova-chat-composer__input"
           />
-          <div className="mt-1 px-1">
-            <label htmlFor="nova-chat-use-sources" className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-ws-text-2">
-              <input
-                id="nova-chat-use-sources"
-                type="checkbox"
-                checked={includeSavedSources}
-                disabled={sending}
-                onChange={(event) => setIncludeSavedSources(event.target.checked)}
-                aria-describedby="nova-chat-sources-hint"
-                className="size-3.5 rounded border-ws-line"
-                style={{ accentColor: 'var(--color-ws-accent-solid)' }}
-              />
-              {t('wsChatSourcesToggle')}
-            </label>
-            <p id="nova-chat-sources-hint" className="mt-0.5 text-[10.5px] leading-relaxed text-ws-text-3">
-              {t('wsChatSourcesHint')}
-            </p>
-          </div>
-          <div className="mt-1 px-2 pb-1">
-            <label htmlFor="nova-nasa-search" className="block text-[11px] font-medium text-ws-text-2">{t('wsNasaSearchLabel')}</label>
-            <input id="nova-nasa-search" value={nasaQuery} onChange={(event) => setNasaQuery(event.target.value)}
-              disabled={sending} maxLength={120} aria-describedby="nova-nasa-search-hint" placeholder={t('wsNasaSearchPlaceholder')}
-              className="nova-input mt-1 w-full text-[12px]" />
-            <p id="nova-nasa-search-hint" className="mt-1 text-[10.5px] leading-relaxed text-ws-text-3">{t('wsNasaSearchHint')}</p>
-          </div>
-          {provider === 'local' ? (
-            <p className="px-2 pb-1 text-[10.5px] leading-relaxed text-ws-text-3">{t('wsChatLocalServerNotice')}</p>
-          ) : null}
-          {provider === 'auto' || provider === 'gemini' ? (
-            <p className="px-2 pb-1 text-[10.5px] leading-relaxed text-ws-text-3">{t('wsGeminiRoutingNotice')}</p>
-          ) : null}
           <div className="nova-chat-composer__bar">
             <div className="nova-chat-composer__controls">
               <label className="nova-chat-composer__provider">
@@ -1293,7 +1262,6 @@ export default function ChatSurface() {
             </div>
 
             <div className="nova-chat-composer__actions">
-              <span className="nova-chat-composer__hint">{t('wsChatComposerHint')}</span>
               {sending ? (
                 <button
                   type="button"
