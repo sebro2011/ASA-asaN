@@ -1190,7 +1190,7 @@ function CelestialLab3D({ lang = 'en' }) {
   return (
     <div
       ref={containerRef}
-      className="w-full rounded-3xl overflow-hidden border border-cyan-500/30 bg-abyss shadow-2xl selection:bg-cyan-500/30"
+      className="w-full rounded-3xl overflow-hidden cosmora-viewer border border-cyan-500/30 bg-abyss shadow-2xl selection:bg-cyan-500/30"
     >
       {/* 1. Top Header & Clear World / Telescope Picker */}
       <div className="flex flex-col gap-3.5 border-b border-white/10 p-4 sm:p-5">

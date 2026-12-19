@@ -55,11 +55,10 @@
 :root {
   --ws-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -18px rgba(0, 0, 0, 0.75);
   --ws-shadow-2: 0 1px 2px rgba(0, 0, 0, 0.45), 0 28px 64px -28px rgba(0, 0, 0, 0.85);
-  --ws-glass: rgba(16, 18, 26, 0.72);
-  --ws-glass-strong: rgba(23, 26, 36, 0.9);
+  --ws-glass: rgb(19 26 51 / 68%);
+  --ws-glass-strong: rgb(15 21 41 / 84%);
   --ws-ring: rgba(91, 132, 255, 0.45);
-  --ws-wash: radial-gradient(60rem 34rem at 88% -12%, rgba(91, 132, 255, 0.14), transparent 64%),
-    radial-gradient(44rem 26rem at 2% 0%, rgba(139, 107, 255, 0.1), transparent 60%);
+  --ws-wash: linear-gradient(130deg, #06091ad9, #090b1aab), url("/images/cosmora-nebula.webp");
 }
 
 /* ---- NOVA workspace palette: LIGHT ---- */
@@ -84,10 +83,11 @@
   --ws-shadow-1: 0 1px 2px rgba(16, 24, 40, 0.06), 0 10px 28px -18px rgba(16, 24, 40, 0.22);
   --ws-shadow-2: 0 1px 2px rgba(16, 24, 40, 0.08), 0 24px 56px -26px rgba(16, 24, 40, 0.28);
   --ws-glass: rgba(255, 255, 255, 0.75);
-  --ws-glass-strong: rgba(255, 255, 255, 0.94);
+  --ws-glass-strong: rgb(255 255 255 / 85%);
   --ws-ring: rgba(59, 99, 246, 0.4);
-  --ws-wash: radial-gradient(60rem 34rem at 88% -12%, rgba(59, 99, 246, 0.1), transparent 64%),
-    radial-gradient(44rem 26rem at 2% 0%, rgba(109, 75, 216, 0.08), transparent 60%);
+  --ws-wash: radial-gradient(ellipse at 93% 0%, #c8c7ffb0, transparent 52%),
+    radial-gradient(ellipse at 10% 75%, #b0e8ffab, transparent 60%),
+    linear-gradient(135deg, #f6f8ff, #e7efff 52%, #f8ebfc);
 
   color-scheme: light;
   --app-bg: #f7f8fb;

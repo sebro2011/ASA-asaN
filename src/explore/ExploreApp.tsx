@@ -400,7 +400,7 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
         {t('skipToContent')}
       </a>
 
-      <div className="fixed inset-x-0 top-0 z-40 h-px bg-gradient-to-r from-transparent via-atmo/40 to-transparent" aria-hidden="true" />
+      <div className="cosmora-sky" aria-hidden="true" />
 
       <AppHeader
         activeTab={activeTab}
@@ -649,11 +649,10 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
         onNavigate={handleVoiceNavigate}
         onCameraAction={handleVoiceCameraAction}
         lang={lang === 'si' ? 'si-LK' : lang === 'ta' ? 'ta-IN' : 'en-US'}
-        className="bottom-24 left-4 sm:left-6 lg:bottom-8 lg:left-6"
       />
       <ExportHtmlModal isOpen={isExportModalOpen} onClose={() => setIsExportModalOpen(false)} lang={lang} />
       <AnimatePresence>
-        {welcomeVisible ? <WelcomeScreen key="welcome" lang={lang} reducedMotion={reducedMotion} onDismiss={dismissWelcome} /> : null}
+        {welcomeVisible ? <WelcomeScreen key="welcome" lang={lang} reducedMotion={reducedMotion} onDismiss={dismissWelcome} onNavigate={handleTabSwitch} /> : null}
       </AnimatePresence>
       </MotionConfig>
     </div>

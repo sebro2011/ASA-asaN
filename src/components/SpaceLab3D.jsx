@@ -673,7 +673,7 @@ function SpaceLab3D({ lang = 'en' }) {
   return (
     <div
       ref={containerRef}
-      className="relative w-full h-[720px] sm:h-[800px] rounded-3xl overflow-hidden border border-cyan-500/30 bg-abyss shadow-2xl flex flex-col justify-between selection:bg-cyan-500/30"
+      className="relative w-full h-[720px] sm:h-[800px] rounded-3xl overflow-hidden cosmora-viewer border border-cyan-500/30 bg-abyss shadow-2xl flex flex-col justify-between selection:bg-cyan-500/30"
     >
       {/* 3D WebGL Canvas */}
       <div className="absolute inset-0 z-0">

@@ -18,9 +18,12 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, ChevronsRight, Sparkles } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronsRight, Sparkles, Globe2, Rocket, Orbit, Earth } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useBodyScrollLock, useFocusTrap } from '../app/hooks';
+import { CosmoraMark } from '../ui/CosmoraMark';
+import { LANGUAGES, selectLanguage } from '../ui/languages';
+import type { TabId } from '../ui/navigation';
 import { APP_VERSION_LABEL } from '../lib/version';
 import { initialShowOnStartup } from '../lib/welcome';
 import type { SupportedLanguage } from '../i18n/translations';
@@ -31,10 +34,11 @@ export interface WelcomeScreenProps {
   /** Called once the entry transition finishes, with the current checkbox state. */
   onDismiss: (showOnStartup: boolean) => void;
   reducedMotion?: boolean;
+  onNavigate?: (tab: TabId) => void;
 }
 
-export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onDismiss, reducedMotion = false }) => {
-  const { t } = useTranslation();
+export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ lang, onDismiss, onNavigate, reducedMotion = false }) => {
+  const { t, i18n } = useTranslation();
   const [showOnStartup, setShowOnStartup] = useState<boolean>(() => initialShowOnStartup());
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -44,6 +48,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onDismiss, reduced
   const progressRef = useRef(0);
   const dragRef = useRef<{ id: number; startX: number; startProgress: number } | null>(null);
   const departingRef = useRef(false);
+  const destination = useRef<TabId | null>(null);
   const completedRef = useRef(false);
   const systemReducedMotion = useReducedMotion();
   const quietMotion = reducedMotion || Boolean(systemReducedMotion);
@@ -62,6 +67,12 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onDismiss, reduced
     updateProgress(100);
     setDeparting(true);
   }, []);
+
+  const openTopic = (tab: TabId) => {
+    if (departingRef.current) return;
+    destination.current = tab;
+    enter();
+  };
 
   const pointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (departingRef.current || !event.isPrimary || event.button !== 0) return;
@@ -142,6 +153,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onDismiss, reduced
         if (!departing || completedRef.current) return;
         completedRef.current = true;
         onDismiss(showOnStartup);
+        if (destination.current) onNavigate?.(destination.current);
       }}
     >
       {/* Decorative AI illustration: the real data inside the app remains sourced. */}
@@ -150,22 +162,24 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onDismiss, reduced
       <div className="welcome-screen__shell">
         <header className="welcome-screen__header">
           <div className="welcome-screen__brand" data-testid="welcome-brand-lockup">
-            <span className="welcome-screen__brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 32 32" fill="none">
-                <circle cx="16" cy="16" r="7.5" stroke="currentColor" strokeWidth="1.4" />
-                <ellipse cx="16" cy="16" rx="13" ry="5" stroke="currentColor" strokeWidth="1.1" transform="rotate(-24 16 16)" />
-                <circle cx="27.5" cy="9.5" r="1.6" fill="currentColor" />
-              </svg>
-            </span>
+            <CosmoraMark />
             <div>
               <p className="welcome-screen__brand-name">{t('welcomeEyebrow')}</p>
               <p className="welcome-screen__brand-caption">{t('welcomeBrandCaption')}</p>
             </div>
           </div>
-          <div className="welcome-screen__header-note" aria-hidden="true">
-            <span className="welcome-screen__header-star">✳</span>
-            <span>{t('welcomeHeaderNote')}</span>
-          </div>
+          <label className="welcome-screen__language">
+            <Globe2 size={17} strokeWidth={1.6} aria-hidden="true" />
+            <span>{LANGUAGES.find(item => item.code === lang)?.native}</span>
+            <ChevronDown size={15} aria-hidden="true" />
+            <select
+              aria-label={t('navLanguage')}
+              value={lang}
+              onChange={event => selectLanguage(i18n, event.target.value as SupportedLanguage)}
+            >
+              {LANGUAGES.map(({ code, native }) => <option key={code} value={code}>{native}</option>)}
+            </select>
+          </label>
         </header>
 
         <div className="welcome-screen__main">
@@ -199,7 +213,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onDismiss, reduced
                 <ChevronsRight className="welcome-screen__slide-chevrons" size={18} aria-hidden="true" />
                 <span className="welcome-screen__slide-handle" style={{ left: `calc(6px + ${progress}% - ${progress * 0.64}px)` }} data-swipe-handle aria-hidden="true"><ArrowRight size={22} strokeWidth={1.8} /></span>
               </div>
-              <p id="welcome-swipe-hint" className="welcome-screen__slide-hint">{t('welcomeSwipeHint')}</p>
+              <p id="welcome-swipe-hint" className="sr-only">{t('welcomeSwipeHint')}</p>
               <button type="button" onClick={enter} disabled={departing} className="welcome-screen__alternative">{t('welcomeSwipeAlternative')} <ArrowRight size={13} aria-hidden="true" /></button>
             </div>
             <label className="welcome-screen__preference">
@@ -211,9 +225,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onDismiss, reduced
 
         <footer className="welcome-screen__footer">
           <div className="welcome-screen__topics" role="group" aria-label={t('welcomeTopicsLabel')}>
-            <span>{t('welcomeEarth')}</span><i aria-hidden="true" />
-            <span>{t('welcomeMissions')}</span><i aria-hidden="true" />
-            <span>{t('welcomeDeepSpace')}</span>
+            <button type="button" onClick={() => openTopic('earth')}><Earth aria-hidden="true" />{t('welcomeEarth')}</button>
+            <button type="button" onClick={() => openTopic('missions')}><Rocket aria-hidden="true" />{t('welcomeMissions')}</button>
+            <button type="button" onClick={() => openTopic('exoplanets')}><Orbit aria-hidden="true" />{t('welcomeDeepSpace')}</button>
           </div>
           <div className="welcome-screen__footer-meta"><span>{t('welcomeArtwork')}</span><span>{APP_VERSION_LABEL}</span></div>
         </footer>

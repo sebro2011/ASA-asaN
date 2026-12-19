@@ -81,7 +81,7 @@ export default defineConfig(({ mode }) => {
         // Service Worker registrar.
         injectRegister: 'script',
         // Keep the lightweight stills available offline; the ambient video is on demand.
-        includeAssets: ['favicon.ico', 'manifest.json', 'media/nova-ai-poster.jpg', 'images/welcome-cosmos.webp'],
+        includeAssets: ['favicon.ico', 'manifest.json', 'media/nova-ai-poster.jpg', 'images/welcome-cosmos.webp', 'images/cosmora-nebula.webp'],
         manifest: false, // Use public/manifest.json directly
         workbox: {
           cleanupOutdatedCaches: true,

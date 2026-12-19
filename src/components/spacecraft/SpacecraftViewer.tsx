@@ -250,7 +250,7 @@ export default function SpacecraftViewer({ lang = 'en', onOpenArRoom }: Spacecra
     canMeasureCanvas && supportsWebGL && viewerConfig.enableWebGL && !isOptimizedModeActive && !contextLost;
 
   return (
-    <div ref={hostRef} className="overflow-hidden rounded-3xl border border-cyan-500/30 bg-abyss shadow-2xl">
+    <div ref={hostRef} className="overflow-hidden rounded-3xl cosmora-viewer border border-cyan-500/30 bg-abyss shadow-2xl">
       {/* Header & Clear Spacecraft Selector */}
       <div className="flex flex-col gap-3.5 border-b border-white/10 p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
