@@ -12,7 +12,6 @@ import type { TabId } from '../ui/navigation';
 import { NAV_ENTRIES, NAV_GROUPS } from '../ui/navigation';
 import HomePage from '../pages/home/HomePage';
 import { ApodViewer } from '../components/ApodViewer';
-import { NewsSection } from '../components/NewsSection';
 import { SavedFavorites } from '../components/SavedFavorites';
 import { SpaceTriviaQuiz } from '../components/SpaceTriviaQuiz';
 import FloatingVoiceControl from '../components/FloatingVoiceControl.jsx';
@@ -48,7 +47,6 @@ const CommunityPage = lazyWithRetry(() => import('../community/CommunityPage'));
 const MarsRoverPhotos = lazyWithRetry(() => import('../components/MarsRoverPhotos'));
 const MarsArchiveExplorer = lazyWithRetry(() => import('../components/MarsArchiveExplorer'));
 const SolarWeather = lazyWithRetry(() => import('../components/SolarWeather.jsx'));
-const CosmicCalendar = lazyWithRetry(() => import('../components/CosmicCalendar.jsx'));
 const SmartSpaceQuiz = lazyWithRetry(() => import('../components/SmartSpaceQuiz.jsx'));
 const SpaceQuizModule = lazyWithRetry(() => import('../components/SpaceQuizModule.jsx'));
 const AmbientSoundscapeControl = lazyWithRetry(() => import('../components/AmbientSoundscapeControl'));
@@ -332,12 +330,6 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
         </>
       )
     },
-    news: {
-      eyebrow: t('pageNewsEyebrow'),
-      title: t('newsHeading'),
-      description: t('newsSubheading'),
-      meta: <span className="font-mono">NASA newsroom · translation may be machine-generated</span>
-    },
     quiz: {
       eyebrow: t('pageQuizEyebrow'),
       title: t('quizTitle'),
@@ -586,13 +578,6 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
                 )}
 
                 {activeTab === 'launch' && <RocketLaunchSimulator />}
-
-                {activeTab === 'news' && (
-                  <div className="space-y-6">
-                    <CosmicCalendar lang={lang} />
-                    <NewsSection lang={lang} />
-                  </div>
-                )}
 
                 {activeTab === 'saved' && (
                   <SavedFavorites

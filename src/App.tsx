@@ -8,8 +8,8 @@
  *
  * The science suite is loaded lazily so its components (and the three.js /
  * Leaflet / chart chunks behind them) never enter the workspace's first load.
- * It is not modified — `src/explore/ExploreApp.tsx` is the original tab shell
- * with the URL now owned by the router.
+ * `src/explore/ExploreApp.tsx` preserves the science destinations; News has a
+ * dedicated `/news` hub, with the former Explore news URL retained as an alias.
  */
 import { Suspense, useEffect, type LazyExoticComponent, type ReactElement } from 'react';
 import { lazyWithRetry } from './lib/lazyWithRetry';
@@ -197,8 +197,8 @@ function WorkspaceSurface({ route }: { route: AppRoute }) {
 export default function App() {
   const route = useRoute();
 
-  // Two retired URLs keep working, but not as second addresses: each is
-  // rewritten once so the address bar agrees with what was documented.
+  // Retired URLs keep working, but not as second addresses: each is rewritten
+  // once so the address bar agrees with the canonical destination.
   // `/explore/assistant` was the old NOVA assistant tab → the chat workspace.
   // `/space-shorts` is CosmoVision's pre-rename URL → the canonical route.
   useEffect(() => {
@@ -206,6 +206,10 @@ export default function App() {
     const current = normalisePath(window.location.pathname);
     if (current === '/explore/assistant') {
       navigate('/chat', { replace: true });
+      return;
+    }
+    if (current === '/explore/news') {
+      navigate('/news', { replace: true });
       return;
     }
     if (current === '/space-shorts') navigate('/cosmovision', { replace: true });

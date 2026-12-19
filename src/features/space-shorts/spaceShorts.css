@@ -170,6 +170,9 @@
 
 /* Science Feed controls and community workflow. */
 .ss-community-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 20px; }
+.ss-community-sort-row { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 12px; color: #a5b7c9; font-size: 11px; }
+.ss-community-sort-row select { min-width: 145px; min-height: 40px; padding: 7px 32px 7px 11px; border: 1px solid rgba(142, 179, 218, .2); border-radius: 8px; outline: none; background: #081320; color: #eaf4fc; font: inherit; }
+.ss-community-sort-row select:focus-visible { outline: 2px solid #80dbed; outline-offset: 2px; }
 .ss-primary-action { display: inline-flex; min-height: 42px; justify-content: center; align-items: center; gap: 8px; padding: 9px 16px; border: 1px solid #9de6f4; border-radius: 8px; background: #b7edf6; color: #082131; font-size: 12px; font-weight: 750; transition: background .18s, border-color .18s; }
 .ss-primary-action:hover:not(:disabled) { background: #e5faff; border-color: #e5faff; }
 .ss-primary-action:disabled { opacity: .46; cursor: not-allowed; }

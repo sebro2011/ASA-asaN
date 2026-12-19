@@ -3,6 +3,7 @@
 export const scienceFeedSi = {
 
     sfAllVideos: 'සියලු වීඩියෝ', sfSpaceShorts: 'අභ්‍යවකාශ කෙටි වීඩියෝ', sfNasaVideos: 'NASA වීඩියෝ', sfCommunityVideos: 'ප්‍රජා වීඩියෝ',
+    sfSortLabel: 'ප්‍රජා වීඩියෝ සකසන්න', sfNewest: 'අලුත්ම පළමුව', sfOldest: 'පැරණිම පළමුව',
     sfSubmitVideo: 'වීඩියෝවක් ඉදිරිපත් කරන්න', sfMySubmissions: 'මගේ ඉදිරිපත් කිරීම්', sfModeration: 'සමාලෝචනය', sfSignOut: 'වරන්න',
     sfCommunityUnavailable: 'ප්‍රජා ඉදිරිපත් කිරීම් තවම සකසා නැත. ඔබ ඇතුළත් කරන කිසිවක් යැවීම හෝ සුරැකීම සිදු නොවේ.',
     sfCommunityFeedUnavailable: 'ප්‍රජා වීඩියෝ ලබාගත නොහැක. පසුව නැවත උත්සාහ කරන්න.',

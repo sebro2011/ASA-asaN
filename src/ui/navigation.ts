@@ -15,7 +15,6 @@ import {
   Flame,
   Globe2,
   Leaf,
-  Newspaper,
   Orbit,
   Rocket,
   Satellite,
@@ -38,7 +37,6 @@ export type TabId =
   | 'earth'
   | 'missions'
   | 'launch'
-  | 'news'
   | 'saved'
   | 'quiz'
   | 'iss';
@@ -85,13 +83,6 @@ export const NAV_ENTRIES: NavEntry[] = [
     group: 'explore',
     labels: { en: 'Landmark Missions', si: 'ඓතිහාසික මෙහෙයුම්', ta: 'வரலாற்றுப் பயணங்கள்' },
     hint: { en: 'Apollo → Artemis', si: 'ඇපලෝ → ආර්ටෙමිස්', ta: 'அப்பல்லோ → ஆர்ட்டெமிஸ்' }
-  },
-  {
-    id: 'news',
-    icon: Newspaper,
-    group: 'explore',
-    labels: { en: 'NASA News', si: 'නාසා පුවත්', ta: 'நாசா செய்திகள்' },
-    hint: { en: 'Agency releases & calendar', si: 'නිවේදන සහ දින දර්ශනය', ta: 'அறிவிப்புகள் & நாட்காட்டி' }
   },
   {
     id: 'quiz',

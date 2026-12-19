@@ -3970,11 +3970,12 @@ function supabaseStore(client) {
     async consume(userId, action) {
       return checked(await client.rpc("cosmovision_consume_limit", { p_user: userId, p_action: action })) === true;
     },
-    async listApproved(category, query, offset) {
+    async listApproved(category, query, offset, sort) {
       let request = client.from("cosmovision_videos").select(PUBLIC_COLUMNS).eq("status", "approved");
       if (category !== "all") request = request.eq("category", category);
       if (query) request = request.ilike("search_text", `%${query.replace(/[\\%_]/g, "\\$&")}%`);
-      const rows = checked(await request.order("created_at", { ascending: false }).order("id", { ascending: false }).range(offset, offset + PAGE_SIZE)) || [];
+      const ascending = sort === "oldest";
+      const rows = checked(await request.order("created_at", { ascending }).order("id", { ascending }).range(offset, offset + PAGE_SIZE)) || [];
       return { items: rows.slice(0, PAGE_SIZE).map(toVideo), hasMore: rows.length > PAGE_SIZE };
     },
     async exists(videoId) {
@@ -4121,13 +4122,15 @@ function createCommunityRouter(options = {}) {
     const category = req.query.category ?? "all";
     const query = req.query.q ?? "";
     const token = req.query.pageToken ?? "";
+    const sort = req.query.sort ?? "newest";
     if (typeof category !== "string" || category !== "all" && !CATEGORIES2.includes(category) || typeof query !== "string" || query.length > 80 || /[\u0000-\u001f\u007f]/.test(query) || typeof token !== "string" || token && !/^p\.(?:0|[1-9]\d{0,4})$/.test(token)) return res.status(400).json({ error: "invalid-request" });
+    if (typeof sort !== "string" || !["newest", "oldest"].includes(sort)) return res.status(400).json({ error: "invalid-request" });
     const offset = token ? Number(token.slice(2)) : 0;
     if (offset > 1e4) return res.status(400).json({ error: "invalid-request" });
     const config = getRuntime(res);
     if (!config) return;
     try {
-      const page = await config.store.listApproved(category, query.trim(), offset);
+      const page = await config.store.listApproved(category, query.trim(), offset, sort);
       return res.json({ items: page.items, nextPageToken: page.hasMore && offset + PAGE_SIZE <= 1e4 ? `p.${offset + PAGE_SIZE}` : null, source: "community" });
     } catch {
       return fail(res);
@@ -21689,7 +21692,7 @@ var package_default = {
     "test:ai-viewer": "node --import tsx --test scripts/test-ai-earth-viewer.mjs",
     "test:apod": "node --import tsx --test --test-force-exit scripts/test-apod-media.mjs && node --import tsx --test --test-force-exit scripts/test-apod-unavailable-dom.mjs && node --import tsx --test --test-force-exit scripts/test-apod-picker-dom.mjs && node --import tsx --test --test-force-exit scripts/test-apod-science.mjs",
     "test:api-routes": "node --import tsx --test --test-force-exit scripts/test-api-routes.mjs && node --import tsx --test --test-force-exit scripts/test-neows-integrity.mjs && node --import tsx --test --test-force-exit scripts/test-translation-chat.mjs && node --import tsx --test --test-force-exit scripts/test-mars-photos.mjs && node --import tsx --test scripts/test-news-feed-integrity.mjs",
-    "test:community": "node --import tsx --test scripts/test-community.mjs scripts/test-community-sql.mjs scripts/test-community-foundation-sql.mjs scripts/test-community-dm-sql.mjs scripts/test-community-safety-ui.mjs",
+    "test:community": "node --import tsx --test scripts/test-community.mjs scripts/test-community-feed.mjs scripts/test-community-sql.mjs scripts/test-community-foundation-sql.mjs scripts/test-community-dm-sql.mjs scripts/test-community-safety-ui.mjs",
     "test:earth": "node --import tsx --test scripts/test-earth-intelligence.mjs scripts/test-earth-guide.mjs && node --import tsx --test --test-force-exit scripts/test-earth-guide-dom.mjs",
     "test:stats": "node --import tsx --test scripts/test-climate-statistics.mjs",
     "test:stats-calibration": "node scripts/research/trend-method-calibration.mjs",

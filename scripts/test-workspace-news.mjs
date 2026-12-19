@@ -221,6 +221,63 @@ test('stories render with their publisher, an outbound link and a grounded Ask N
   }
 });
 
+test('the featured news ticker uses real headlines and has accessible manual controls', async () => {
+  const dom = installDom();
+  try {
+    stubFetch();
+    const app = await mountNews();
+    const ticker = document.querySelector('.nova-news-ticker');
+    assert.ok(ticker, 'the ticker is shown when provider headlines are available');
+    assert.match(ticker.textContent, /Webb measures a rocky exoplanet atmosphere/);
+    assert.match(ticker.textContent, /Spaceflight Now/);
+    assert.equal(ticker.querySelector('a')?.getAttribute('href'), 'https://example.org/webb-exoplanet');
+
+    const next = ticker.querySelector('[aria-label="Next headline"]');
+    assert.ok(next);
+    await app.act(async () => next.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    assert.match(ticker.textContent, /Black hole jet traced to its launch point/);
+
+    const pause = ticker.querySelector('[aria-label="Pause ticker"]');
+    assert.ok(pause);
+    await app.act(async () => pause.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    const resume = ticker.querySelector('[aria-label="Resume ticker"]');
+    assert.ok(resume);
+    assert.equal(resume.getAttribute('aria-pressed'), 'true');
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('the ticker includes every space headline returned by the full feed request', async () => {
+  const dom = installDom();
+  try {
+    const headlines = Array.from({ length: 8 }, (_, index) => ({
+      ...NEWS_BODY.items[0],
+      id: `spaceflight-${index + 1}`,
+      title: `Deep space update ${index + 1}`,
+    }));
+    const calls = stubFetch({ news: { ...NEWS_BODY, items: headlines } });
+    const app = await mountNews();
+    const ticker = document.querySelector('.nova-news-ticker');
+    assert.ok(ticker);
+    assert.ok(calls.some((url) => url.includes('/api/news?topic=all&limit=30')));
+    assert.match(ticker.querySelector('.nova-news-ticker__position')?.textContent || '', /1 of 8/);
+
+    const next = ticker.querySelector('[aria-label="Next headline"]');
+    await app.act(async () => {
+      for (let index = 1; index < headlines.length; index += 1) {
+        next.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+      }
+    });
+    assert.match(ticker.textContent, /Deep space update 8/);
+    assert.match(ticker.querySelector('.nova-news-ticker__position')?.textContent || '', /8 of 8/);
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+});
+
 test('an empty feed says so instead of showing filler', async () => {
   const dom = installDom();
   try {
@@ -228,6 +285,7 @@ test('an empty feed says so instead of showing filler', async () => {
     const app = await mountNews();
 
     assert.equal(document.querySelectorAll('.nova-news-card').length, 0);
+    assert.equal(document.querySelector('.nova-news-ticker'), null, 'no ticker headline is invented when the feed is empty');
     assert.match(app.text(), /No headlines right now/);
     assert.match(app.text(), /nothing is filled in for you/i);
     await app.unmount();
@@ -257,12 +315,57 @@ test('a failed feed offers a retry that refetches', async () => {
   }
 });
 
-test('arXiv papers render with authors and their own Ask NOVA prompt', async () => {
+test('NASA live news and APOD stay available from the dedicated collection', async () => {
+  const dom = installDom();
+  try {
+    stubFetch();
+    const app = await mountNews();
+    const nasaTab = [...document.querySelectorAll('button')].find((node) => /NASA live/.test(node.textContent || ''));
+    assert.ok(nasaTab, 'the previous NASA feed has a dedicated collection');
+    await app.act(async () => nasaTab.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    await settle(app.act, 80);
+    assert.match(document.querySelector('#nova-news-panel-nasa')?.textContent || '', /Space News & NASA APOD/);
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('NASA Images archive and sky events have dedicated news collections', async () => {
+  const dom = installDom();
+  try {
+    stubFetch();
+    const app = await mountNews();
+    const archiveTab = [...document.querySelectorAll('button')].find((node) => /NASA archive/.test(node.textContent || ''));
+    assert.ok(archiveTab);
+    await app.act(async () => archiveTab.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    await settle(app.act, 100);
+    assert.match(document.querySelector('#nova-news-panel-archive')?.textContent || '', /NASA Decade News/);
+
+    const eventsTab = [...document.querySelectorAll('button')].find((node) => /Sky events/.test(node.textContent || ''));
+    assert.ok(eventsTab);
+    await app.act(async () => eventsTab.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    await settle(app.act, 100);
+    assert.match(document.querySelector('#nova-news-panel-events')?.textContent || '', /Astronomical Event Calendar/);
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('arXiv papers render in their own collection with authors and an Ask NOVA prompt', async () => {
   const dom = installDom();
   try {
     stubFetch();
     window.sessionStorage.clear();
     const app = await mountNews();
+    assert.equal(document.querySelectorAll('.nova-paper').length, 0, 'research papers are separated from headlines');
+    const nasaTab = [...document.querySelectorAll('button')].find((node) => /NASA live/.test(node.textContent || ''));
+    assert.ok(nasaTab, 'the previous NASA live feed has its own collection');
+    const researchTab = [...document.querySelectorAll('button')].find((node) => /Research papers/.test(node.textContent || ''));
+    assert.ok(researchTab);
+    await app.act(async () => researchTab.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    await settle(app.act, 30);
 
     const paper = document.querySelector('.nova-paper');
     assert.ok(paper, 'a paper row is rendered');
@@ -291,7 +394,7 @@ test('arXiv papers render with authors and their own Ask NOVA prompt', async () 
 test('the news copy exists in Sinhala and Tamil too', async () => {
   const { workspaceCopy } = await import('../src/i18n/workspaceCopy.ts');
   for (const lang of ['si', 'ta']) {
-    for (const key of ['wsMenuNews', 'wsNewsTitle', 'wsNewsEmptyBody', 'wsNewsAskPrompt', 'wsNewsPaperPrompt', 'wsAreaNewsDesc']) {
+    for (const key of ['wsMenuNews', 'wsNewsTitle', 'wsNewsEmptyBody', 'wsNewsAskPrompt', 'wsNewsPaperPrompt', 'wsNewsTickerEyebrow', 'wsNewsTickerLatest', 'wsNewsTickerPause', 'wsNewsTickerPlay', 'wsNewsTickerPrevious', 'wsNewsTickerNext', 'wsNewsTickerPosition', 'wsNewsCollections', 'wsNewsTabHeadlines', 'wsNewsTabNasa', 'wsNewsNasaLoading', 'wsNewsTabArchive', 'wsNewsTabPapers', 'wsNewsTabEvents', 'wsAreaNewsDesc']) {
       assert.ok(workspaceCopy[lang][key] && workspaceCopy[lang][key].trim(), `${lang}.${key}`);
       assert.notEqual(workspaceCopy[lang][key], workspaceCopy.en[key], `${lang}.${key} is translated`);
     }

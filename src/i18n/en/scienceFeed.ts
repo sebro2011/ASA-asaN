@@ -3,6 +3,7 @@
 export const scienceFeedEn = {
 
     sfAllVideos: 'All videos', sfSpaceShorts: 'Space Shorts', sfNasaVideos: 'NASA videos', sfCommunityVideos: 'Community videos',
+    sfSortLabel: 'Sort community videos', sfNewest: 'Newest first', sfOldest: 'Oldest first',
     sfSubmitVideo: 'Upload video', sfMySubmissions: 'My submissions', sfModeration: 'Moderation', sfSignOut: 'Sign out',
     sfCommunityUnavailable: 'Community submissions are not configured yet. Nothing you enter will be sent or saved.',
     sfCommunityFeedUnavailable: 'The community feed is unavailable. Please try again later.',
