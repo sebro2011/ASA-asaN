@@ -55,14 +55,14 @@ function ProceduralSpaceVehicle({
   const materials = useMemo(() => {
     return {
       coreFoam: new THREE.MeshStandardMaterial({
-        color: '#ea580c', // SLS Core Orange Foam
-        roughness: 0.65,
-        metalness: 0.15
+        color: '#c87b40', // SLS Core Orange Foam
+        roughness: 0.91,
+        metalness: 0
       }),
       coreWhite: new THREE.MeshStandardMaterial({
         color: '#f8fafc',
-        roughness: 0.3,
-        metalness: 0.3
+        roughness: 0.54,
+        metalness: 0.03
       }),
       darkCarbon: new THREE.MeshStandardMaterial({
         color: '#0f172a',
@@ -75,7 +75,8 @@ function ProceduralSpaceVehicle({
         metalness: 0.85
       }),
       engineBell: new THREE.MeshStandardMaterial({
-        color: '#334155',
+        color: '#655e58',
+        side: THREE.DoubleSide,
         roughness: 0.3,
         metalness: 0.9
       }),
@@ -180,7 +181,7 @@ function ProceduralSpaceVehicle({
           [0.25, 0.25]
         ].map(([nx, nz], i) => (
           <mesh key={i} position={[nx, -0.2, nz]} material={materials.engineBell}>
-            <coneGeometry args={[0.18, 0.45, 16]} />
+            <cylinderGeometry args={[0.068, 0.18, 0.45, 24, 1, true]} />
           </mesh>
         ))}
 
@@ -218,6 +219,11 @@ function ProceduralSpaceVehicle({
             <mesh material={materials.coreWhite}>
               <cylinderGeometry args={[0.28, 0.28, 4.4, 24]} />
             </mesh>
+            {[-1.85, -1.05, -0.21, 0.63, 1.47, 2.08].map(y => (
+              <mesh key={y} position={[0, y, 0]} material={materials.darkCarbon}>
+                <cylinderGeometry args={[0.284, 0.284, 0.034, 24]} />
+              </mesh>
+            ))}
             {/* SRB Nose Cone */}
             <mesh position={[0, 2.45, 0]} material={materials.coreWhite}>
               <coneGeometry args={[0.28, 0.65, 24]} />
@@ -237,6 +243,11 @@ function ProceduralSpaceVehicle({
             <mesh material={materials.coreWhite}>
               <cylinderGeometry args={[0.28, 0.28, 4.4, 24]} />
             </mesh>
+            {[-1.85, -1.05, -0.21, 0.63, 1.47, 2.08].map(y => (
+              <mesh key={y} position={[0, y, 0]} material={materials.darkCarbon}>
+                <cylinderGeometry args={[0.284, 0.284, 0.034, 24]} />
+              </mesh>
+            ))}
             {/* SRB Nose Cone */}
             <mesh position={[0, 2.45, 0]} material={materials.coreWhite}>
               <coneGeometry args={[0.28, 0.65, 24]} />
@@ -313,14 +324,30 @@ function OrbitalEarthGlobe({ altitude }) {
   const earthY = -120 - (400 - altitude) * 0.15;
   const earthVisible = altitude > 35;
 
+  const [day, setDay] = useState(null);
+  useEffect(() => {
+    if (!earthVisible) return;
+    let active = true;
+    const map = new THREE.TextureLoader().load('/textures/earth/earth-day-1024.webp', texture => {
+      if (!active) return;
+      texture.colorSpace = THREE.SRGBColorSpace;
+      setDay(texture);
+    });
+    return () => {
+      active = false;
+      map.dispose();
+      setDay(null);
+    };
+  }, [earthVisible]);
   if (!earthVisible) return null;
 
   return (
     <group position={[0, earthY, -40]}>
-      <mesh receiveShadow>
+      <mesh receiveShadow rotation={[1.1, -0.4, 0.41]}>
         <sphereGeometry args={[110, 64, 64]} />
         <meshStandardMaterial
-          color="#0d3b66"
+          map={day}
+          color={day ? "#ffffff" : "#0d3b66"}
           roughness={0.7}
           metalness={0.1}
         />

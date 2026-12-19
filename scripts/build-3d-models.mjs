@@ -13,7 +13,7 @@
  *    textures) so strict CSP (`script-src 'self'`) and offline PWA work anywhere.
  *  - Geometries sharing a material are merged via `mergeGeometries` so hundreds of
  *    aerospace sub-components (lattice trusses, wheel cleats, RCS nozzles, beveled
- *    hex mirrors, solar cell grids, catenary sunshield layers) pack into < 500 KB
+ *    hex mirrors, solar cell grids, catenary sunshield layers) pack into < 1.5 MB
  *    total across all 5 GLBs.
  *  - Normalised to a ~4.2-unit bounding sphere centred at the origin.
  *
@@ -23,6 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
+import { MeshBVH } from 'three-mesh-bvh';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { USDZExporter } from 'three/examples/jsm/exporters/USDZExporter.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -61,24 +62,24 @@ const M = {
   brushedAlum: mat('BrushedAluminum', 0xb8c4d2, 0.84, 0.28),
   trussMetal: mat('TrussAlloy', 0x9aa7b6, 0.86, 0.32),
   titanium: mat('Titanium', 0x6c7684, 0.82, 0.34),
-  carbonFiber: mat('CarbonComposite', 0x1e242d, 0.62, 0.36),
+  carbonFiber: mat('CarbonComposite', 0x1e242d, 0.12, 0.36),
   matteBlack: mat('OpticalBaffleBlack', 0x0b0e14, 0.25, 0.72),
 
   // Spacecraft hulls, beta cloth & thermal protection
-  betaWhite: mat('BetaClothWhite', 0xf2f5f9, 0.14, 0.52),
+  betaWhite: mat('BetaClothWhite', 0xedece6, 0.02, 0.76),
   hullWarmGrey: mat('HullModuleGrey', 0xd3dbe3, 0.32, 0.44),
   russianTan: mat('RussianSegment', 0xc9c2b4, 0.28, 0.54),
   radiatorWhite: mat('ThermalRadiator', 0xf8fafc, 0.22, 0.28),
   heatShield: mat('AblativeAvcoat', 0x2c221e, 0.34, 0.68),
 
   // Optics, mirrors, Kapton & solar cells
-  mirrorGold: mat('BerylliumGold', 0xf7be38, 0.98, 0.08),
+  mirrorGold: mat('BerylliumGold', 0xffd78a, 0.98, 0.08),
   kaptonGold: mat('KaptonFoilGold', 0xd89228, 0.9, 0.28),
   kaptonAmber: mat('KaptonCopperBack', 0xb86824, 0.86, 0.3),
   sunshieldRose: mat('SiliconKaptonSun', 0xc58ad2, 0.84, 0.24),
   sunshieldMid: mat('KaptonMidLayer', 0xd6cde0, 0.88, 0.2),
   sunshieldSilver: mat('VdaSilverShield', 0xe2eaf4, 0.93, 0.16),
-  solarCell: mat('PhotovoltaicBlue', 0x102a6b, 0.76, 0.18),
+  solarCell: mat('PhotovoltaicBlue', 0x172846, 0.38, 0.24),
   solarGrid: mat('SolarBusbarSilver', 0xcbd5e1, 0.88, 0.24),
   opticGlass: mat('CameraOpticLens', 0x091a2e, 0.94, 0.06),
 
@@ -996,6 +997,41 @@ function normalise(group, targetSize = 4.2) {
 
 /* ------------------------------------------------------------------ Write */
 
+// Bake local contact darkening once, without adding per-frame shadow passes.
+// Use a cosine-weighted golden-angle disk around each surface normal.
+function bakeOcclusion(group) {
+  const combined = mergeGeometries(group.children.map(mesh => mesh.geometry));
+  const tree = new MeshBVH(combined);
+  const reach = combined.boundingBox.getSize(new THREE.Vector3()).length() * 0.045;
+  const ray = new THREE.Ray();
+  const n = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  const z = new THREE.Vector3(0, 0, 1);
+  const samples = Array.from({ length: 32 }, (_, i) => {
+    const r = Math.sqrt((i + 0.5) / 32);
+    const phi = i * 2.39996323;
+    return new THREE.Vector3(r * Math.cos(phi), r * Math.sin(phi), Math.sqrt(1 - r * r));
+  });
+  for (const { geometry } of group.children) {
+    const { position, normal } = geometry.attributes;
+    const colors = new Uint8Array(position.count * 4);
+    for (let i = 0; i < position.count; i++) {
+      n.fromBufferAttribute(normal, i).normalize();
+      rotation.setFromUnitVectors(z, n);
+      ray.origin.fromBufferAttribute(position, i).addScaledVector(n, reach * 0.001);
+      let blocked = 0;
+      for (const sample of samples) {
+        ray.direction.copy(sample).applyQuaternion(rotation);
+        const hit = tree.raycastFirst(ray, THREE.DoubleSide, 0, reach);
+        if (hit) blocked += 1 - hit.distance / reach;
+      }
+      const value = Math.round(255 * (1 - 0.65 * blocked / samples.length));
+      colors.set([value, value, value, 255], i * 4);
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4, true));
+  }
+  combined.dispose();
+}
 const MODELS = [
   { id: 'iss', builder: buildISS, name: 'International Space Station' },
   { id: 'jwst', builder: buildJWST, name: 'James Webb Space Telescope' },
@@ -1011,6 +1047,7 @@ let totalGlb = 0;
 
 for (const { id, builder, name } of MODELS) {
   const group = builder();
+  bakeOcclusion(group);
   normalise(group);
 
   const glb = await gltfExporter.parseAsync(group, { binary: true });

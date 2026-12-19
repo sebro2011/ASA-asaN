@@ -11,10 +11,12 @@
  * With reduced motion the camera does not auto-rotate and there is no camera
  * tween. The page keeps its 2D plot in both cases.
  */
-import { Suspense, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { Suspense, useState, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
-import { Spherical, Vector3 } from 'three';
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, Spherical,
+  SRGBColorSpace, TextureLoader, Vector3, type Texture } from 'three';
+import { ImprovedNoise } from 'three/examples/jsm/math/ImprovedNoise.js';
 import { useReducedMotion } from 'framer-motion';
 import { useDevicePerformance } from '../../hooks/useDevicePerformance';
 import ErrorBoundary from '../../ui/ErrorBoundary';
@@ -43,6 +45,67 @@ export interface OrbitKeyboard {
 const ROTATE_STEP = 0.2; // radians per button press (about 11 degrees)
 const DEFAULT_CAMERA = new Vector3(0, -7, 5);
 const POLAR_LIMIT = 0.15;
+
+// Small illustrative maps for bodies without a bundled survey texture.
+function orbitalMap(id: string) {
+  const width = 256, height = 128;
+  const data = new Uint8Array(width * height * 4);
+  const noise = new ImprovedNoise();
+  for (let j = 0; j < height; j++) {
+    const lat = Math.PI * (j / (height - 1) - 0.5);
+    const y = Math.sin(lat);
+    for (let i = 0; i < width; i++) {
+      const lon = Math.PI * 2 * i / width;
+      const x = Math.cos(lat) * Math.cos(lon);
+      const z = Math.cos(lat) * Math.sin(lon);
+      const n = noise.noise(x * 6, y * 6, z * 6);
+      const fine = noise.noise(x * 54, y * 54, z * 54);
+      const band = Math.sin(31 * y + n + fine * 0.26) + 0.3 * Math.sin(92 * y + n * 3);
+      const t = 0.5 + 0.32 * band + 0.14 * n;
+      const offset = (j * width + i) * 4;
+      if (id === 'sun') {
+        data.set([255, 213 + 32 * fine, 132 + 55 * fine, 255], offset);
+      } else if (id === 'mercury') {
+        const grey = Math.round(144 + n * 52 + fine * 32);
+        data.set([grey + 6, grey, grey - 6, 255], offset);
+      } else if (id === 'venus') {
+        data.set([235 + 14 * t, 192 + 38 * t, 130 + 61 * t, 255], offset);
+      } else {
+        data.set([166 + 76 * t, 104 + 116 * t, 67 + 134 * t, 255], offset);
+      }
+    }
+  }
+  const map = new DataTexture(data, width, height);
+  map.colorSpace = SRGBColorSpace;
+  map.wrapS = RepeatWrapping;
+  map.magFilter = LinearFilter;
+  map.minFilter = LinearMipmapLinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  return map;
+}
+
+function BodySurface({ id }: { id: string }) {
+  const [map, setMap] = useState<Texture | null>(null);
+  useEffect(() => {
+    const path = id === 'earth' ? '/textures/earth/earth-day-1024.webp'
+      : id === 'mars' ? '/textures/mars.jpg' : null;
+    let active = true;
+    const texture = path ? new TextureLoader().load(path, loaded => {
+      if (active) setMap(loaded);
+    }) : orbitalMap(id);
+    texture.colorSpace = SRGBColorSpace;
+    if (!path) setMap(texture);
+    return () => {
+      active = false;
+      texture.dispose();
+    };
+  }, [id]);
+  const color = map ? '#ffffff' : BODY_COLOURS[id] ?? '#e5e7eb';
+  return id === 'sun'
+    ? <meshBasicMaterial map={map} color={color} toneMapped={false} />
+    : <meshStandardMaterial map={map} color={color} roughness={id === 'earth' ? 0.63 : 0.93} />;
+}
 
 function Scene({
   frame,
@@ -101,11 +164,11 @@ function Scene({
   return (
     <>
       <ambientLight intensity={0.6} />
-      <pointLight position={[0, 0, 0]} intensity={2.2} />
+      <pointLight position={frame.bodies.find(body => body.id === 'sun')?.position_AU ?? [0, 0, 0]} intensity={3.2} decay={0} />
       {frame.bodies.map((b) => (
-        <mesh key={b.id} position={b.position_AU}>
+        <mesh key={b.id} position={b.position_AU} rotation={[Math.PI / 2, 0, 0]} scale={[1, b.id === 'jupiter' ? 0.935 : 1, 1]}>
           <sphereGeometry args={[DISPLAY_RADIUS[b.id] ?? DEFAULT_DISPLAY_RADIUS, 24, 16]} />
-          <meshStandardMaterial color={BODY_COLOURS[b.id] ?? '#e5e7eb'} emissive={BODY_COLOURS[b.id] ?? '#000000'} emissiveIntensity={b.id === 'sun' ? 0.8 : 0.1} />
+          <BodySurface id={b.id} />
         </mesh>
       ))}
       {trailLines.map((line) => (

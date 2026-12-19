@@ -710,9 +710,9 @@ const UltraMars = memo(function UltraMars({
           <meshStandardMaterial
             map={marsMap}
             bumpMap={marsMap}
-            bumpScale={0.064}
+            bumpScale={0.022}
             roughness={0.83}
-            metalness={0.03}
+            metalness={0}
             wireframe={wireframe}
           />
         </mesh>
@@ -766,11 +766,11 @@ const UltraMoon = memo(function UltraMoon({
           <sphereGeometry args={[2.25, labConfig.sphereSegments, labConfig.sphereSegments]} />
           <meshStandardMaterial
             map={moonMap}
-            bumpMap={moonMap || lunarTextures.bumpMap}
+            bumpMap={moonMap === lunarTextures.albedoMap ? lunarTextures.bumpMap : moonMap}
             color="#f4f6fa"
             roughness={0.94}
-            metalness={0.01}
-            bumpScale={0.068}
+            metalness={0}
+            bumpScale={0.032}
             wireframe={wireframe}
           />
         </mesh>
@@ -803,7 +803,7 @@ const UltraJWST = memo(function UltraJWST({
     const shieldGeo = buildCurvedSunshieldGeometry(3.25, 4.85, 4.35, 0.15);
 
     const goldMat = new THREE.MeshPhysicalMaterial({
-      color: '#f7be38',
+      color: '#ffd78a',
       metalness: 0.98,
       roughness: 0.07,
       clearcoat: 0.95,

@@ -187,9 +187,9 @@ export function AdvancedMarsGlobe({
         <meshStandardMaterial
           map={activeMarsMap}
           bumpMap={nasaMarsTex || bumpTexture}
-          bumpScale={0.064}
+          bumpScale={0.022}
           roughness={0.83}
-          metalness={0.03}
+          metalness={0}
         />
       </mesh>
 
