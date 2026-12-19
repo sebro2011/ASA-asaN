@@ -25,7 +25,7 @@ void main() {
 
   float sunDot = dot(normal, sunDir);
   float sunPresence = smoothstep(-0.42, 0.48, sunDot);
-  float terminatorCusp = exp(-pow((sunDot + 0.02) * 4.4, 2.0));
+  float terminatorCusp = exp(-pow(abs((sunDot + 0.02) * 4.4), 2.0));
 
   vec3 dayRayleigh = vec3(0.28, 0.70, 1.0);
   vec3 horizonCyan = vec3(0.56, 0.88, 1.0);

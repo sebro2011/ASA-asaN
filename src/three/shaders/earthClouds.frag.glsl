@@ -21,9 +21,10 @@ void main() {
   float lit = smoothstep(-0.20, 0.36, sunDot);
 
   // Subtle warm coral-gold scattering as high-altitude cloud tops cross the terminator.
-  float sunsetBand = exp(-pow((sunDot + 0.01) * 5.8, 2.0));
+  float sunsetBand = exp(-pow(abs((sunDot + 0.01) * 5.8), 2.0));
   vec3 nightCloud = vec3(0.045, 0.075, 0.135);
-  vec3 dayCloud = vec3(0.95, 0.975, 1.0);
+  float irradiance = 0.30 + 0.70 * sqrt(max(sunDot, 0.0));
+  vec3 dayCloud = vec3(0.95, 0.975, 1.0) * irradiance;
   vec3 sunsetCloud = vec3(0.98, 0.62, 0.38);
 
   vec3 cloudColor = mix(nightCloud, dayCloud, lit);
