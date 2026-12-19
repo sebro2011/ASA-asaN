@@ -99,13 +99,13 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'quiet';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 const BUTTON_BASE =
-  'inline-flex items-center justify-center gap-2 rounded-[10px] font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-[var(--ease-out-expo)] disabled:cursor-not-allowed disabled:opacity-45 active:translate-y-px';
+  'cosmora-button inline-flex items-center justify-center gap-2 rounded-full font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-[var(--ease-out-expo)] disabled:cursor-not-allowed disabled:opacity-45 active:translate-y-px';
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    'bg-atmo text-[#04202b] shadow-[0_10px_30px_-14px_rgba(94,211,242,0.75)] hover:bg-atmo-soft',
+    'cosmora-primary bg-atmo text-[#04202b] shadow-[0_10px_30px_-14px_rgba(94,211,242,0.75)] hover:bg-atmo-soft',
   secondary:
-    'border border-line-strong bg-surface-2/80 text-ink hover:border-atmo/50 hover:bg-surface-3/70',
+    'cosmora-secondary border border-line-strong bg-surface-2/80 text-ink hover:border-atmo/50 hover:bg-surface-3/70',
   ghost: 'border border-transparent text-ink-2 hover:border-line hover:bg-surface-2/60 hover:text-ink',
   quiet: 'border border-line/70 bg-transparent text-ink-3 hover:text-ink hover:border-line-strong'
 };
@@ -432,7 +432,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="tablist"
       aria-label={label}
-      className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-[12px] border border-line bg-abyss/70 p-1"
+      className="cosmora-segments no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-[12px] border border-line bg-abyss/70 p-1"
     >
       {items.map((item) => {
         const active = item.value === value;
@@ -475,7 +475,7 @@ export function Tabs<T extends string>({
   className?: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className={cx('no-scrollbar flex gap-6 overflow-x-auto border-b border-line', className)}>
+    <div role="tablist" aria-label={label} className={cx('cosmora-tabs no-scrollbar flex gap-6 overflow-x-auto border-b border-line', className)}>
       {items.map((item) => {
         const active = item.value === value;
         return (

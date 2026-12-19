@@ -44,7 +44,7 @@ export default function HomeHero({ onNavigate }: { onNavigate: (tab: TabId) => v
 
   return (
     <section
-      className="relative isolate overflow-hidden"
+      className="cosmora-hero relative isolate overflow-hidden"
       aria-labelledby="hero-title"
     >
       {/* Planet + atmosphere — B: PosterEarth first, 3D after idle (saves ~1.5MB LCP) */}
@@ -61,15 +61,13 @@ export default function HomeHero({ onNavigate }: { onNavigate: (tab: TabId) => v
       </div>
       <div className="absolute inset-0 -z-10 hero-scrim" aria-hidden="true" />
       <div
-        className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(3,6,14,0.72)_0%,rgba(3,6,14,0.35)_44%,rgba(3,6,14,0.94)_100%)] lg:hidden"
+        className="cosmora-mobile-scrim"
         aria-hidden="true"
       />
-      <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-px bg-gradient-to-r from-transparent via-atmo/25 to-transparent" aria-hidden="true" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-24 bg-gradient-to-t from-void to-transparent" aria-hidden="true" />
 
       <div className="mx-auto flex min-h-[590px] max-w-[1400px] flex-col justify-end px-4 pb-16 pt-16 sm:px-6 sm:pb-20 lg:min-h-[calc(100svh-72px)] lg:justify-between lg:px-8 lg:pb-20 lg:pt-20">
         <div className="max-w-[36rem] lg:my-auto">
-          <p className="eyebrow lg-surface lg-specular inline-flex items-center gap-2 rounded-full px-3 py-1.5">
+          <p className="eyebrow lg-surface lg-specular lg-inset inline-flex items-center gap-2 rounded-full px-3 py-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-atmo" aria-hidden="true" />
             {t('heroEyebrow')}
           </p>
@@ -79,7 +77,7 @@ export default function HomeHero({ onNavigate }: { onNavigate: (tab: TabId) => v
             className="mt-5 text-[40px] font-semibold leading-[0.98] tracking-[-0.035em] text-ink sm:text-[56px] lg:text-[72px]"
           >
             {t('heroTitleA')}{' '}
-            <span className="bg-[linear-gradient(96deg,#a7e8fa_0%,#5ed3f2_38%,#4f8dff_100%)] bg-clip-text text-transparent">
+            <span className="cosmora-horizon">
               {t('heroTitleB')}
             </span>
           </h1>
@@ -121,7 +119,7 @@ export default function HomeHero({ onNavigate }: { onNavigate: (tab: TabId) => v
         {/* Credibility strip: verifiable facts only, no invented counters.
             Kept in normal flow so it aligns with the 1400px grid and can never
             collide with the hero copy or the docked SignalStrip below. */}
-        <div className="lg-surface lg-specular mt-10 flex flex-col gap-4 rounded-xl px-4 py-3.5 sm:mt-14 lg:mt-12 lg:flex-row lg:items-center lg:justify-between">
+        <div className="cosmora-facts lg-surface lg-specular lg-floating mt-10 flex flex-col gap-4 rounded-xl px-4 py-3.5 sm:mt-14 lg:mt-12 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-3">
             <span>{t('heroFact1')}</span>
             <span className="h-3 w-px bg-line-strong" aria-hidden="true" />

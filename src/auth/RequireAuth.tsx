@@ -29,7 +29,7 @@ export default function RequireAuth({ children, notice, title }: RequireAuthProp
 
   if (auth.status === 'loading') {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6" role="status" aria-live="polite">
+      <div className="nova-gate" role="status" aria-live="polite">
         {title ? <h1 className="sr-only">{title}</h1> : null}
         <div className="nova-card flex items-center gap-3 p-5">
           <Loader2 size={16} className="animate-spin text-ws-text-3" aria-hidden="true" />
@@ -41,7 +41,7 @@ export default function RequireAuth({ children, notice, title }: RequireAuthProp
 
   if (auth.status !== 'signed-in') {
     return (
-      <div className="mx-auto w-full max-w-md px-4 py-8 sm:px-6 sm:py-12">
+      <div className="nova-gate">
         {title ? <h1 className="sr-only">{title}</h1> : null}
         <AuthPanel notice={notice} />
       </div>

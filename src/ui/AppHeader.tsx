@@ -29,14 +29,9 @@ import {
 import type { SupportedLanguage } from '../i18n/translations';
 import { NAV_ENTRIES, NAV_GROUPS, type TabId } from './navigation';
 import { cx } from './primitives';
-import { useBodyScrollLock, useEscape, useFocusTrap } from '../app/hooks';
-import Glass from './Glass';
-
-const LANGUAGES: Array<{ code: SupportedLanguage; native: string; english: string; script: string }> = [
-  { code: 'en', native: 'English', english: 'English', script: 'EN' },
-  { code: 'si', native: 'සිංහල', english: 'Sinhala', script: 'සිං' },
-  { code: 'ta', native: 'தமிழ்', english: 'Tamil', script: 'தமி' }
-];
+import { useBodyScrollLock, useEscape, useFocusTrap, useMediaQuery } from '../app/hooks';
+import { CosmoraMark } from './CosmoraMark';
+import { LANGUAGES, selectLanguage } from './languages';
 
 function useOutsideClose(onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null);
@@ -88,10 +83,14 @@ export default function AppHeader({
   workspaceLabel = 'NOVA Workspace',
   onOpenChat
 }: AppHeaderProps) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [langOpen, setLangOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const desktop = useMediaQuery('(min-width: 1024px)');
+  useEffect(() => {
+    if (desktop) setMobileOpen(false);
+  }, [desktop]);
   // The backdrop was the only way to dismiss the drawer with a pointer; a
   // keyboard user had no exit other than tabbing to the close button. The sheet
   // is a modal (role=dialog, aria-modal), so Tab must not walk out of it into the
@@ -108,13 +107,7 @@ export default function AppHeader({
   const current = LANGUAGES.find((item) => item.code === lang) || LANGUAGES[0];
 
   const changeLanguage = (code: SupportedLanguage) => {
-    i18n.changeLanguage(code);
-    if (typeof document !== 'undefined') document.documentElement.lang = code;
-    try {
-      localStorage.setItem('i18nextLng', code);
-    } catch {
-      /* storage can be blocked — language still applies for the session */
-    }
+    selectLanguage(i18n, code);
     setLangOpen(false);
     setMobileOpen(false);
   };
@@ -126,14 +119,8 @@ export default function AppHeader({
   };
 
   return (
-    <Glass
-      as="header"
-      tone="strong"
-      specular
-      ref={headerRef}
-      className="lg-nav lg-specular sticky top-0 z-[var(--lg-z-nav)] border-b border-line/80 bg-void/80 supports-[backdrop-filter]:bg-void/60"
-    >
-      <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-3 px-4 sm:px-6 lg:h-[72px] lg:gap-5 lg:px-8">
+    <div ref={headerRef} className="cosmora-header">
+      <header className="cosmora-header__row lg-nav">
         {/* Brand ------------------------------------------------------------ */}
         <button
           type="button"
@@ -141,38 +128,15 @@ export default function AppHeader({
           className="group flex min-w-0 items-center gap-2.5 rounded-lg text-left"
           aria-label="COSMORA — home"
         >
-          <span className="relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full border border-line-strong bg-[radial-gradient(circle_at_30%_25%,#1a3a63,#040911_70%)] lg:h-10 lg:w-10">
-            <svg viewBox="0 0 32 32" className="h-5 w-5 text-atmo" aria-hidden="true">
-              <circle cx="16" cy="16" r="7.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-              <ellipse
-                cx="16"
-                cy="16"
-                rx="13"
-                ry="5"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.1"
-                opacity="0.7"
-                transform="rotate(-24 16 16)"
-              />
-              <circle cx="27.5" cy="9.5" r="1.6" fill="currentColor" />
-            </svg>
-          </span>
-          <span className="min-w-0">
-            <span className="block truncate text-[13px] font-semibold leading-none tracking-[0.06em] text-ink lg:text-sm">
-              COSMORA
-            </span>
-            <span className="mt-1 block truncate font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink-4">
-              Earth · Missions · Deep Space
-            </span>
-          </span>
+          <CosmoraMark />
+          <span className="cosmora-wordmark">COSMORA</span>
         </button>
 
         {onExitToWorkspace ? (
           <button
             type="button"
             onClick={onExitToWorkspace}
-            className="ml-1 hidden shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface/60 px-2.5 py-1.5 text-[11.5px] font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink sm:inline-flex"
+            className="cosmora-workspace-link hidden shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface/60 px-2.5 py-1.5 text-[11.5px] font-medium text-ink-2 transition-colors hover:border-line-strong hover:text-ink sm:inline-flex"
           >
             <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.8} />
             {workspaceLabel}
@@ -180,7 +144,7 @@ export default function AppHeader({
         ) : null}
 
         {/* Desktop navigation ---------------------------------------------- */}
-        <nav className="ml-2 hidden items-center gap-1 lg:flex" aria-label="Primary">
+        <nav className="cosmora-nav" aria-label="Primary">
           <button
             type="button"
             onClick={() => go('home')}
@@ -190,7 +154,7 @@ export default function AppHeader({
               activeTab === 'home' ? 'bg-surface-2 text-ink' : 'text-ink-2 hover:bg-surface-2/60 hover:text-ink'
             )}
           >
-            Home
+            {t('navHome')}
           </button>
 
           {NAV_GROUPS.map((group) => {
@@ -202,8 +166,9 @@ export default function AppHeader({
                 <button
                   type="button"
                   aria-expanded={isOpen}
+                  data-active={isActive || undefined}
                   aria-haspopup="menu"
-                  onClick={() => setOpenGroup(isOpen ? null : group.id)}
+                  onClick={() => { setLangOpen(false); setOpenGroup(isOpen ? null : group.id); }}
                   className={cx(
                     'flex items-center gap-1.5 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors',
                     isActive
@@ -270,14 +235,14 @@ export default function AppHeader({
 
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          {dataStatus ? <div className="hidden xl:block">{dataStatus}</div> : null}
+        <div className="cosmora-actions">
+          {dataStatus ? <div className="cosmora-status">{dataStatus}</div> : null}
 
           {/* Language ------------------------------------------------------ */}
           <div className="relative">
             <button
               type="button"
-              onClick={() => setLangOpen((open) => !open)}
+              onClick={() => { setOpenGroup(null); setLangOpen((open) => !open); }}
               aria-expanded={langOpen}
               aria-haspopup="menu"
               aria-label={`Language: ${current.english}`}
@@ -328,10 +293,10 @@ export default function AppHeader({
               setMobileOpen(false);
               onOpenChat?.();
             }}
-            className="hidden h-9 items-center gap-1.5 rounded-lg bg-atmo px-3 text-[12.5px] font-semibold text-[#04202b] transition-colors hover:bg-atmo-soft sm:flex"
+            className="cosmora-ask hidden h-9 items-center gap-1.5 rounded-lg bg-atmo px-3 text-[12.5px] font-semibold text-[#04202b] transition-colors hover:bg-atmo-soft sm:flex"
           >
             <Sparkles className="h-3.5 w-3.5" strokeWidth={2} />
-            Ask NOVA
+            {t('navAskNova')}
           </button>
 
           <button
@@ -339,12 +304,12 @@ export default function AppHeader({
             onClick={() => setMobileOpen(true)}
             aria-label="Open navigation"
             aria-expanded={mobileOpen}
-            className="grid h-10 w-10 place-items-center rounded-lg border border-line bg-surface/60 text-ink-2 transition-colors hover:text-ink lg:hidden"
+            className="cosmora-menu-button"
           >
             <Menu className="h-4 w-4" strokeWidth={1.8} />
           </button>
         </div>
-      </div>
+      </header>
 
       {/* Mobile sheet ----------------------------------------------------- */}
       <AnimatePresence>
@@ -353,7 +318,7 @@ export default function AppHeader({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[var(--lg-z-modal)] lg:hidden"
+            className="cosmora-menu-layer fixed inset-0 z-[var(--lg-z-modal)]"
             role="dialog"
             aria-modal="true"
             aria-label="Navigation"
@@ -365,7 +330,7 @@ export default function AppHeader({
               exit={{ y: -12, opacity: 0 }}
               transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
               ref={mobileSheetRef}
-              className="lg-elevated lg-specular absolute inset-x-0 top-0 max-h-[88vh] overflow-y-auto border-b border-line bg-abyss px-4 pb-6 pt-4"
+              className="cosmora-sheet cosmora-sheet--top lg-elevated absolute overflow-y-auto px-4 pb-6 pt-4"
             >
               <div className="flex items-center justify-between">
                 <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-4">Navigate</span>
@@ -459,6 +424,6 @@ export default function AppHeader({
           </motion.div>
         ) : null}
       </AnimatePresence>
-    </Glass>
+    </div>
   );
 }

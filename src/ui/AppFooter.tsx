@@ -42,7 +42,7 @@ export default function AppFooter({
   ];
 
   return (
-    <footer className="relative z-10 mt-20 border-t border-line bg-abyss/80 pb-24 pt-12 lg:pb-12">
+    <footer className="cosmora-footer relative z-10 mt-20 border-t border-line pb-28 pt-12 lg:pb-12">
       <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
         <div className="grid gap-10 lg:grid-cols-[1.15fr_2fr]">
           <div>

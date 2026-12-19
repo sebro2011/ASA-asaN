@@ -17,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { navigate, normalisePath, useNavigate, useRoute, type AppRoute } from './app/router';
 import AppShell from './app/AppShell';
 import { ROUTE_LABEL_KEYS, navItemForRoute } from './app/navConfig';
+import { useGlassHighlight } from './ui/useGlassHighlight';
 import HomeSurface from './workspace/home/HomeSurface';
 import RequireAuth from './auth/RequireAuth';
 import NotFound from './workspace/NotFound';
@@ -199,6 +200,7 @@ function WorkspaceSurface({ route }: { route: AppRoute }) {
 }
 
 export default function App() {
+  useGlassHighlight();
   const route = useRoute();
   const { t } = useTranslation();
 
