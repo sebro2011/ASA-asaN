@@ -57,6 +57,7 @@ test('removed game route is not found while science routes remain available', ()
   assert.equal(parseRoute('/mars-game/extra').name, 'notFound');
   assert.equal(parseRoute('/explore/missions').name, 'explore');
   assert.equal(parseRoute('/explore/missions').tab, 'missions');
+  assert.deepEqual(parseRoute('/explore/news'), { name: 'news', path: '/news' });
 });
 
 test('explore routes preserve all destinations and the legacy cosmovision URL', () => {
@@ -91,6 +92,7 @@ test('routeHref round-trips through parseRoute', () => {
   assert.equal(routeHref('explore'), '/explore');
   assert.equal(routeHref('explore', { tab: 'home' }), '/explore');
   assert.equal(routeHref('explore', { tab: 'space-shorts' }), '/cosmovision');
+  assert.equal(routeHref('news'), '/news');
   assert.equal(routeHref('explore', { tab: 'earth' }), '/explore/earth');
   assert.equal(parseRoute(routeHref('explore', { tab: 'earth' })).tab, 'earth');
 });

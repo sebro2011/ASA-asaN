@@ -4,8 +4,8 @@
  * Phase 3A moved the science suite behind `/explore` and handed URL ownership to
  * the router. This script proves every destination still mounts:
  *
- *   1. the router accepts `/explore/<tab>` for all 15 destinations and keeps the
- *      legacy `/cosmovision` deep link;
+ *   1. the router accepts every Explore destination, keeps `/cosmovision`, and
+ *      redirects the legacy `/explore/news` URL to the dedicated News hub;
  *   2. each destination renders real content inside ExploreApp (jsdom);
  *   3. the components' source files are byte-identical to the last commit, so
  *      "it still works" is not just "it still compiles".
@@ -36,6 +36,8 @@ for (const tab of DESTINATIONS) {
 }
 const cosmovision = parseRoute('/cosmovision');
 const legacyOk = cosmovision.name === 'explore' && cosmovision.tab === 'space-shorts';
+const legacyNews = parseRoute('/explore/news');
+const legacyNewsOk = legacyNews.name === 'news' && legacyNews.path === '/news';
 
 /* ------------------------------------------------------------ 2. rendering */
 
@@ -203,7 +205,8 @@ console.log(
   `${results.length} destinations · ${counts.ok || 0} rendered · ${counts['env-limited'] || 0} env-limited · ${counts.error || 0} errors · ${counts.empty || 0} empty`,
 );
 console.log(`legacy /cosmovision → ${legacyOk ? 'space-shorts' : 'BROKEN'}`);
-console.log(`router: ${routeFailures.length === 0 ? 'all 15 paths resolve' : routeFailures.join('; ')}`);
+console.log(`legacy /explore/news → ${legacyNewsOk ? '/news' : 'BROKEN'}`);
+console.log(`router: ${routeFailures.length === 0 ? `all ${DESTINATIONS.length} paths resolve` : routeFailures.join('; ')}`);
 console.log(
   `science sources: ${changed.length === 0 ? 'unchanged since HEAD' : `CHANGED → ${changed.join(', ')}`}`,
 );
@@ -214,7 +217,7 @@ await act(async () => {
 });
 dom.window.close();
 
-if (failed.length || routeFailures.length || !legacyOk || changed.length || duplicates.length) {
+if (failed.length || routeFailures.length || !legacyOk || !legacyNewsOk || changed.length || duplicates.length) {
   console.error('\nFAILED');
   process.exit(1);
 }

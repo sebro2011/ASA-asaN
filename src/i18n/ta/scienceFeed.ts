@@ -3,6 +3,7 @@
 export const scienceFeedTa = {
 
     sfAllVideos: 'அனைத்துக் காணொளிகள்', sfSpaceShorts: 'விண்வெளிக் குறுங்காணொளிகள்', sfNasaVideos: 'NASA காணொளிகள்', sfCommunityVideos: 'சமூகக் காணொளிகள்',
+    sfSortLabel: 'சமூகக் காணொளிகளை வரிசைப்படுத்து', sfNewest: 'புதியவை முதலில்', sfOldest: 'பழையவை முதலில்',
     sfSubmitVideo: 'காணொளியைச் சமர்ப்பிக்கவும்', sfMySubmissions: 'என் சமர்ப்பிப்புகள்', sfModeration: 'மதிப்பாய்வு', sfSignOut: 'வெளியேறு',
     sfCommunityUnavailable: 'சமூகச் சமர்ப்பிப்புகள் இன்னும் அமைக்கப்படவில்லை. நீங்கள் உள்ளிடுவது அனுப்பப்படவோ சேமிக்கப்படவோ மாட்டாது.',
     sfCommunityFeedUnavailable: 'சமூகக் காணொளிகள் கிடைக்கவில்லை. பின்னர் மீண்டும் முயற்சிக்கவும்.',

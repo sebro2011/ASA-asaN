@@ -38,14 +38,16 @@ function publishedDate(date: string | undefined, language: string) {
 }
 
 type FeedTab = 'all' | 'shorts' | 'nasa' | 'community';
+type CommunitySort = 'newest' | 'oldest';
 type FeedResponse = SpaceVideoResponse & { communityUnavailable?: boolean };
 type AllCursor = { youtube: string | null; community: string | null; source: 'youtube' | 'curated' };
 /** Both feeds answer with this envelope; every field is re-checked before use. */
 type VideoFeedPayload = { items?: unknown; source?: unknown; error?: unknown; nextPageToken?: unknown };
 
-async function fetchSingle(tab: Exclude<FeedTab, 'all'> | 'youtube', category: SpaceVideoCategory, query: string, token: string, signal: AbortSignal): Promise<SpaceVideoResponse> {
+async function fetchSingle(tab: Exclude<FeedTab, 'all'> | 'youtube', category: SpaceVideoCategory, query: string, token: string, signal: AbortSignal, communitySort: CommunitySort = 'newest'): Promise<SpaceVideoResponse> {
   const community = tab === 'community';
   const params = new URLSearchParams({ category, q: query });
+  if (community) params.set('sort', communitySort);
   if (!community) {
     params.set('mode', tab === 'shorts' ? 'shorts' : 'videos');
     if (tab === 'nasa') params.set('scope', 'nasa');
@@ -93,8 +95,8 @@ async function fetchSingle(tab: Exclude<FeedTab, 'all'> | 'youtube', category: S
   }
 }
 
-async function fetchPage(tab: FeedTab, category: SpaceVideoCategory, query: string, token: string, signal: AbortSignal): Promise<FeedResponse> {
-  if (tab !== 'all') return fetchSingle(tab, category, query, token, signal);
+async function fetchPage(tab: FeedTab, category: SpaceVideoCategory, query: string, token: string, signal: AbortSignal, communitySort: CommunitySort = 'newest'): Promise<FeedResponse> {
+  if (tab !== 'all') return fetchSingle(tab, category, query, token, signal, communitySort);
   // Keep independent continuation tokens for the two real data sources. A
   // disabled community backend does not block YouTube discovery on page one.
   // A corrupted token (e.g. from an older build whose shape changed) must not
@@ -113,7 +115,7 @@ async function fetchPage(tab: FeedTab, category: SpaceVideoCategory, query: stri
     }
   }
   const youtubeRequest = cursor.youtube === null ? Promise.resolve(null) : fetchSingle('youtube', category, query, cursor.youtube, signal);
-  const communityRequest = cursor.community === null ? Promise.resolve(null) : fetchSingle('community', category, query, cursor.community, signal);
+  const communityRequest = cursor.community === null ? Promise.resolve(null) : fetchSingle('community', category, query, cursor.community, signal, 'newest');
   const [youtubeResult, communityResult] = await Promise.allSettled([youtubeRequest, communityRequest]);
   if (youtubeResult.status === 'rejected') throw youtubeResult.reason;
   if (communityResult.status === 'rejected' && (token || signal.aborted)) throw communityResult.reason;
@@ -287,6 +289,7 @@ export default function SpaceShortsPage() {
   const { t } = useTranslation();
   const [tab, setTab] = useState<FeedTab>(() => window.location.pathname === '/space-shorts' ? 'shorts' : 'all');
   const [category, setCategory] = useState<SpaceVideoCategory>('all');
+  const [communitySort, setCommunitySort] = useState<CommunitySort>('newest');
   const [draft, setDraft] = useState(''); const [query, setQuery] = useState('');
   const [data, setData] = useState<FeedResponse | null>(null);
   const [loading, setLoading] = useState(true); const [loadingMore, setLoadingMore] = useState(false);
@@ -308,7 +311,7 @@ export default function SpaceShortsPage() {
     // The first page gets one silent retry: a dropped packet, a cold function or a
     // 30-second upstream stall is not a reason to show a dead library to the viewer.
     withRetry(
-      () => fetchPage(tab, category, query, '', controller.signal),
+      () => fetchPage(tab, category, query, '', controller.signal, communitySort),
       FEED_RETRY,
       { signal: controller.signal }
     ).then((result) => {
@@ -317,14 +320,14 @@ export default function SpaceShortsPage() {
       if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'upstream');
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [tab, category, query, retry]);
+  }, [tab, category, query, communitySort, retry]);
 
   const loadMore = async () => {
     if (!data?.nextPageToken || loadingMore) return;
     const controller = new AbortController(); request.current = controller;
     setLoadingMore(true); setMoreError('');
     try {
-      const next = await fetchPage(tab, category, query, data.nextPageToken, controller.signal);
+      const next = await fetchPage(tab, category, query, data.nextPageToken, controller.signal, communitySort);
       if (controller.signal.aborted) return;
       if (next.source !== data.source) throw new Error('upstream');
       setData((current) => {
@@ -393,6 +396,13 @@ export default function SpaceShortsPage() {
         <div className="ss-topics" role="group" aria-label={t('ssCategories')}>
           {CATEGORIES.map((item) => <button type="button" key={item.id} className={category === item.id ? 'is-active' : ''} aria-pressed={category === item.id} onClick={() => { setSelected(null); setCategory(item.id); }}>{t(item.key)}</button>)}
         </div>
+        {tab === 'community' && <div className="ss-community-sort-row">
+          <label htmlFor="ss-community-sort">{t('sfSortLabel')}</label>
+          <select id="ss-community-sort" value={communitySort} onChange={(event) => setCommunitySort(event.target.value as CommunitySort)}>
+            <option value="newest">{t('sfNewest')}</option>
+            <option value="oldest">{t('sfOldest')}</option>
+          </select>
+        </div>}
       </div>
       <section id="ss-results-panel" role="tabpanel" className="ss-results" aria-labelledby={`ss-tab-${tab}`} aria-busy={loading || loadingMore}>
         <div className="ss-section-heading">

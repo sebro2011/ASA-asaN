@@ -13,22 +13,36 @@
  *   - every story links to its publisher, and "Ask NOVA" quotes only the title
  *     and summary that the server received.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
+  Archive,
   ArrowUpRight,
   BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  CalendarDays,
   ExternalLink,
   Loader2,
   MessageSquare,
   Newspaper,
+  Pause,
+  Play,
+  Radio,
   RefreshCw,
+  Sparkles,
 } from 'lucide-react';
 import { navigate } from '../../app/router';
+import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import { queuePrompt, queueThinking } from '../chat/pendingPrompt';
 
+const NasaLiveFeed = lazyWithRetry(() => import('../../components/NasaNewsFeed.jsx'));
+const NasaArchiveExplorer = lazyWithRetry(() => import('../../components/NASANewsExplorer.jsx'));
+const CosmicCalendar = lazyWithRetry(() => import('../../components/CosmicCalendar.jsx'));
+
 export type NewsTopic = 'all' | 'missions' | 'universe' | 'earth';
+type NewsView = 'headlines' | 'nasa' | 'archive' | 'papers' | 'events';
 
 export interface NewsItem {
   id: string;
@@ -74,6 +88,16 @@ interface PapersPayload {
   items: PaperItem[];
   cached?: boolean;
 }
+
+const NEWS_TICKER_INTERVAL_MS = 7000;
+
+const NEWS_VIEWS: Array<{ id: NewsView; labelKey: string; icon: typeof Newspaper }> = [
+  { id: 'headlines', labelKey: 'wsNewsTabHeadlines', icon: Newspaper },
+  { id: 'nasa', labelKey: 'wsNewsTabNasa', icon: Radio },
+  { id: 'archive', labelKey: 'wsNewsTabArchive', icon: Archive },
+  { id: 'papers', labelKey: 'wsNewsTabPapers', icon: BookOpen },
+  { id: 'events', labelKey: 'wsNewsTabEvents', icon: CalendarDays },
+];
 
 const TOPICS: { id: NewsTopic; labelKey: string }[] = [
   { id: 'all', labelKey: 'wsNewsTopicAll' },
@@ -135,9 +159,119 @@ function SourceChip({ source }: { source: SourceReport }) {
   );
 }
 
+function NewsTicker({ items, language }: { items: NewsItem[]; language: string }) {
+  const { t } = useTranslation();
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const activeIndexSafe = items.length > 0 ? activeIndex % items.length : 0;
+  const activeItem = items[activeIndexSafe];
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updatePreference = () => setPrefersReducedMotion(media.matches);
+    updatePreference();
+    media.addEventListener?.('change', updatePreference);
+    return () => media.removeEventListener?.('change', updatePreference);
+  }, []);
+
+  useEffect(() => {
+    if (items.length < 2 || paused || prefersReducedMotion || typeof window === 'undefined') return;
+    const timer = window.setInterval(() => {
+      setActiveIndex((index) => (index + 1) % items.length);
+    }, NEWS_TICKER_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [items.length, paused, prefersReducedMotion]);
+
+  if (!activeItem) return null;
+
+  const move = (step: number) => {
+    if (items.length < 2) return;
+    setActiveIndex((index) => (index + step + items.length) % items.length);
+  };
+
+  return (
+    <section
+      className={`nova-news-ticker mt-5 ${paused ? 'nova-news-ticker--paused' : ''}`}
+      aria-label={t('wsNewsTickerEyebrow')}
+    >
+      <div className="nova-news-ticker__label">
+        <span className="nova-news-ticker__eyebrow">
+          <Sparkles size={14} strokeWidth={2} aria-hidden="true" />
+          {t('wsNewsTickerEyebrow')}
+        </span>
+        <span className="nova-news-ticker__latest">
+          <span className="nova-news-ticker__dot" aria-hidden="true" />
+          {t('wsNewsTickerLatest')}
+        </span>
+      </div>
+
+      <div className="nova-news-ticker__story" key={activeItem.id} aria-live="off">
+        <p className="nova-news-ticker__meta">
+          <span>{activeItem.sourceLabel || activeItem.sourceId}</span>
+          <span aria-hidden="true">·</span>
+          <time dateTime={activeItem.publishedAt ?? undefined}>
+            {formatDate(activeItem.publishedAt, language) || '—'}
+          </time>
+        </p>
+        <a className="nova-news-ticker__title" href={activeItem.url} target="_blank" rel="noopener noreferrer">
+          <span>{activeItem.title}</span>
+          <ArrowUpRight size={15} strokeWidth={1.9} aria-hidden="true" />
+        </a>
+        {activeItem.summary ? <p className="nova-news-ticker__summary">{activeItem.summary}</p> : null}
+      </div>
+
+      <div className="nova-news-ticker__controls" role="group" aria-label={t('wsNewsTickerEyebrow')}>
+        <span className="nova-news-ticker__position">
+          {t('wsNewsTickerPosition', { current: activeIndexSafe + 1, total: items.length })}
+        </span>
+        <button
+          type="button"
+          className="nova-news-ticker__button"
+          aria-label={t('wsNewsTickerPrevious')}
+          onClick={() => move(-1)}
+          disabled={items.length < 2}
+        >
+          <ChevronLeft size={15} strokeWidth={2} aria-hidden="true" />
+        </button>
+        {!prefersReducedMotion && items.length > 1 ? (
+          <button
+            type="button"
+            className="nova-news-ticker__button"
+            aria-label={paused ? t('wsNewsTickerPlay') : t('wsNewsTickerPause')}
+            aria-pressed={paused}
+            onClick={() => setPaused((value) => !value)}
+          >
+            {paused ? <Play size={13} fill="currentColor" aria-hidden="true" /> : <Pause size={13} aria-hidden="true" />}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="nova-news-ticker__button"
+          aria-label={t('wsNewsTickerNext')}
+          onClick={() => move(1)}
+          disabled={items.length < 2}
+        >
+          <ChevronRight size={15} strokeWidth={2} aria-hidden="true" />
+        </button>
+      </div>
+      {!prefersReducedMotion && items.length > 1 ? (
+        <span
+          key={`progress-${activeItem.id}`}
+          className="nova-news-ticker__progress"
+          style={{ animationDuration: `${NEWS_TICKER_INTERVAL_MS}ms` }}
+          aria-hidden="true"
+        />
+      ) : null}
+    </section>
+  );
+}
+
 export default function NewsSurface() {
   const { t, i18n } = useTranslation();
   const language = i18n.language || 'en';
+  const [view, setView] = useState<NewsView>('headlines');
   const [topic, setTopic] = useState<NewsTopic>('all');
   const [news, setNews] = useState<{
     status: 'loading' | 'ready' | 'error';
@@ -158,7 +292,7 @@ export default function NewsSurface() {
     setNews({ status: 'loading', items: [], sources: [] });
     void (async () => {
       try {
-        const response = await fetch(`/api/news?topic=${topic}&limit=18`, {
+        const response = await fetch(`/api/news?topic=${topic}&limit=30`, {
           headers: { Accept: 'application/json' },
         });
         const payload = (await response.json()) as NewsPayload;
@@ -237,13 +371,38 @@ export default function NewsSurface() {
           </h1>
           <p className="mt-2 max-w-[46rem] text-[13px] leading-relaxed text-ws-text-2">{t('wsNewsSubtitle')}</p>
         </div>
-        <button type="button" className="nova-btn nova-btn--secondary" onClick={retry} disabled={news.status === 'loading'}>
-          <RefreshCw size={13} strokeWidth={2} aria-hidden="true" />
-          {t('wsNewsRefresh')}
-        </button>
+        {(view === 'headlines' || view === 'papers') ? (
+          <button type="button" className="nova-btn nova-btn--secondary" onClick={retry} disabled={news.status === 'loading'}>
+            <RefreshCw size={13} strokeWidth={2} aria-hidden="true" />
+            {t('wsNewsRefresh')}
+          </button>
+        ) : null}
       </header>
 
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      {news.status === 'ready' && visibleItems.length > 0 ? (
+        <NewsTicker items={visibleItems} language={language} />
+      ) : null}
+
+      <div className="mt-5">
+        <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.12em] text-ws-text-3">{t('wsNewsCollections')}</p>
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t('wsNewsCollections')}>
+          {NEWS_VIEWS.map(({ id, labelKey, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className={`nova-chip inline-flex items-center gap-1.5 ${view === id ? 'nova-chip--active' : ''}`}
+              aria-pressed={view === id}
+              onClick={() => setView(id)}
+            >
+              <Icon size={13} strokeWidth={1.9} aria-hidden="true" />
+              {t(labelKey)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {view === 'headlines' && <section aria-label={t('wsNewsTabHeadlines')}>
+      <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label={t('wsNewsCategoryFilter')}>
         {TOPICS.map((entry) => (
           <button
             key={entry.id}
@@ -381,8 +540,9 @@ export default function NewsSurface() {
           })}
         </ul>
       ) : null}
+      </section>}
 
-      <section aria-labelledby="nova-papers-heading" className="nova-card mt-6 p-5">
+      {view === 'papers' && <section id="nova-news-panel-papers" aria-labelledby="nova-papers-heading" className="nova-card mt-4 p-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <h2
@@ -445,9 +605,27 @@ export default function NewsSurface() {
             })}
           </ul>
         ) : null}
-      </section>
+      </section>}
 
-      <p className="mt-4 text-[11px] leading-relaxed text-ws-text-3">{t('wsNewsOfflineNote')}</p>
+      {view === 'nasa' && <section id="nova-news-panel-nasa" aria-label={t('wsNewsTabNasa')} className="mt-4">
+        <Suspense fallback={<p className="nova-card flex items-center gap-2 p-5 text-[12.5px] text-ws-text-3" role="status"><Loader2 size={13} className="nova-spin" aria-hidden="true" />{t('wsNewsNasaLoading')}</p>}>
+          <NasaLiveFeed />
+        </Suspense>
+      </section>}
+
+      {view === 'archive' && <section id="nova-news-panel-archive" aria-label={t('wsNewsTabArchive')} className="mt-4">
+        <Suspense fallback={<p className="nova-card flex items-center gap-2 p-5 text-[12.5px] text-ws-text-3" role="status"><Loader2 size={13} className="nova-spin" aria-hidden="true" />{t('wsNewsArchiveLoading')}</p>}>
+          <NasaArchiveExplorer />
+        </Suspense>
+      </section>}
+
+      {view === 'events' && <section id="nova-news-panel-events" aria-label={t('wsNewsTabEvents')} className="mt-4">
+        <Suspense fallback={<p className="nova-card flex items-center gap-2 p-5 text-[12.5px] text-ws-text-3" role="status"><Loader2 size={13} className="nova-spin" aria-hidden="true" />{t('wsNewsEventsLoading')}</p>}>
+          <CosmicCalendar lang={language.slice(0, 2)} />
+        </Suspense>
+      </section>}
+
+      {(view === 'headlines' || view === 'papers') && <p className="mt-4 text-[11px] leading-relaxed text-ws-text-3">{t('wsNewsOfflineNote')}</p>}
     </div>
   );
 }

@@ -129,6 +129,11 @@ export function parseRoute(pathname: string): AppRoute {
     return { name: 'explore', tab: 'space-shorts', path: '/cosmovision' };
   }
 
+  if (parts[0] === 'explore' && parts.length === 2 && parts[1] === 'news') {
+    // The old Explore news destination now lives in the dedicated News hub.
+    return { name: 'news', path: '/news' };
+  }
+
   if (parts[0] === 'explore') {
     if (parts.length === 1) return { name: 'explore', tab: 'home', path: '/explore' };
     // The in-Explore assistant tab was retired in favour of the NOVA chat

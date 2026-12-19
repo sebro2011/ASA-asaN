@@ -8,6 +8,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CATEGORIES = ['missions', 'solar-system', 'universe', 'earth'];
 const PUBLIC_COLUMNS = 'id,video_id,title,description,category,channel_title,channel_id,official_agency,published_at,duration_seconds,created_at';
 const PAGE_SIZE = 12;
+type CommunitySort = 'newest' | 'oldest';
 
 type VerifiedVideo = NonNullable<Awaited<ReturnType<typeof verifyCommunityYouTube>>>;
 type Submission = { videoId: string; title: string; description: string; category: string; userId: string; metadata: VerifiedVideo };
@@ -15,7 +16,7 @@ export type CommunityStore = {
   verifyUser: (token: string) => Promise<string | null>;
   isModerator: (userId: string) => Promise<boolean>;
   consume: (userId: string, action: 'submit' | 'report' | 'moderate') => Promise<boolean>;
-  listApproved: (category: string, query: string, offset: number) => Promise<{ items: SpaceVideo[]; hasMore: boolean }>;
+  listApproved: (category: string, query: string, offset: number, sort: CommunitySort) => Promise<{ items: SpaceVideo[]; hasMore: boolean }>;
   exists: (videoId: string) => Promise<boolean>;
   insert: (submission: Submission) => Promise<'created' | 'duplicate'>;
   listOwn: (userId: string) => Promise<Array<{ id: string; title: string; status: string; createdAt: string }>>;
@@ -92,13 +93,15 @@ function supabaseStore(client: SupabaseClient): CommunityStore {
     async consume(userId, action) {
       return checked(await client.rpc('cosmovision_consume_limit', { p_user: userId, p_action: action })) === true;
     },
-    async listApproved(category, query, offset) {
+    async listApproved(category, query, offset, sort) {
       let request = client.from('cosmovision_videos').select(PUBLIC_COLUMNS).eq('status', 'approved');
       if (category !== 'all') request = request.eq('category', category);
       // Escape wildcard characters so a title search behaves literally. The
       // SDK URL-encodes the filter; this is never interpolated into SQL.
       if (query) request = request.ilike('search_text', `%${query.replace(/[\\%_]/g, '\\$&')}%`);
-      const rows = checked(await request.order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + PAGE_SIZE)) || [];
+      const ascending = sort === 'oldest';
+      // A matching id direction makes paging deterministic when timestamps tie.
+      const rows = checked(await request.order('created_at', { ascending }).order('id', { ascending }).range(offset, offset + PAGE_SIZE)) || [];
       return { items: rows.slice(0, PAGE_SIZE).map(toVideo), hasMore: rows.length > PAGE_SIZE };
     },
     async exists(videoId) {
@@ -235,12 +238,14 @@ export function createCommunityRouter(options: { runtime?: () => CommunityRuntim
     const category = req.query.category ?? 'all';
     const query = req.query.q ?? '';
     const token = req.query.pageToken ?? '';
+    const sort = req.query.sort ?? 'newest';
     if (typeof category !== 'string' || (category !== 'all' && !CATEGORIES.includes(category)) || typeof query !== 'string' || query.length > 80 || /[\u0000-\u001f\u007f]/.test(query) || typeof token !== 'string' || (token && !/^p\.(?:0|[1-9]\d{0,4})$/.test(token))) return res.status(400).json({ error: 'invalid-request' });
+    if (typeof sort !== 'string' || !['newest', 'oldest'].includes(sort)) return res.status(400).json({ error: 'invalid-request' });
     const offset = token ? Number(token.slice(2)) : 0;
     if (offset > 10000) return res.status(400).json({ error: 'invalid-request' });
     const config = getRuntime(res); if (!config) return;
     try {
-      const page = await config.store.listApproved(category, query.trim(), offset);
+      const page = await config.store.listApproved(category, query.trim(), offset, sort as CommunitySort);
       return res.json({ items: page.items, nextPageToken: page.hasMore && offset + PAGE_SIZE <= 10000 ? `p.${offset + PAGE_SIZE}` : null, source: 'community' });
     } catch { return fail(res); }
   });

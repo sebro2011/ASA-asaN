@@ -20,8 +20,10 @@ function fakeStore() {
     async verifyUser(token) { return token === userToken ? userId : token === modToken ? modId : null; },
     async isModerator(id) { return id === modId; },
     async consume(id, action) { return limits.get(`${id}:${action}`) !== false; },
-    async listApproved(category, query, offset) {
-      const rows = videos.filter((v) => v.status === 'approved' && (category === 'all' || v.category === category) && `${v.title} ${v.description} ${v.metadata.channelTitle}`.toLowerCase().includes(query.toLowerCase()));
+    async listApproved(category, query, offset, sort = 'newest') {
+      const direction = sort === 'oldest' ? 1 : -1;
+      const rows = videos.filter((v) => v.status === 'approved' && (category === 'all' || v.category === category) && `${v.title} ${v.description} ${v.metadata.channelTitle}`.toLowerCase().includes(query.toLowerCase()))
+        .sort((left, right) => direction * ((Date.parse(left.createdAt || '') - Date.parse(right.createdAt || '')) || left.videoId.localeCompare(right.videoId)));
       return { items: rows.slice(offset, offset + 12).map((v) => ({ id: v.videoId, communityId: v.id, title: v.title, description: v.description, channelTitle: v.metadata.channelTitle, thumbnailUrl: `https://i.ytimg.com/vi/${v.videoId}/hqdefault.jpg`, officialAgency: v.metadata.officialAgency, categories: [v.category] })), hasMore: rows.length > offset + 12 };
     },
     async exists(videoId) { return videos.some((v) => v.videoId === videoId); },
@@ -68,6 +70,23 @@ test('unconfigured community returns an honest unavailable state, never success'
     assert.equal((await request('/videos')).status, 503);
     assert.equal((await request('/submissions', { token: userToken, body: input })).status, 503);
     assert.equal((await request('/moderation', { token: modToken })).status, 503);
+  });
+});
+
+test('community video feed sorts deterministically and validates the sort option', async () => {
+  const store = fakeStore();
+  store.videos.push(
+    { id: randomUUID(), videoId: 'abcdefghijk', title: 'Older Mars story', description: 'A verified community video about Mars.', category: 'missions', userId: userId, metadata: verified, status: 'approved', createdAt: '2026-01-01T00:00:00Z' },
+    { id: randomUUID(), videoId: 'zyxwvutsrqp', title: 'Newer Mars story', description: 'Another verified community video about Mars.', category: 'missions', userId: userId, metadata: verified, status: 'approved', createdAt: '2026-02-01T00:00:00Z' }
+  );
+  const runtime = () => ({ url: 'https://example.supabase.co', publicKey: 'sb_publishable_test', store });
+  await withServer({ runtime }, async (request) => {
+    const newest = await (await request('/videos')).json();
+    assert.equal(newest.items[0].title, 'Newer Mars story', 'newest is the default');
+    const oldest = await (await request('/videos?sort=oldest')).json();
+    assert.equal(oldest.items[0].title, 'Older Mars story');
+    assert.equal((await request('/videos?sort=popular')).status, 400);
+    assert.equal((await request('/videos?sort=newest&sort=oldest')).status, 400);
   });
 });
 
@@ -222,9 +241,13 @@ test('Supabase adapter sends verified identities and pending records to mocked A
       assert.equal((await request('/submissions', { token: userToken, body: input })).status, 409);
       const mine = await (await request('/me', { token: userToken })).json(); assert.equal(mine.moderator, false); assert.equal(mine.submissions[0].status, 'pending');
       assert.equal((await (await request('/videos')).json()).items.length, 0);
+      assert.equal((await (await request('/videos?sort=oldest')).json()).items.length, 0);
       assert.equal((await request('/moderation', { token: userToken })).status, 403);
     });
     assert.ok(calls.some((call) => call.path === '/auth/v1/user' && call.auth === `Bearer ${userToken}`));
+    const feedOrders = calls.filter((call) => call.path.endsWith('/cosmovision_videos') && new URLSearchParams(call.search).get('status') === 'eq.approved').map((call) => new URLSearchParams(call.search).get('order'));
+    assert.ok(feedOrders.includes('created_at.desc,id.desc'));
+    assert.ok(feedOrders.includes('created_at.asc,id.asc'));
     assert.ok(calls.filter((call) => call.path.startsWith('/rest/v1/')).every((call) => call.apikey === 'fake-service-role-secret'));
     assert.ok(calls.every((call) => !call.search.includes('fake-service-role-secret') && !call.search.includes('fake-youtube-secret')));
   } finally {
