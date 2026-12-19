@@ -1,29 +1,21 @@
 /**
- * Gate the NOVA Workspace until a real account session exists.
+ * Workspace gate (local mode).
  *
- * App wraps the entire workspace shell with this guard, so even local modules
- * share the same account requirement. Public COSMORA/Explore routes do not use
- * it. Never redirects: the requested workspace URL stays in place while the
- * visitor signs in or creates an account. States: loading, auth panel, children.
+ * Sign-in and sign-up screens are removed in local mode: once the local
+ * workspace session is ready, children render directly.
  */
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from './AuthProvider';
-import AuthPanel from './AuthPanel';
 
 export interface RequireAuthProps {
   children: ReactNode;
   notice?: string;
-  /**
-   * Page title for the gate states. Gate panels carry no page heading of their
-   * own, so without this the signed-out view has no <h1> for screen readers.
-   * It is visually hidden: the sign-in panel is the visible content.
-   */
   title?: string;
 }
 
-export default function RequireAuth({ children, notice, title }: RequireAuthProps) {
+export default function RequireAuth({ children, title }: RequireAuthProps) {
   const { t } = useTranslation();
   const auth = useAuth();
 
@@ -35,15 +27,6 @@ export default function RequireAuth({ children, notice, title }: RequireAuthProp
           <Loader2 size={16} className="animate-spin text-ws-text-3" aria-hidden="true" />
           <p className="text-[13px] text-ws-text-2">{t('wsAuthLoading')}</p>
         </div>
-      </div>
-    );
-  }
-
-  if (auth.status !== 'signed-in') {
-    return (
-      <div className="nova-auth-gate">
-        {title ? <h1 className="sr-only">{title}</h1> : null}
-        <AuthPanel notice={notice} layout="immersive" />
       </div>
     );
   }
