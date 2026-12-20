@@ -41,6 +41,9 @@ export const interfaceCopySi: Copy = {
   close: 'වසන්න',
   viewAll: 'සියල්ල බලන්න',
 
+  orb_auroraPrompt: "උතුරු ආලෝකය ඇති වෙන්නේ ඇයි?",
+  orb_webbPrompt: "ජේම්ස් වෙබ් දුරේක්ෂය ඈත මන්දාකිණි දකින්නේ කොහොමද?",
+  orb_climatePrompt: "හරිතාගාර ආචරණය කියන්නේ මොකක්ද?",
   orb_moonTitle: "අපේ ළඟම",
   orb_moonAccent: "අසල්වැසියා.",
   orb_moonBody: "ඇපලෝ සිට ආටෙමිස් දක්වා සඳ ගමනේ ඉතිහාසයත්, සඳේ පෙනුම වෙනස් වන හැටිත් දැනගන්න.",

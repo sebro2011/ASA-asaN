@@ -2,6 +2,7 @@
  * NOVA's on-device science guide. Uses only bundled facts, the existing
  * astronomy calculators and excerpts the reader explicitly selected.
  */
+import { scienceAnswer } from './scienceClassifier';
 import { generateLocalSpaceResponse } from '../../utils/spaceLocalAiEngine.js';
 import { moonPhase, toDateInputValue, lightTimeSeconds } from '../modules/astronomy.ts';
 import type { ChatEvidenceInput, ChatResult, ChatTurn } from './chatClient';
@@ -63,7 +64,7 @@ function guide(messages: ChatTurn[], locale: string, translate: (key: string, la
     if (!worlds.length || (worlds.length === 1 && worlds[0] !== previous[0] && /compare|සසඳ|ஒப்பிட/u.test(q))) worlds = [previous[0], ...worlds];
   }
 
-  if (sky || (worlds[0]?.id === 'moon' && (dateString || /phase|illuminat|today|tomorrow|කලාව|අද|හෙට|பிறை|நாளை/u.test(q)))) {
+  if ((sky && !/aurora|meteor|eclipse|northern lights/.test(q)) || (worlds[0]?.id === 'moon' && (dateString || /phase|illuminat|today|tomorrow|කලාව|අද|හෙට|பிறை|நாளை/u.test(q)))) {
     const date = dateString ? new Date(dateString + 'T20:00:00') : new Date(now);
     if (dateString && (!Number.isFinite(date.getTime()) || toDateInputValue(date) !== dateString))
       return say('Use a valid calendar date in YYYY-MM-DD format.', 'නිවැරදි දිනය YYYY-MM-DD ලෙස ඇතුළත් කරන්න.', 'சரியான தேதியை YYYY-MM-DD வடிவில் எழுதுங்கள்.');
@@ -97,6 +98,11 @@ function guide(messages: ChatTurn[], locale: string, translate: (key: string, la
     }
   }
 
+  const directComparison = worlds.length >= 2 && /compare|versus|vs\b|සසඳ|ஒப்பிட/u.test(q);
+  if (!directComparison) {
+    const answer = scienceAnswer(q, turns.at(-2) || '', index);
+    if (answer) return answer;
+  }
   if (/power\b|\bgibs\b|ndvi/u.test(q)) return say(
     'NASA POWER provides weather and solar energy data. GIBS serves imagery from many instruments. To compare vegetation, match the sensor, season and area, then check cloud cover. One low vegetation index value alone cannot establish a drought.',
     'NASA POWER වෙතින් කාලගුණ හා සූර්ය ශක්ති දත්ත ලැබෙනවා. GIBS විවිධ උපකරණවල රූප පෙන්වනවා. වෘක්ෂලතා සසඳද්දී එකම සංවේදකය, ඍතුව හා ප්‍රදේශය තෝරා වලාකුළු තිබේද බලන්න. එක් අඩු දර්ශක අගයකින් පමණක් නියඟයක් තහවුරු කළ නොහැකියි.',

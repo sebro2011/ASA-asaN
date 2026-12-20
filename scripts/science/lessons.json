@@ -1,0 +1,665 @@
+[
+  {
+    "id": "aurora",
+    "url": "https://science.nasa.gov/sun/auroras/",
+    "observations": [
+      "Also known as the northern lights (aurora borealis) or southern lights (aurora australis), auroras are colorful, dynamic, and often visually delicate displays of an intricate dance of particles and magnetism between the Sun and Earth called space weather. When energetic particles from space collide with atoms and molecules in the atmosphere, they can cause the colorful glow that we call auroras.",
+      "Aurora is the Latin word for \"dawn\" and is also the name of the Roman goddess of the dawn.",
+      "An aurora can appear in a variety of colors, from an eerie green to blue and purple to pink and red.",
+      "They're an important tool for scientists studying auroras because they collect observations as they arc through the sky, showing how physical processes change with altitude and time."
+    ],
+    "examples": [
+      "aurora borealis",
+      "northern lights",
+      "southern lights",
+      "aurora australis",
+      "polar glow",
+      "how do auroras form",
+      "why is sky green at poles",
+      "උතුරු ආලෝකය",
+      "ධ්‍රැව ආලෝකය",
+      "අවුරෝරා",
+      "aurora hadenne kohomada",
+      "துருவ ஒளி",
+      "வடக்கு ஒளி"
+    ],
+    "answers": [
+      "Particles guided by Earth’s magnetic field collide with oxygen and nitrogen high in the atmosphere. As these gases release energy they glow. Oxygen often gives an aurora its green colour.",
+      "පෘථිවියේ චුම්බක ක්ෂේත්‍රය දිගේ එන අංශු ඉහළ වායුගෝලයේ ඔක්සිජන් හා නයිට්‍රජන් සමඟ ගැටෙනවා. ඒ වායු ශක්තිය මුදා හරින විට දිලිසෙනවා. කොළ පැහැය බොහෝ විට ලැබෙන්නේ ඔක්සිජන් නිසා.",
+      "பூமியின் காந்தப்புலம் வழிநடத்தும் துகள்கள் மேலே உள்ள ஆக்சிஜன், நைட்ரஜனுடன் மோதுகின்றன. அவை ஆற்றலை வெளியிடும்போது ஒளிர்கின்றன. பச்சை நிறம் பெரும்பாலும் ஆக்சிஜனால் வருகிறது."
+    ],
+    "title": "Auroras"
+  },
+  {
+    "id": "solar-flare",
+    "url": "https://science.nasa.gov/sun/solar-storms-and-flares/",
+    "observations": [
+      "Sunspots are dark areas on the Sun and part of active regions that produce solar flares, radiation storms, and coronal mass ejections.",
+      "NASA’s fleet of heliophysics spacecraft orbit in various locations around the solar system to study the Sun’s activity, solar explosions, and the effects on Earth and other planets.",
+      "A coronal mass ejection (CME) is an enormous cloud of electrically charged gas, called plasma, that erupts from the Sun.",
+      "A solar flare is an intense burst of radiation, or light, on the Sun."
+    ],
+    "examples": [
+      "solar flare",
+      "solar flares",
+      "sun storm",
+      "solar storm",
+      "coronal mass ejection",
+      "CME",
+      "space weather",
+      "සූර්ය කුණාටු",
+      "සූර්ය දැල්ල",
+      "சூரியப் புயல்",
+      "சூரிய சுடரொளி",
+      "what is space weather"
+    ],
+    "answers": [
+      "A solar flare is a burst of radiation. A coronal mass ejection carries plasma and magnetic fields into space. Light arrives at Earth in about eight minutes, while the ejected material travels much more slowly.",
+      "සූර්ය දැල්ලක් කියන්නේ හදිසි විකිරණ නිකුතුවක්. කිරීටයෙන් ස්කන්ධය විසිවෙද්දී ප්ලාස්මා හා චුම්බක ක්ෂේත්‍රත් රැගෙන යනවා. ආලෝකය විනාඩි අටකින් පමණ පෘථිවියට ආවත් ද්‍රව්‍ය එන්නේ ඊට වඩා සෙමින්.",
+      "சூரியச் சுடர் என்பது திடீர் கதிர்வீச்சு. கொரோனா நிறை வெளியேற்றம் பிளாஸ்மாவையும் காந்தப்புலங்களையும் கொண்டு செல்கிறது. ஒளி எட்டு நிமிடங்களில் பூமியை அடைகிறது. துகள்கள் மிகவும் மெதுவாக வருகின்றன."
+    ],
+    "title": "Solar Storms and Flares"
+  },
+  {
+    "id": "fusion",
+    "url": "https://science.nasa.gov/sun/facts/",
+    "observations": [
+      "The temperature in the Sun's core is about 27 million degrees Fahrenheit (15 million degrees Celsius) – hot enough to sustain nuclear fusion.",
+      "Without the Sun’s energy, life as we know it could not exist on our home planet.",
+      "The latter two are giant explosions of energy and particles that can reach Earth.",
+      "Nothing could live on the Sun, but its energy is vital for most life on Earth."
+    ],
+    "examples": [
+      "how does the sun shine",
+      "nuclear fusion",
+      "energy from the sun",
+      "why is the sun hot",
+      "sunlight",
+      "suryaya",
+      "ira eliya",
+      "සූර්යයා",
+      "හිරු",
+      "න්‍යෂ්ටික විලයනය",
+      "சூரியன்",
+      "அணுக்கரு இணைவு"
+    ],
+    "answers": [
+      "Deep in the Sun, hydrogen nuclei fuse into helium. A small part of their mass becomes energy. That energy works its way out through the Sun and eventually reaches us as sunlight.",
+      "සූර්යයාගේ මැද හයිඩ්‍රජන් න්‍යෂ්ටි එකතු වී හීලියම් සෑදෙනවා. ස්කන්ධයෙන් කුඩා කොටසක් ශක්තිය බවට හැරෙනවා. එය සූර්යයා හරහා පිටතට පැමිණ අපට හිරු එළිය ලෙස ලැබෙනවා.",
+      "சூரியனின் மையத்தில் ஹைட்ரஜன் அணுக்கருக்கள் இணைந்து ஹீலியமாகின்றன. நிறையின் சிறிய பகுதி ஆற்றலாக மாறுகிறது. இந்த ஆற்றல் படிப்படியாக வெளியேறி சூரிய ஒளியாக நம்மை அடைகிறது."
+    ],
+    "title": "Sun: Facts"
+  },
+  {
+    "id": "eclipse",
+    "url": "https://science.nasa.gov/moon/eclipses/",
+    "observations": [
+      "There are two types of eclipses: lunar and solar.",
+      "Solar eclipses happen only at the new Moon phase, when the Moon is between Earth and the Sun.",
+      "The Moon’s orbit is tilted about 5 degrees compared to the plane of Earth’s orbit around the Sun.",
+      "Satellites are designed to travel in and out of the Sun's light and store energy with batteries, so for the most part, eclipses have little to no effect on their operation."
+    ],
+    "examples": [
+      "solar eclipse",
+      "lunar eclipse",
+      "blood moon",
+      "red moon",
+      "eclipses",
+      "surya grahanaya",
+      "chandra grahanaya",
+      "චන්ද්‍රග්‍රහණය",
+      "සූර්යග්‍රහණය",
+      "සූර්ය ග්‍රහණ",
+      "චන්ද්‍ර ග්‍රහණ",
+      "சந்திர கிரகணம்",
+      "சூரிய கிரகணம்",
+      "chandra grahanayak",
+      "when is there a lunar eclipse"
+    ],
+    "answers": [
+      "In a solar eclipse the Moon blocks the Sun from parts of Earth. In a lunar eclipse Earth’s shadow crosses the full Moon. Sunlight passing through Earth’s atmosphere can turn the Moon red. Never look directly at the Sun without proper solar protection.",
+      "සූර්යග්‍රහණයකදී සඳ නිසා පෘථිවියේ සමහර තැන්වලට සූර්යයා වැසෙනවා. චන්ද්‍රග්‍රහණයකදී පෘථිවි සෙවණැල්ල පුරසඳ මත වැටෙනවා. වායුගෝලය හරහා එන හිරු එළිය නිසා සඳ රතු විය හැකියි. සුදුසු සූර්ය පෙරහන් නැතිව හිරු දෙස බලන්න එපා.",
+      "சூரிய கிரகணத்தில் நிலவு சூரியனை மறைக்கிறது. சந்திர கிரகணத்தில் பூமியின் நிழல் முழுநிலவில் விழுகிறது. பூமியின் வளிமண்டலம் வழியே வரும் ஒளியால் நிலவு சிவக்கலாம். உரிய பாதுகாப்பின்றிச் சூரியனை நேராகப் பார்க்காதீர்கள்."
+    ],
+    "title": "Eclipses and the Moon"
+  },
+  {
+    "id": "tide",
+    "url": "https://science.nasa.gov/moon/tides/",
+    "observations": [
+      "Twice a month, when the Earth, Sun, and Moon line up, their gravitational power combines to make exceptionally high tides where the bulges occur, called spring tides, as well as very low tides where the water has been displaced.",
+      "You walk along a beach, seashells, driftwood and seaweed left by the retreating tides at your feet.",
+      "You can tell when a spring tide or neap tide is happening without being anywhere near the water.",
+      "The Moon's gravity drives Earth's tides, but high tides don't line up exactly with the Moon's position."
+    ],
+    "examples": [
+      "ocean tides",
+      "sea tides",
+      "high tide",
+      "low tide",
+      "spring tides",
+      "neap tides",
+      "how moon affects oceans",
+      "මුහුදේ වඩදිය බාදිය",
+      "wada diya",
+      "கடல் அலைகள்",
+      "கடல் ஓதம்",
+      "tides",
+      "wadadiya badiya"
+    ],
+    "answers": [
+      "The Moon pulls a little harder on the near side of Earth than on the far side. This difference drives tides. The Sun also contributes. When the Sun, Earth and Moon line up, the tidal range generally grows.",
+      "සඳට ආසන්න පෘථිවි පැත්තට සඳේ ආකර්ෂණය වැඩියි. මේ වෙනස වඩදිය බාදිය ඇති කරනවා. සූර්යයාත් බලපානවා. සූර්යයා, පෘථිවිය හා සඳ එක පෙළට ආ විට ජල මට්ටමේ වෙනස සාමාන්‍යයෙන් වැඩි වෙනවා.",
+      "நிலவு பூமியின் அருகிலுள்ள பக்கத்தைச் சற்று அதிகமாக இழுக்கிறது. இந்த வேறுபாடு கடல் ஓதத்தை உருவாக்குகிறது. சூரியனும் பங்களிக்கிறது. மூன்றும் ஒரே கோட்டில் இருக்கும்போது நீர்மட்ட வேறுபாடு அதிகரிக்கிறது."
+    ],
+    "title": "Tides"
+  },
+  {
+    "id": "comet",
+    "url": "https://science.nasa.gov/solar-system/comets/facts/",
+    "observations": [
+      "Each comet has a frozen part, called a nucleus, often a few miles across.",
+      "In the distant past, people were both awed and alarmed by comets, perceiving them as long-haired stars that appeared in the sky unannounced and unpredictably.",
+      "Scientists have long wanted to study comets in some detail, tantalized by the few 1986 images of comet Halley's nucleus.",
+      "Most comets travel a safe distance from the Sun."
+    ],
+    "examples": [
+      "comet tail",
+      "icy comets",
+      "halley",
+      "why do tails point away",
+      "වල්ගා තරු",
+      "වල්ගාතරුව",
+      "walga tharu",
+      "வால்வெள்ளி",
+      "வால்நட்சத்திரம்"
+    ],
+    "answers": [
+      "Near the Sun, ice in a comet turns directly into gas and releases dust. Sunlight pushes dust outward. The solar wind carries charged gas away, so a comet’s tails can point ahead of its motion.",
+      "හිරුට ළං වන විට වල්ගාතරුවේ අයිස් කෙළින්ම වායුව බවට හැරී දූවිලි මුදා හරිනවා. හිරු එළිය දූවිලිත් සූර්ය සුළඟ ආරෝපිත වායුවත් පිටතට තල්ලු කරනවා. ඒ නිසා වලිගය ගමන් දිශාවට ඉදිරියෙනුත් පෙනෙන්න පුළුවන්.",
+      "சூரியனை நெருங்கும்போது வால்நட்சத்திரத்தின் பனி நேராக வாயுவாகி தூசியை வெளியிடுகிறது. ஒளி தூசியையும் சூரியக் காற்று மின்னூட்டமுள்ள வாயுவையும் வெளியே தள்ளுகின்றன. வால் சில நேரம் பயணத் திசையிலும் தெரியலாம்."
+    ],
+    "title": "Comet Facts"
+  },
+  {
+    "id": "meteor",
+    "url": "https://science.nasa.gov/solar-system/meteors-meteorites/facts/",
+    "observations": [
+      "When meteoroids enter Earth’s atmosphere, or that of another planet, at high speed and burn up, they’re called meteors.",
+      "When a meteoroid survives its trip through the atmosphere and hits the ground, it’s called a meteorite.",
+      "Meteor showers are usually named after a star or constellation that is close to where the meteors appear to originate in the sky.",
+      "Don’t expect to find meteorites after a meteor shower."
+    ],
+    "examples": [
+      "shooting star",
+      "meteor shower",
+      "meteorite",
+      "meteoroid",
+      "falling stars",
+      "උල්කාපාත",
+      "උල්කා වර්ෂාව",
+      "කඩා වැටෙන තරු",
+      "ulka",
+      "விண்கல்",
+      "எரிநட்சத்திரம்",
+      "meteors",
+      "why do meteors glow",
+      "shooting stars",
+      "උල්කා දිලිසෙන්නේ",
+      "ulka warshawa"
+    ],
+    "answers": [
+      "A meteoroid travels in space. Its fast passage through the atmosphere produces the bright streak called a meteor. A fragment that reaches the ground is a meteorite.",
+      "අභ්‍යවකාශයේ ගමන් කරන කුඩා ගල් කැබැල්ලක් වායුගෝලයට වේගයෙන් ඇතුළු වන විට දීප්තිමත් ආලෝක රේඛාවක් පෙනෙනවා. ඉතිරි කොටසක් පොළොවට වැටුණොත් එය උල්කාපාතයක්.",
+      "விண்வெளியில் பயணிக்கும் சிறிய பாறை வளிமண்டலத்தில் வேகமாக நுழையும்போது ஏற்படும் ஒளிக்கோடு எரிநட்சத்திரம். தரையை அடையும் அதன் துண்டு விண்கல்."
+    ],
+    "title": "Meteors and Meteorites: Facts"
+  },
+  {
+    "id": "pluto",
+    "url": "https://science.nasa.gov/dwarf-planets/pluto/facts/",
+    "observations": [
+      "Pluto was reclassified as a dwarf planet in 2006 by the International Astronomical Union because other objects might cross its orbit.",
+      "Discovered in 1930, Pluto was long considered our solar system's ninth planet.",
+      "According to the 2006 IAU Resolution, \"a dwarf planet is an object in orbit around the Sun that is large enough to pull itself into a nearly round shape but has not been able to clear its orbit of debris.\" The IAU stated that Pluto falls into the dwarf planet category because it is located in a part of our solar system known as the Trans-Neptunian region (beyond Neptune) where other objects might cross Pluto's orbital path.",
+      "The only spacecraft to explore Pluto up close was NASA's New Horizons."
+    ],
+    "examples": [
+      "why was Pluto reclassified",
+      "dwarf planet",
+      "is pluto a planet",
+      "ප්ලූටෝ",
+      "වාමන ග්‍රහලෝක",
+      "புளூட்டோ",
+      "குறுங்கோள் புளூட்டோ"
+    ],
+    "answers": [
+      "Pluto is round and orbits the Sun. It shares its orbital neighbourhood with other Kuiper Belt objects. Because it has not cleared that region, astronomers classify it as a dwarf planet.",
+      "ප්ලූටෝ ගෝලාකාරයි. එය සූර්යයා වටා යනවා. එහි කක්ෂය අවට කයිපර් පටියේ වෙනත් වස්තුත් තිබෙනවා. ඒ ප්‍රදේශය වෙනත් වස්තුවලින් ඉවත් කර නැති නිසා ප්ලූටෝ වාමන ග්‍රහලෝකයක් ලෙස වර්ග කරනවා.",
+      "புளூட்டோ உருண்டையாகச் சூரியனைச் சுற்றுகிறது. அதன் சுற்றுப்பாதைப் பகுதியில் கைப்பர் பட்டையின் பிற பொருட்களும் உள்ளன. அந்தப் பகுதியைத் தனக்கெனத் தெளிவாக்காததால் அது குறுங்கோளாக வகைப்படுத்தப்படுகிறது."
+    ],
+    "title": "Pluto: Facts"
+  },
+  {
+    "id": "titan",
+    "url": "https://science.nasa.gov/saturn/moons/titan/facts/",
+    "observations": [
+      "Titan is Saturn's largest moon, and the only moon in our solar system known to have a substantial atmosphere.",
+      "This mammoth moon is the only moon in the solar system with a dense atmosphere, and it’s the only world besides Earth that has standing bodies of liquid, including rivers, lakes and seas, on its surface.",
+      "The Cassini spacecraft’s numerous gravity measurements of Titan revealed that the moon is hiding an underground ocean of liquid water (likely mixed with salts and ammonia).",
+      "Saturn's largest moon, Titan, is an icy world whose surface is completely obscured by a golden hazy atmosphere."
+    ],
+    "examples": [
+      "Titan lakes",
+      "largest moon of Saturn",
+      "liquid methane lakes",
+      "ටයිටන්",
+      "ටයිටන්ගේ විල්",
+      "டைட்டன்",
+      "மீத்தேன் ஏரிகள்",
+      "Titan atmosphere"
+    ],
+    "answers": [
+      "Titan has a dense nitrogen-rich atmosphere. It is so cold that methane and ethane can fill rivers and lakes. Water on its surface behaves more like rock.",
+      "ටයිටන්ගේ ඝන වායුගෝලයේ වැඩිපුරම තියෙන්නේ නයිට්‍රජන්. අධික සීතල නිසා දියර මීතේන් හා ඊතේන් ගංගා සහ විල් සාදනවා. මතුපිට ජලය ගලක් වගේ ඝන අයිස්.",
+      "டைட்டனின் அடர்ந்த வளிமண்டலத்தில் நைட்ரஜன் அதிகம். மிகுந்த குளிரால் மீத்தேன், ஈத்தேன் திரவமாக ஆறுகளிலும் ஏரிகளிலும் உள்ளன. நீர் பாறையைப் போன்ற கடினப் பனியாக உள்ளது."
+    ],
+    "title": "Titan: Facts"
+  },
+  {
+    "id": "kuiper",
+    "url": "https://science.nasa.gov/solar-system/kuiper-belt/facts/",
+    "observations": [
+      "The region is named for astronomer Gerard Kuiper, who published a scientific paper in 1951 that speculated about objects beyond Pluto.",
+      "The Kuiper Belt is an enormous, donut-shaped volume of space in the outer solar system.",
+      "The Kuiper Belt is located in the outer reaches of our solar system beyond the orbit of Neptune.",
+      "So far, more than 2,000 trans-Neptunian objects have been cataloged by observers, representing only a tiny fraction of the total number of objects scientists think are out there."
+    ],
+    "examples": [
+      "kuiper belt",
+      "beyond Neptune",
+      "trans neptunian objects",
+      "කයිපර් පටිය",
+      "கைப்பர் பட்டை"
+    ],
+    "answers": [
+      "Beyond Neptune, the Kuiper Belt is a thick disk of icy objects left from the early solar system. Pluto is one of its largest known members.",
+      "නෙප්චූන්ට එපිට කයිපර් පටිය මුල් සෞරග්‍රහ මණ්ඩලයෙන් ඉතිරි වූ අයිස් වස්තු සහිත ඝන තැටියක්. ප්ලූටෝ එහි විශාලම දන්නා වස්තුවලින් එකක්.",
+      "நெப்டியூனுக்கு அப்பால் கைப்பர் பட்டை ஆரம்பச் சூரியக் குடும்பத்திலிருந்து எஞ்சிய பனிப்பொருட்களின் தடித்த வட்டு. புளூட்டோ அதன் பெரிய உறுப்பினர்களில் ஒன்று."
+    ],
+    "title": "Kuiper Belt: Facts"
+  },
+  {
+    "id": "oort",
+    "url": "https://science.nasa.gov/solar-system/oort-cloud/facts/",
+    "observations": [
+      "In 1950, astronomer Jan Oort proposed that some comets come from a vast, extremely distant spherical shell of icy bodies surrounding the solar system.",
+      "Dutch astronomer Jan Oort proposed the existence of the cloud to explain (among other things) where long-period comets come from, and why they seem to come from all directions rather than along the orbital plane shared by the planets, asteroids and the Kuiper Belt.",
+      "There may be hundreds of billions, even trillions, of icy bodies in the Oort Cloud.",
+      "In the silence and darkness between the stars, where our Sun appears as just a particularly bright star, a theorized group of icy objects collectively called the Oort Cloud coast along their orbits like lazy moths around a porch light."
+    ],
+    "examples": [
+      "Oort cloud",
+      "long period comets",
+      "distant shell",
+      "ඕට් වලාකුළ",
+      "ஊர்ட் மேகம்"
+    ],
+    "answers": [
+      "The Oort Cloud is a proposed spherical swarm of icy bodies far beyond the planets. Astronomers infer it from the paths of long-period comets. They have yet to image the cloud directly.",
+      "ඕට් වලාකුළ යනු ග්‍රහලෝකවලට බොහෝ ඈතින් ඇතැයි සැලකෙන ගෝලාකාර අයිස් වස්තු සමූහයක්. දිගු කාලීන වල්ගාතරුවල ගමන් මාර්ග එයට සාක්ෂි සපයනවා. තවම සෘජුව ඡායාරූපගත කර නැහැ.",
+      "ஊர்ட் மேகம் கோள்களுக்கு வெகு தொலைவில் இருப்பதாகக் கருதப்படும் கோள வடிவப் பனிப்பொருள் கூட்டம். நீண்ட கால வால்நட்சத்திரங்களின் பாதைகள் அதற்கு ஆதாரம். அதை நேரடியாகப் படமாக்கவில்லை."
+    ],
+    "title": "Oort Cloud: Facts"
+  },
+  {
+    "id": "exoplanet",
+    "url": "https://science.nasa.gov/exoplanets/facts/",
+    "observations": [
+      "Orbiting planets cause stars to wobble in space, changing the color of light astronomers see when observing a star.",
+      "NASA’s Spitzer Space Telescope (2013-2020) was not designed to search for exoplanets, but its infrared instruments made it an excellent exoplanet explorer.",
+      "The first part of an exoplanet name is usually the telescope or survey that discovered it.",
+      "It's a tiny change, but it's enough to clue astronomers in to the presence of an exoplanet around a distant star."
+    ],
+    "examples": [
+      "exoplanets",
+      "transit method",
+      "radial velocity",
+      "wobble",
+      "how are planets detected around distant stars",
+      "බාහිර ග්‍රහලෝක",
+      "පිටස්තර ග්‍රහලෝක",
+      "බහිර්ග්‍රහලෝක",
+      "புறக்கோள்",
+      "புறக்கோள்கள்",
+      "exoplanet"
+    ],
+    "answers": [
+      "An exoplanet is a planet beyond our solar system. A transit causes a small recurring dip in a star’s brightness. The star’s gravitational wobble can also reveal a planet and help estimate its mass.",
+      "අපේ සෞරග්‍රහ මණ්ඩලයෙන් පිටත ග්‍රහලෝකයක් තරුව ඉදිරියෙන් ගමන් කළ විට තරුවේ දීප්තිය වරින් වර අඩු වෙනවා. ග්‍රහලෝකයේ ගුරුත්වය නිසා තරුව පැද්දෙන ආකාරයෙන් ස්කන්ධය ගැනත් අදහසක් ගන්න පුළුවන්.",
+      "நம் சூரியக் குடும்பத்திற்கு வெளியே உள்ள கோள் புறக்கோள். அது விண்மீன் முன் கடக்கும்போது ஒளி இடைவிட்டு மங்கும். அதன் ஈர்ப்பால் விண்மீன் அசைவதை அளந்தும் கோளின் நிறையை மதிப்பிடலாம்."
+    ],
+    "title": "Exoplanet facts"
+  },
+  {
+    "id": "habitable",
+    "url": "https://science.nasa.gov/exoplanets/habitable-zone/",
+    "observations": [
+      "The definition of “habitable zone” is the distance from a star at which liquid water could exist on orbiting planets’ surfaces.",
+      "An old joke offers an answer: Asked why, on a dark night, he was looking for his missing car keys beneath a street lamp, the man answered, \"because the light's better.\" Life on other planets might be like nothing on Earth – it could be life as we don't know it.",
+      "With seven-Earth sized worlds in the habitable zone, the TRAPPIST-1 exoplanet system has compelled attention since its 2017 discovery.",
+      "And, of course, when talking about habitable exoplanets, we’re really talking about their stars, the dominant force in any planetary system."
+    ],
+    "examples": [
+      "habitable zone",
+      "goldilocks zone",
+      "liquid water on other planets",
+      "පදිංචියට සුදුසු කලාපය",
+      "වාසයට සුදුසු කලාපය",
+      "வாழத்தகுந்த மண்டலம்"
+    ],
+    "answers": [
+      "The habitable zone is the range of distances where a rocky planet with a suitable atmosphere could have liquid water on its surface. Being in this zone alone says very little about whether anything lives there.",
+      "සුදුසු වායුගෝලයක් ඇති පාෂාණමය ග්‍රහලෝකයක මතුපිට දියර ජලය පැවතිය හැකි දුර පරාසය වාසයට සුදුසු කලාපයයි. ඒ කලාපයේ සිටීමෙන් පමණක් ජීවයක් ඇති බව තහවුරු වෙන්නේ නැහැ.",
+      "சரியான வளிமண்டலம் கொண்ட பாறைக் கோளின் மேற்பரப்பில் திரவ நீர் இருக்கக்கூடிய தொலைவு வாழத்தகுந்த மண்டலம். அங்கு இருப்பதால் மட்டும் உயிர் இருப்பதாகக் கூற முடியாது."
+    ],
+    "title": "The Habitable Zone"
+  },
+  {
+    "id": "voyager",
+    "url": "https://science.nasa.gov/mission/voyager/",
+    "observations": [
+      "Voyager 1 and its twin Voyager 2 are the only spacecraft ever to operate outside the heliosphere, the protective bubble of particles and magnetic fields generated by the Sun.",
+      "To celebrate Voyager 1's epic milestone, NASA invited everyone in the world to create a symbolic wave of golden light encircling the planet after sunset on Tuesday, Nov.",
+      "The milestone Voyager 1 reached on Wednesday, Nov.",
+      "After completing the first in-depth reconnaissance of the outer planets, the twin Voyagers are on a new mission to chart the edge of interstellar space."
+    ],
+    "examples": [
+      "Voyager 1",
+      "Voyager 2",
+      "golden record",
+      "heliosphere",
+      "interstellar probes",
+      "වොයේජර්",
+      "වොයෙජර්",
+      "வாயேஜர்"
+    ],
+    "answers": [
+      "Voyager 1 and Voyager 2 crossed the heliopause, the outer boundary of the solar wind’s bubble. They sample interstellar space while the Sun’s gravity still reaches far beyond them.",
+      "වොයේජර් යානා දෙක සූර්ය සුළඟ සාදන බුබුළේ සීමාව පසු කළා. ඒවා දැන් තාරකා අතර අවකාශය මනිනවා. සූර්යයාගේ ගුරුත්වය ඊටත් ඈතට බලපානවා.",
+      "வாயேஜர் விண்கலங்கள் சூரியக் காற்றின் குமிழி எல்லையைக் கடந்தன. இப்போது விண்மீனிடை வெளியை அளக்கின்றன. சூரியனின் ஈர்ப்பு அவற்றைக் கடந்தும் செல்கிறது."
+    ],
+    "title": "Voyager"
+  },
+  {
+    "id": "webb",
+    "url": "https://science.nasa.gov/mission/webb/",
+    "observations": [
+      "The James Webb Space Telescope is a giant leap forward in our quest to understand the Universe and our origins.",
+      "NASA’s James Webb Space Telescope may have provided the first look at some of the earliest stars to form in…",
+      "For the first time, scientists used the joint power of NASA’s Hubble and James Webb Space Telescopes to study some…",
+      "NASA’s James Webb Space Telescope captured this Aug."
+    ],
+    "examples": [
+      "Webb telescope",
+      "JWST",
+      "first galaxies",
+      "infrared telescope",
+      "james webb",
+      "ජේම්ස් වෙබ්",
+      "අධෝරක්ත දුරේක්ෂය",
+      "ஜேம்ஸ் வெப்",
+      "அகச்சிவப்பு தொலைநோக்கி",
+      "what is the James Webb Space Telescope used for"
+    ],
+    "answers": [
+      "Webb observes infrared light. As space expands, light from very distant galaxies stretches to longer wavelengths. Webb can see that light and look through some clouds of dust where stars form.",
+      "වෙබ් දුරේක්ෂය අධෝරක්ත ආලෝකය නිරීක්ෂණය කරනවා. විශ්වය ප්‍රසාරණය වෙද්දී ඈත මන්දාකිණිවල ආලෝකයේ තරංග දිග වැඩි වෙනවා. ඒ ආලෝකයත් දූවිලි අතර සෑදෙන සමහර තරුත් වෙබ්ට පෙනෙනවා.",
+      "வெப் அகச்சிவப்பு ஒளியைப் பார்க்கிறது. பிரபஞ்சம் விரியும்போது தொலைதூர விண்மீன் திரள்களின் ஒளி நீண்ட அலைநீளங்களுக்கு நகர்கிறது. வெப் அதையும் தூசியில் உருவாகும் சில விண்மீன்களையும் காண்கிறது."
+    ],
+    "title": "James Webb Space Telescope"
+  },
+  {
+    "id": "hubble",
+    "url": "https://science.nasa.gov/mission/hubble/",
+    "observations": [
+      "Since its 1990 launch, the Hubble Space Telescope has changed our fundamental understanding of the universe.",
+      "The Hubble Space Telescope is a testament to that concept.",
+      "Take a deep dive into NASA's Hubble and Roman space telescopes.",
+      "Your backyard telescope and binoculars may not have the capabilities of Hubble, but you can still see amazing objects."
+    ],
+    "examples": [
+      "Hubble telescope",
+      "HST",
+      "orbiting observatory",
+      "හබල්",
+      "හබ්ල්",
+      "ஹபிள்"
+    ],
+    "answers": [
+      "Hubble orbits above most of Earth’s atmosphere, avoiding the turbulence that blurs images from the ground. It observes ultraviolet, visible and near-infrared light.",
+      "හබල් දුරේක්ෂය වායුගෝලයේ වැඩි කොටසකට ඉහළින් ගමන් කරන නිසා වායු කැළඹීම් එහි රූපවලට බලපාන්නේ අඩුවෙන්. එය පාරජම්බුල, දෘශ්‍ය හා ආසන්න අධෝරක්ත ආලෝකය මනිනවා.",
+      "ஹபிள் வளிமண்டலத்தின் பெரும்பகுதிக்கு மேலே சுற்றுவதால் காற்றுக் கொந்தளிப்பால் படம் மங்குவது தவிர்க்கப்படுகிறது. அது புறஊதா, கண்ணுக்குத் தெரியும் ஒளி மற்றும் அண்மை அகச்சிவப்பைக் காண்கிறது."
+    ],
+    "title": "Hubble Space Telescope"
+  },
+  {
+    "id": "perseverance",
+    "url": "https://science.nasa.gov/mission/mars-2020-perseverance/",
+    "observations": [
+      "The Mars 2020 Perseverance Rover is searching for signs of ancient microbial life, to advance NASA's quest to explore the past habitability of Mars.",
+      "During its first five years on the Martian surface, Perseverance has collected more than two dozen geologically diverse rock samples — including one containing potential biosignatures — explored the history of geology, water, and habitable environments in Jezero crater and on the crater rim, demonstrated proof-of-concept for an off-world helicopter and onsite oxygen production, in preparation for future human exploration, and made numerous science discoveries and technical breakthroughs.",
+      "NASA chose Jezero Crater as the landing site for the Perseverance rover.",
+      "Jezero Crater tells a story of the on-again, off-again nature of the wet past of Mars."
+    ],
+    "examples": [
+      "Perseverance rover",
+      "Jezero crater",
+      "mars 2020",
+      "mars samples",
+      "පර්සෙවරන්ස්",
+      "ජෙසෙරෝ",
+      "பெர்சிவரன்ஸ்",
+      "ஜெசெரோ"
+    ],
+    "answers": [
+      "Perseverance explores Jezero crater, which once held a lake. The rover studies rocks for signs of ancient microbial life and seals samples in tubes. A promising feature alone cannot establish that life existed.",
+      "පර්සෙවරන්ස් රෝවරය කලින් විලක් තිබුණු ජෙසෙරෝ ආවාටයේ පාෂාණ පරීක්ෂා කර පැරණි ජීවයේ සලකුණු සොයනවා. නියැදි නළවල මුද්‍රා කරනවා. එක් ලකුණකින් පමණක් ජීවය තහවුරු කළ නොහැකියි.",
+      "பெர்சிவரன்ஸ் முன்பு ஏரி இருந்த ஜெசெரோ பள்ளத்தில் பழைய உயிரின் சுவடுகளைத் தேடிப் பாறை மாதிரிகளை மூடிய குழாய்களில் சேமிக்கிறது. ஒரு தடயம் மட்டும் உயிரை உறுதிப்படுத்தாது."
+    ],
+    "title": "Mars 2020: Perseverance Rover"
+  },
+  {
+    "id": "parker",
+    "url": "https://science.nasa.gov/mission/parker-solar-probe/",
+    "observations": [
+      "On a mission to “touch the Sun,” NASA's Parker Solar Probe became the first spacecraft to fly through the corona — the Sun’s upper atmosphere — in 2021.",
+      "NASA's Parker Solar Probe will revolutionize our understanding of the Sun.",
+      "NASA's Parker Solar Probe is diving into the Sun’s atmosphere, facing brutal heat and radiation, on a mission to give humanity its first-ever sampling of a star’s atmosphere.",
+      "14, 2021, NASA announced that Parker had flown through the Sun’s upper atmosphere – the corona – and sampled particles and magnetic fields there."
+    ],
+    "examples": [
+      "parker probe",
+      "touch the sun",
+      "corona mission",
+      "පාකර්",
+      "பார்க்கர்"
+    ],
+    "answers": [
+      "Parker Solar Probe flew through the Sun’s outer atmosphere, the corona. A heat shield protects its instruments while they measure particles and magnetic fields near the source of the solar wind.",
+      "පාකර් යානය සූර්යයාගේ පිටත වායුගෝලය වන කිරීටය හරහා ගියා. තාප ආවරණයක් යටතේ එහි උපකරණ සූර්ය සුළඟ ඇති වන ප්‍රදේශයේ අංශු හා චුම්බක ක්ෂේත්‍ර මනිනවා.",
+      "பார்க்கர் விண்கலம் சூரியனின் வெளி வளிமண்டலமான கொரோனா வழியாகப் பறந்தது. வெப்பக் கவசம் அதன் கருவிகளைப் பாதுகாக்க அவை துகள்களையும் காந்தப்புலங்களையும் அளக்கின்றன."
+    ],
+    "title": "Parker Solar Probe"
+  },
+  {
+    "id": "galaxy",
+    "url": "https://science.nasa.gov/universe/galaxies/types/",
+    "observations": [
+      "Both the Milky Way and the Andromeda galaxies belong to a subtype known as barred spirals, which make up two-thirds of the group.",
+      "Around 10% of known galaxies are active, which means their centers appear more than 100 times brighter than the combined light of their stars.",
+      "Astronomers think these galaxies’ odd shapes are sometimes the result of interactions with others.",
+      "Our Milky Way is one example of a broad class of galaxies defined by the presence of spiral arms."
+    ],
+    "examples": [
+      "Milky Way",
+      "galaxies",
+      "galaxy types",
+      "spiral galaxy",
+      "elliptical galaxy",
+      "Andromeda",
+      "ක්ෂීරපථය",
+      "මන්දාකිණිය",
+      "මන්දාකිණි",
+      "galaxy eka",
+      "பால்வீதி",
+      "விண்மீன் திரள்"
+    ],
+    "answers": [
+      "A galaxy is a vast system of stars, gas and dust held together by gravity. The Milky Way is a barred spiral. Its spiral arms extend from the ends of a central bar of stars.",
+      "මන්දාකිණියක් කියන්නේ ගුරුත්වයෙන් බැඳුණු තරු, වායු සහ දූවිලි සමූහයක්. අපේ ක්ෂීරපථයේ මැද තරු තීරුවක් තිබෙනවා. එහි දෙකෙළවරින් සර්පිලාකාර බාහු විහිදෙනවා.",
+      "விண்மீன் திரள் ஈர்ப்பால் இணைந்த விண்மீன்கள், வாயு, தூசிகளின் தொகுப்பு. நம் பால்வீதியின் நடுவிலுள்ள விண்மீன் பட்டையின் முனைகளிலிருந்து சுருள் கரங்கள் நீள்கின்றன."
+    ],
+    "title": "Types of galaxies"
+  },
+  {
+    "id": "matter",
+    "url": "https://science.nasa.gov/dark-matter/",
+    "observations": [
+      "Dark matter makes up most of the mass in galaxies and galaxy clusters.",
+      "While dark matter is invisible, it does have some things in common with ordinary matter: It takes up space and it holds mass.",
+      "Dark matter is the invisible glue that holds the universe together.",
+      "After noting this discrepancy, Zwicky suggested that there might be an invisible form of matter that created the gravity holding these galaxies together."
+    ],
+    "examples": [
+      "dark matter",
+      "invisible mass",
+      "galaxy rotation",
+      "අඳුරු පදාර්ථ",
+      "අඳුරු ද්‍රව්‍ය",
+      "இருண்ட பொருள்",
+      "கரும்பொருள்"
+    ],
+    "answers": [
+      "Stars in galaxies move as if there is much more mass than we can see. Gravitational lensing gives another clue. Dark matter is the name for the invisible matter inferred from these effects. Its exact composition is unknown.",
+      "මන්දාකිණිවල තරු චලනය සහ ගුරුත්වයෙන් ආලෝකය නැමෙන හැටි අනුව අපට පෙනෙනවාට වඩා ස්කන්ධයක් තියෙනවා. එයින් අනුමාන කරන නොපෙනෙන ද්‍රව්‍යයට අඳුරු පදාර්ථ කියනවා. එහි සංයුතිය තවම දන්නේ නැහැ.",
+      "விண்மீன்களின் இயக்கமும் ஈர்ப்பால் ஒளி வளைவதும் கண்ணுக்குத் தெரிவதைவிட அதிக நிறை இருப்பதைக் காட்டுகின்றன. இதிலிருந்து ஊகிக்கும் கண்ணுக்குத் தெரியாத பொருளே இருண்ட பொருள். அதன் அமைப்பு இன்னும் தெரியவில்லை."
+    ],
+    "title": "Dark Matter"
+  },
+  {
+    "id": "bang",
+    "url": "https://science.nasa.gov/universe/overview/",
+    "observations": [
+      "When cosmic inflation stopped, the energy driving it transferred to matter and light – the big bang.",
+      "Around 380,000 years after the big bang, the universe had cooled enough that atomic nuclei could capture electrons, a period astronomers call the epoch of recombination.",
+      "For many years, scientists thought the universe’s current expansion was slowing down.",
+      "Scientists suspect a mysterious substance they call dark energy is accelerating expansion."
+    ],
+    "examples": [
+      "Big Bang",
+      "age of universe",
+      "universe expansion",
+      "how did universe begin",
+      "විශ්වයේ ආරම්භය",
+      "මහා පිපිරුම",
+      "විශ්වය",
+      "பெருவெடிப்பு",
+      "பிரபஞ்சம்"
+    ],
+    "answers": [
+      "About 13.8 billion years ago the universe was extremely hot and dense. Space expanded and cooled. The cosmic microwave background is ancient light left from the time the universe became transparent.",
+      "වසර බිලියන 13.8කට පමණ පෙර විශ්වය ඉතා උණුසුම් හා ඝනව තිබුණා. අවකාශය ප්‍රසාරණය වී සිසිල් වුණා. විශ්වය ආලෝකයට විනිවිද යා හැකි වූ කාලයේ ආලෝකය අදත් ක්ෂුද්‍ර තරංග ලෙස මැනිය හැකියි.",
+      "சுமார் 13.8 பில்லியன் ஆண்டுகளுக்கு முன் பிரபஞ்சம் மிகச் சூடாகவும் அடர்த்தியாகவும் இருந்தது. விரிவடைந்து குளிர்ந்தது. ஒளி சுதந்திரமாகப் பயணிக்கத் தொடங்கிய காலத்து ஒளியே அண்ட நுண்ணலைப் பின்னணி."
+    ],
+    "title": "History of the universe"
+  },
+  {
+    "id": "stars",
+    "url": "https://science.nasa.gov/universe/stars/types/",
+    "observations": [
+      "After a red giant has shed all its atmosphere, only the core remains.",
+      "A neutron star forms when a main sequence star with between about eight and 20 times the Sun’s mass runs out of hydrogen in its core.",
+      "Red dwarfs are the smallest main sequence stars – just a fraction of the Sun’s size and mass.",
+      "They’re more massive than planets but not quite as massive as stars."
+    ],
+    "examples": [
+      "neutron star",
+      "white dwarf",
+      "red giant",
+      "supernova",
+      "massive star death",
+      "how do stars die",
+      "තරු මියයන්නේ",
+      "සුපර්නෝවා",
+      "නියුට්‍රෝන තාරකාව",
+      "நியூட்ரான் விண்மீன்",
+      "மீயொளிர் விண்மீன்",
+      "supernovae",
+      "what happens when a star dies"
+    ],
+    "answers": [
+      "A star’s mass shapes its fate. The Sun will eventually shed its outer layers and leave a white dwarf. A much more massive star can explode as a supernova and leave a neutron star or a black hole.",
+      "තරුවක අවසානය එහි ස්කන්ධය මත රඳා පවතිනවා. හිරු අවසානයේ පිටත ස්තර ඉවත් කර සුදු වාමනයෙක් ඉතිරි කරනවා. වඩා විශාල තරුවක් සුපර්නෝවා පිපිරීමකින් පසු නියුට්‍රෝන තරුවක් හෝ කළු කුහරයක් ඉතිරි කළ හැකියි.",
+      "விண்மீனின் நிறை அதன் முடிவைத் தீர்மானிக்கிறது. சூரியன் வெளி அடுக்குகளை இழந்து வெண் குறுமீனாகும். அதிக நிறையுள்ள விண்மீன் வெடித்து நியூட்ரான் விண்மீனையோ கருந்துளையையோ விட்டுச் செல்லலாம்."
+    ],
+    "title": "Types of stars"
+  },
+  {
+    "id": "climate",
+    "url": "https://science.nasa.gov/climate-change/causes/",
+    "observations": [
+      "Over the last century, burning of fossil fuels like coal and oil has increased the concentration of atmospheric carbon dioxide (CO2).",
+      "A vital component of the atmosphere, carbon dioxide (CO2) is released through natural processes (like volcanic eruptions) and through human activities, such as burning fossil fuels and deforestation.",
+      "Scientists attribute the global warming trend observed since the mid-20th century to the human expansion of the \"greenhouse effect\"1 — warming that results when the atmosphere traps heat radiating from Earth toward space.",
+      "A potent greenhouse gas produced by farming practices, nitrous oxide is released during commercial and organic fertilizer production and use."
+    ],
+    "examples": [
+      "global warming",
+      "greenhouse effect",
+      "climate change",
+      "carbon dioxide",
+      "burning fossil fuels",
+      "දේශගුණික විපර්යාස",
+      "ගෝලීය උණුසුම",
+      "හරිතාගාර ආචරණය",
+      "காலநிலை மாற்றம்",
+      "புவி வெப்பமடைதல்",
+      "greenhouse gases",
+      "deshagunika wiparyasa"
+    ],
+    "answers": [
+      "Earth releases energy as infrared radiation. Greenhouse gases absorb and re-emit some of it, slowing heat loss. Burning fossil fuels adds carbon dioxide, strengthening this effect and warming the planet.",
+      "පෘථිවිය අධෝරක්ත විකිරණ ලෙස ශක්තිය පිට කරනවා. හරිතාගාර වායු ඉන් කොටසක් උරාගෙන යළි පිට කරන නිසා තාපය අහිමි වීම මන්දගාමී වෙනවා. ෆොසිල ඉන්ධන දහනයෙන් එක්වන කාබන් ඩයොක්සයිඩ් ඒ බලපෑම වැඩි කරනවා.",
+      "பூமி அகச்சிவப்புக் கதிர்களாக ஆற்றலை வெளியிடுகிறது. பசுமைக்குடில் வாயுக்கள் அதில் சிலவற்றை உறிஞ்சி மீண்டும் வெளியிடுவதால் வெப்பம் மெதுவாக வெளியேறுகிறது. புதைபடிவ எரிபொருட்களை எரிப்பது இதை அதிகரிக்கிறது."
+    ],
+    "title": "Causes of climate change"
+  },
+  {
+    "id": "warming-evidence",
+    "url": "https://science.nasa.gov/climate-change/evidence/",
+    "observations": [
+      "Ice cores drawn from Greenland, Antarctica, and tropical mountain glaciers show that Earth’s climate responds to changes in greenhouse gas levels.",
+      "In 1896, a seminal paper by Swedish scientist Svante Arrhenius first predicted that changes in atmospheric carbon dioxide levels could substantially alter the surface temperature through the greenhouse effect.",
+      "Scientists demonstrated the heat-trapping nature of carbon dioxide and other gases in the mid-19th century.2 Many of the science instruments NASA uses to study our climate focus on how these gases affect the movement of infrared radiation through the atmosphere.",
+      "Mitchum, \"Climate-change–driven accelerated sea-level rise detected in the altimeter era.\" PNAS 15, no."
+    ],
+    "examples": [
+      "sea level rise",
+      "rising sea levels",
+      "melting ice sheets",
+      "climate evidence",
+      "glaciers retreating",
+      "මුහුදු මට්ටම",
+      "ග්ලැසියර",
+      "கடல் மட்டம்",
+      "பனிப்பாறைகள்"
+    ],
+    "answers": [
+      "The ocean expands as it warms. Melting ice on land also adds water to the ocean. Together these raise mean global sea level. Coastal changes vary from place to place as land itself can rise or sink.",
+      "සාගර ජලය උණුසුම් වෙද්දී ප්‍රසාරණය වෙනවා. ගොඩබිමේ අයිස් දිය වෙද්දී සාගරයට ජලයත් එක් වෙනවා. මේ දෙකම ගෝලීය මුහුදු මට්ටම ඉහළ නංවනවා. වෙරළේ ගොඩබිමත් උස් පහත් විය හැකි නිසා ස්ථානය අනුව බලපෑම වෙනස් වෙනවා.",
+      "சூடாகும்போது கடல்நீர் விரிவடைகிறது. நிலப்பனி உருகிக் கடலில் நீரைச் சேர்க்கிறது. இரண்டும் உலகச் சராசரிக் கடல் மட்டத்தை உயர்த்துகின்றன. நிலமும் உயரலாம் அல்லது தாழலாம் என்பதால் கடற்கரையின் மாற்றம் இடத்துக்கு இடம் வேறுபடும்."
+    ],
+    "title": "Evidence of climate change"
+  }
+]

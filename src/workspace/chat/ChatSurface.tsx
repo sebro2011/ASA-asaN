@@ -46,6 +46,7 @@ import {
   X,
 } from 'lucide-react';
 import { spaceSoundscape } from '../../utils/spaceSoundscape';
+import PwaStatusBanner from '../../ui/PwaStatusBanner';
 import { deviceScienceReply, guideLanguage } from './deviceScience';
 import { ensureLocale } from '../../i18n';
 import { useAuth } from '../../auth/AuthProvider';
@@ -998,6 +999,7 @@ export default function ChatSurface() {
           </div>
         </header>
 
+        <PwaStatusBanner inline />
         <div
           ref={transcript}
           className="nova-chat-thread overflow-y-auto"
@@ -1082,7 +1084,7 @@ export default function ChatSurface() {
 
               </>}
               <div className="nova-chat-empty__suggestions">
-                {(deviceOnly ? ['orb_marsPrompt', 'orb_tonightPrompt', 'orb_compare', 'orb_weightPrompt'] : SUGGESTIONS).map((key) => (
+                {(deviceOnly ? ['orb_auroraPrompt', 'orb_tonightPrompt', 'orb_compare', 'orb_weightPrompt', 'orb_webbPrompt', 'orb_climatePrompt'] : SUGGESTIONS).map((key) => (
                   <button
                     key={key}
                     type="button"

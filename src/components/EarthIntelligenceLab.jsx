@@ -21,6 +21,8 @@
  *                         isolated from the NASA POWER climate pipeline.
  */
 
+import ClimateCalendar from './earth/ClimateCalendar';
+import { parsePoint } from '../lib/earth/monthlyComparison';
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ErrorBoundary from '../ui/ErrorBoundary';
@@ -229,6 +231,7 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
   });
   const [domainState, setDomainState] = useState({ layerId: null, domain: null, transport: null, error: null, loading: false });
   const [rawProbeState, setProbeState] = useState({ key: null, ok: null, service: null, format: null, error: null });
+  const [retryPower, setRetryPower] = useState(0);
   const [storedPowerSourced, setPowerSourced] = useState(null);
   const [powerLoad, setPowerLoad] = useState({ key: null, state: 'loading' });
   const [externalProvenance, setExternalProvenance] = useState([]);
@@ -308,7 +311,7 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
         if (!controller.signal.aborted) setPowerLoad({ key: locationKey, state: 'unavailable' });
       });
     return () => controller.abort();
-  }, [area.latitude, area.longitude, area.label]);
+  }, [area.latitude, area.longitude, area.label, retryPower]);
 
   const climateOverview = useMemo(() => {
     const data = powerSourced?.data;
@@ -418,6 +421,13 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
     async (query) => {
       const trimmed = (query || '').trim();
       if (!trimmed) return;
+      const point = parsePoint(trimmed);
+      if (point) {
+        setSearchResults([]);
+        if (point === 'invalid') setSearchNotice('−90° ≤ latitude ≤ 90°  ·  −180° ≤ longitude ≤ 180°');
+        else { setArea(point); setSearchNotice(null); }
+        return;
+      }
       setSearchBusy(true);
       setSearchNotice(null);
       try {
@@ -694,6 +704,9 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
           </div>
           <p className="earth-guide-summary-foot">{climateOverview?.data ? t('earthGuidePeriod', { start: climateOverview.data.startYear, end: climateOverview.data.endYear }) : t('earthGuideNoValues')} · NASA POWER</p>
         </div>
+        {climateState === 'unavailable' && <button type="button" className="lg-btn" onClick={() => setRetryPower(n => n+1)}>
+          {t('ssRetry')} · NASA POWER
+        </button>}
         <div className="earth-guide-source-note"><Info className="h-4 w-4" aria-hidden="true" /><p><strong>{t('earthSeparationBannerTitle')}</strong> {t('earthSeparationBannerBody')}</p></div>
       </section>
 
@@ -773,6 +786,7 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
           ) : null}
         </form>
 
+        <p className="text-xs text-ink-3">{lang === 'si' ? 'අක්ෂාංශය, දේශාංශය' : lang === 'ta' ? 'அட்சரேகை, தீர்க்கரேகை' : 'Latitude, longitude'} · 6.9271, 79.8612</p>
         <div className="flex flex-wrap gap-1.5">
           {AREA_PRESETS.map((preset) => {
             const isSelected =
@@ -817,6 +831,9 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
           </ul>
         ) : null}
       </Panel>
+
+      {powerSourced?.data && (mode === 'overview' || mode === 'trends') &&
+        <ClimateCalendar key={locationKey} data={powerSourced.data} />}
 
       {/* ============================ Overview mode (NASA GIBS) ============================ */}
       {mode === 'overview' ? (
@@ -878,6 +895,7 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
               <span className="sr-only">{t('earthLayerLabel')}</span>
               <div className="relative">
                 <select
+                  id="earth-gibs-layer"
                   value={layerId}
                   onChange={(event) => setLayerId(event.target.value)}
                   className="w-full appearance-none rounded-[9px] border border-line bg-void/75 px-3 py-2.5 pr-9 text-sm text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-atmo"

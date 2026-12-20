@@ -102,3 +102,32 @@ paths fall through to the SPA (`vercel.json`). Set only the variables you need �
 `.env.example` marks which are public, which are server-only, and which must be a
 service-role key. Do not deploy the Guardian migration or cron entry without
 reading its limitations first.
+
+## NOVA science training
+
+The bundled classifier learns a weighted TF–IDF profile for each of 24 topics.
+The [training set](scripts/science/lessons.json) includes source URLs, 96 short
+NASA Science excerpts, 231 labelled queries and English, Sinhala and Tamil
+summaries. Examples include Singlish. It uses a fixed snapshot. Chats never
+enter the training set. The browser runs the model locally and links to NASA.
+Try “aurora hadenne kohomada?” followed by “තව කියන්න” for the source excerpt.
+
+To update a lesson, review its linked page, edit the excerpts, examples and
+translations, then run `npm run train:science` and `npm run test:workspace-chat`.
+Commit the regenerated model and run `npm run build` to refresh the API bundle.
+Tests check reproduction, training coverage, new prompts and ambiguous topics.
+The model selects reviewed answers. A configured local language model can use
+the same material as reference context. Its own weights remain unchanged.
+
+## CosmoVision, AR and Earth Lab
+
+- `/cosmovision?view=shorts` starts with six [NASA clips](docs/SCIENCE_MEDIA.md).
+  Press Play, choose a thumbnail or swipe horizontally. Clips load on demand.
+  YouTube availability and embed restrictions still apply to the external feed.
+- `/explore/ar?model=jwst` opens the spacecraft viewer. Use HTTPS and a compatible
+  phone for AR. The QR code encodes a catalog URL locally. Camera permission
+  is requested by the device when launching AR. The 3D view works separately.
+- In `/explore/earth`, enter a place or coordinates such as `6.9271, 79.8612`.
+  The comparison uses earlier years of the same month from the available NASA
+  POWER series. Missing observations are excluded. The CSV contains all 12
+  months, units, baseline counts and differences. These are grid estimates.

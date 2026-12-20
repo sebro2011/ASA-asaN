@@ -7,7 +7,7 @@ export const spaceShortsEn = {
     ...scienceFeedEn,
     ssEyebrow: 'THE ASTRONOMY COLLECTION',
     ssTitle: 'CosmoVision',
-    ssDescription: 'Astronomy videos and short clips from channels across YouTube.',
+    ssDescription: 'Play short NASA clips here, or browse longer astronomy videos from YouTube.',
     ssIntroLabel: 'YOUR WINDOW TO THE COSMOS',
     ssIntroTitle: 'Stay curious.\nLook a little closer.',
     ssIntroBody: 'Explore astronomy across YouTube channels, from quick discoveries to deeper stories of the cosmos.',

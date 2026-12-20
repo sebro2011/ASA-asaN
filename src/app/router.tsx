@@ -139,6 +139,7 @@ export function parseRoute(pathname: string): AppRoute {
     // The in-Explore assistant tab was retired in favour of the NOVA chat
     // workspace. Old bookmarks keep working: they resolve to the chat surface.
     if (parts.length === 2 && parts[1] === 'assistant') return { name: 'chat', path: '/chat' };
+    if (parts.length === 2 && parts[1] === 'ar') return { name: 'explore', tab: '3d', path };
     if (parts.length === 2 && isTabId(parts[1])) {
       const tab = parts[1];
       return { name: 'explore', tab, path: tab === 'space-shorts' ? '/cosmovision' : `/explore/${tab}` };

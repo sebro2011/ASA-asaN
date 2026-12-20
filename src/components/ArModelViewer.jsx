@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { a11yLabel } from '../lib/a11yLabels';
 import { isSafeModelUrl, SPACECRAFT_CATALOG } from '../three/spacecraftCatalog';
+import { QRCodeSVG } from 'qrcode.react';
 import { GlassModal } from '../ui/GlassModal';
 
 /**
@@ -81,20 +82,25 @@ const StableModelViewerCanvas = memo(function StableModelViewerCanvas({
   exposure,
   viewerRef,
   onError,
+  onReady,
+  onArStatus,
 }) {
   useEffect(() => {
     const el = viewerRef?.current;
     if (!el) return undefined;
 
-    const handleViewerError = (e) => {
-      if (onError) onError(e);
-    };
-
-    el.addEventListener('error', handleViewerError);
+    const ready = () => onReady(el);
+    const status = (e) => onArStatus(e.detail?.status);
+    el.addEventListener('error', onError);
+    el.addEventListener('load', ready);
+    el.addEventListener('ar-status', status);
+    if (el.loaded) ready();
     return () => {
-      el.removeEventListener('error', handleViewerError);
+      el.removeEventListener('error', onError);
+      el.removeEventListener('load', ready);
+      el.removeEventListener('ar-status', status);
     };
-  }, [viewerRef, src, onError]);
+  }, [viewerRef, src, onError, onReady, onArStatus]);
 
   return (
     <model-viewer
@@ -104,6 +110,7 @@ const StableModelViewerCanvas = memo(function StableModelViewerCanvas({
       poster={poster || undefined}
       alt={alt}
       ar={ar}
+      loading="eager"
       ar-modes={arModes}
       camera-controls={cameraControls}
       camera-orbit={cameraOrbit}
@@ -148,7 +155,7 @@ export function ArModelViewer({
   iosSrc,
   poster,
   cameraOrbit,
-  alt = 'NASA 3D Space Model in Augmented Reality',
+  alt,
   ar = true,
   arModes = STATIC_CONFIG.arModes,
   cameraControls = true,
@@ -157,7 +164,15 @@ export function ArModelViewer({
   lang = 'en',
   onModelSelect,
 }) {
-  const [selectedModel, setSelectedModel] = useState(DEFAULT_AR_MODELS[0]);
+  const [selectedModel, setSelectedModel] = useState(() => {
+    const id = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('model');
+    return DEFAULT_AR_MODELS.find(m => m.id === id) || DEFAULT_AR_MODELS[0];
+  });
+  const [activeUrl, setActiveUrl] = useState('');
+  const [loadedUrl, setLoadedUrl] = useState('');
+  const [arFailed, setArFailed] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const say = (en, si, ta) => lang === 'si' ? si : lang === 'ta' ? ta : en;
   const [customSrc, setCustomSrc] = useState('');
   const [customUrlError, setCustomUrlError] = useState('');
   const [isCustomActive, setIsCustomActive] = useState(false);
@@ -166,7 +181,7 @@ export function ArModelViewer({
   const [isArSupported, setIsArSupported] = useState(false);
   const [hasModelError, setHasModelError] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
-  const [qrImageFailed, setQrImageFailed] = useState(false);
+
   const [copiedLink, setCopiedLink] = useState(false);
   const [exposure, setExposure] = useState(1.1);
   const [isRotating, setIsRotating] = useState(autoRotate);
@@ -193,12 +208,12 @@ export function ArModelViewer({
   }, []);
 
   const memoizedSrc = useMemo(() => {
-    return src || (isCustomActive && customSrc ? customSrc : selectedModel.src);
-  }, [src, isCustomActive, customSrc, selectedModel.src]);
+    return src || (isCustomActive && activeUrl ? activeUrl : selectedModel.src);
+  }, [src, isCustomActive, activeUrl, selectedModel.src]);
 
   const memoizedIosSrc = useMemo(() => {
-    return iosSrc || (isCustomActive ? '' : selectedModel.iosSrc);
-  }, [iosSrc, isCustomActive, selectedModel.iosSrc]);
+    return iosSrc || (isCustomActive || src ? '' : selectedModel.iosSrc);
+  }, [iosSrc, src, isCustomActive, selectedModel.iosSrc]);
 
   const memoizedPoster = useMemo(() => {
     return poster || (!isCustomActive ? selectedModel.poster : '') || '';
@@ -218,6 +233,7 @@ export function ArModelViewer({
 
   const handleModelError = useCallback(() => {
     console.warn('[model-viewer] Failed to load GLB model:', memoizedSrc);
+    setLoadedUrl('');
     setHasModelError(true);
   }, [memoizedSrc]);
 
@@ -229,19 +245,6 @@ export function ArModelViewer({
       window.litDisableDevMode = true;
       if (typeof globalThis !== 'undefined') {
         globalThis.litDisableDevMode = true;
-      }
-
-      if (navigator && 'xr' in navigator && navigator.xr && typeof navigator.xr.isSessionSupported === 'function') {
-        navigator.xr
-          .isSessionSupported('immersive-ar')
-          .then((supported) => {
-            if (isMounted) setIsArSupported(Boolean(supported));
-          })
-          .catch(() => {
-            if (isMounted) setIsArSupported(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent));
-          });
-      } else if (typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
-        setIsArSupported(true);
       }
 
       if (window.customElements && window.customElements.get('model-viewer')) {
@@ -268,30 +271,38 @@ export function ArModelViewer({
     setHasModelError(false);
   }, [memoizedSrc]);
 
-  const handleTriggerAR = useCallback(async () => {
-    const isMobile = typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-    if (!isMobile) {
-      if (typeof navigator !== 'undefined' && 'xr' in navigator && navigator.xr && typeof navigator.xr.isSessionSupported === 'function') {
-        const supported = await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
-        if (!supported) {
-          setShowQrModal(true);
-          return;
-        }
-      } else {
-        setShowQrModal(true);
-        return;
-      }
+  const onReady = useCallback((viewer) => {
+    if (modelViewerRef.current !== viewer) return;
+    setLoadedUrl(memoizedSrc);
+    setIsArSupported(Boolean(viewer.canActivateAR));
+  }, [memoizedSrc]);
+  const onArStatus = useCallback(status => setArFailed(status === 'failed'), []);
+  const ready = loadedUrl === memoizedSrc && !hasModelError;
+  const handleTriggerAR = async () => {
+    const viewer = modelViewerRef.current;
+    // Activate within the click. An awaited XR probe can consume the user's gesture.
+    if (!ready || !viewer?.canActivateAR || !ar) {
+      setArFailed(true);
+      if (!src && !isCustomActive) setShowQrModal(true);
+      return;
     }
-
-    if (modelViewerRef.current && typeof modelViewerRef.current.activateAR === 'function') {
-      try {
-        await modelViewerRef.current.activateAR();
-      } catch (err) {
-        console.warn('Direct AR activation fallback:', err);
-        setShowQrModal(true);
-      }
-    } else {
-      setShowQrModal(true);
+    setArFailed(false);
+    try { await viewer.activateAR(); }
+    catch { if (viewer === modelViewerRef.current) setArFailed(true); }
+  };
+  useEffect(() => {
+    setArFailed(false);
+    setCopiedLink(false);
+    setCopyFailed(false);
+    if (src || typeof window === 'undefined' || !location.pathname.startsWith('/explore/')) return;
+    const url = new URL(location.href);
+    if (isCustomActive) url.searchParams.delete('model');
+    else url.searchParams.set('model', selectedModel.id);
+    window.history.replaceState(window.history.state, '', url);
+  }, [src, selectedModel.id, isCustomActive, memoizedSrc]);
+  useEffect(() => {
+    if (typeof location !== 'undefined' && location.pathname === '/explore/ar') {
+      document.getElementById('ar-room')?.scrollIntoView?.({ block: 'start' });
     }
   }, []);
 
@@ -314,7 +325,7 @@ export function ArModelViewer({
         return;
       }
       setCustomUrlError('');
-      setCustomSrc(trimmed);
+      setActiveUrl(trimmed);
       setIsCustomActive(true);
     },
     [customSrc]
@@ -347,6 +358,7 @@ export function ArModelViewer({
   const handleResetCamera = useCallback(() => {
     if (modelViewerRef.current) {
       modelViewerRef.current.cameraOrbit = memoizedCameraOrbit;
+      modelViewerRef.current.jumpCameraToGoal?.();
     }
   }, [memoizedCameraOrbit]);
 
@@ -359,21 +371,22 @@ export function ArModelViewer({
     [lang]
   );
 
-  const mobileArUrl = typeof window !== 'undefined' ? window.location.href : '';
+  const mobileArUrl = typeof window !== 'undefined' && !isCustomActive && !src
+    ? new URL('/explore/ar?model=' + encodeURIComponent(selectedModel.id), location.origin).href : '';
 
   const handleCopyLink = useCallback(async () => {
-    if (!mobileArUrl || typeof navigator === 'undefined' || !navigator.clipboard) return;
+    if (!mobileArUrl || !navigator.clipboard) { setCopyFailed(true); return; }
     try {
       await navigator.clipboard.writeText(mobileArUrl);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     } catch {
-      // Ignore clipboard denials in restricted iframes
+      setCopyFailed(true);
     }
   }, [mobileArUrl]);
 
   return (
-    <div className={`w-full bg-surface/65 border border-line rounded-3xl p-4 sm:p-6 shadow-2xl space-y-5 font-sans text-ink glass-strong relative overflow-hidden ${className}`}>
+    <div id="ar-room" style={{ scrollMarginTop: 80 }} className={`w-full min-w-0 bg-surface/65 border border-line rounded-3xl p-4 sm:p-6 shadow-2xl space-y-5 font-sans text-ink glass-strong relative overflow-hidden ${className}`}>
       {/* Background Ambient Glows */}
       <div className="absolute -top-32 -right-32 w-72 h-72 bg-cyan-600/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-32 -left-32 w-72 h-72 bg-purple-600/10 rounded-full blur-3xl pointer-events-none" />
@@ -407,7 +420,7 @@ export function ArModelViewer({
                 ? 'ඔබේ දුරකථන කැමරාව භාවිතා කර සැබෑ ප්‍රමාණයේ නාසා අභ්‍යවකාශ යානා ඔබේ ගෙබිම හෝ මේසය මත තබා නිරීක්ෂණය කරන්න.'
                 : lang === 'ta'
                 ? 'உங்கள் தொலைபேசி கேமரா மூலம் நாசா விண்கலங்களை உங்கள் அறையின் தரையில் அல்லது மேசையில் நேரில் வைத்துப் பாருங்கள்.'
-                : 'Use your phone camera to place real-scale 3D NASA spacecraft right on your floor or desk.'}
+                : 'Use your phone camera to place scaled spacecraft models right on your floor or desk.'}
             </p>
           </div>
         </div>
@@ -416,7 +429,9 @@ export function ArModelViewer({
         <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
-            onClick={() => setShowQrModal((prev) => !prev)}
+            hidden={!mobileArUrl}
+            style={!mobileArUrl ? {display: 'none'} : undefined}
+            onClick={() => setShowQrModal(true)}
             className="px-3.5 py-2.5 rounded-[10px] bg-surface-2/80 border border-cyan-500/35 hover:border-cyan-400 text-cyan-200 hover:text-white font-mono text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-sm"
             title="Scan QR Code to open AR on your Phone or Tablet"
           >
@@ -428,130 +443,29 @@ export function ArModelViewer({
 
           <button
             type="button"
+            disabled={!ready}
+            hidden={viewerLoadError || hasModelError}
+            style={viewerLoadError || hasModelError ? {display: 'none'} : undefined}
             onClick={handleTriggerAR}
             className="px-4 py-2.5 rounded-[10px] bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-mono text-xs font-bold transition shadow-lg shadow-cyan-900/40 flex items-center gap-2 cursor-pointer active:scale-95 transform"
             title="Launch Augmented Reality camera mode"
           >
             <Smartphone className="w-4 h-4 text-cyan-200" />
-            <span>
-              {lang === 'si' ? 'AR කැමරාව ආරම්භ කරන්න' : lang === 'ta' ? 'AR கேமராவைத் தொடங்கு' : 'Launch AR Camera'}
-            </span>
+            <span>{!ready ? say('Loading model…','ආකෘතිය පූරණය වෙමින්…','மாதிரி ஏற்றப்படுகிறது…')
+              : isArSupported ? say('Launch AR Camera','AR කැමරාව ආරම්භ කරන්න','AR கேமராவைத் தொடங்கு')
+              : say('AR options','AR විකල්ප','AR விருப்பங்கள்')}</span>
           </button>
         </div>
       </div>
 
-      {/* Clear 2-Step Phone vs Computer Guide */}
-      <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-        <div className="rounded-xl border border-cyan-500/25 bg-abyss/60 p-3 flex items-start gap-2.5">
-          <Smartphone className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
-          <div>
-            <p className="font-bold text-white">
-              {lang === 'si'
-                ? 'ජංගම දුරකථනයකින් නම්:'
-                : lang === 'ta'
-                ? 'தொலைபேசி / டேப்லெட்டில்:'
-                : 'Using a Phone or Tablet?'}
-            </p>
-            <p className="text-ink-3 mt-0.5 leading-relaxed">
-              {lang === 'si'
-                ? 'යානයක් තෝරා "AR කැමරාව ආරම්භ කරන්න" ඔබා, කැමරාව බිම වෙත යොමු කරන්න.'
-                : lang === 'ta'
-                ? 'விண்கலத்தைத் தேர்ந்தெடுத்து "AR கேமராவைத் தொடங்கு" என்பதைத் தட்டி தரையை நோக்கிப் பிடியுங்கள்.'
-                : 'Pick a spacecraft below, tap "Launch AR Camera", and point your camera at a flat floor.'}
-            </p>
-          </div>
-        </div>
-        <div className="rounded-xl border border-indigo-400/25 bg-abyss/60 p-3 flex items-start gap-2.5">
-          <QrCode className="w-4 h-4 text-indigo-300 shrink-0 mt-0.5" />
-          <div>
-            <p className="font-bold text-white">
-              {lang === 'si'
-                ? 'පරිගණකයකින් (Laptop / PC) නම්:'
-                : lang === 'ta'
-                ? 'கணினி / மடிக்கணினியில்:'
-                : 'Using a Laptop or Desktop?'}
-            </p>
-            <p className="text-ink-3 mt-0.5 leading-relaxed">
-              {lang === 'si'
-                ? 'පහත 3D ආකෘතිය මවුසයෙන් කරකවා බලන්න — නැතහොත් "දුරකථන QR කේතය" ස්කෑන් කර දුරකථනයෙන් AR බලන්න!'
-                : lang === 'ta'
-                ? 'கீழே 3D மாதிரியை மவுஸால் சுழற்றுங்கள் — அல்லது "தொலைபேசி QR குறியீடு" மூலம் போனில் AR காணுங்கள்!'
-                : 'Spin the 3D preview right here with your mouse — or click "Phone QR Code" to open AR on your phone!'}
-            </p>
-          </div>
-        </div>
-      </div>
+      {arFailed && <p role="status" className="text-sm text-ink-2">{say(
+        'AR is unavailable here. Open this model in Safari on iOS or Chrome on a compatible Android phone. You can keep using the 3D viewer.',
+        'මෙහි AR විවෘත කළ නොහැක. සුදුසු දුරකථනයක Safari හෝ Chrome භාවිත කරන්න. මෙතැන 3D දර්ශනය දිගටම බලන්න පුළුවන්.',
+        'இங்கே AR கிடைக்கவில்லை. இணக்கமான தொலைபேசியில் Safari அல்லது Chrome பயன்படுத்தவும். இங்கே 3D காட்சியைத் தொடரலாம்.'
+      )}</p>}
 
-      {/* Model Selection Tabs & Optional Advanced Custom GLB Input */}
-      <div className="relative z-10 space-y-3">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 select-none scrollbar-none flex-1">
-            <span className="text-[10.5px] font-mono text-ink-3 uppercase tracking-wider shrink-0 flex items-center gap-1 pl-1">
-              <Box className="w-3.5 h-3.5 text-cyan-400" />
-              {lang === 'si' ? 'යානය තෝරන්න:' : lang === 'ta' ? 'விண்கலத்தைத் தேர்ந்தெடு:' : 'Choose Spacecraft:'}
-            </span>
-
-            {DEFAULT_AR_MODELS.map((m) => {
-              const isSelected = !isCustomActive && selectedModel.id === m.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => handleSelectCatalogModel(m)}
-                  className={`px-3 py-1.5 rounded-[10px] border text-xs font-semibold transition whitespace-nowrap cursor-pointer flex items-center gap-1.5 shadow-sm ${
-                    isSelected
-                      ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200 font-bold'
-                      : 'bg-surface-2/70 border-line text-ink-2 hover:text-ink hover:border-line-strong'
-                  }`}
-                >
-                  <span>{getModelTitle(m)}</span>
-                  {isSelected && <Check className="w-3.5 h-3.5 text-cyan-400" />}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Collapsible Custom URL Input Bar (keeps interface clean for beginners while preserving custom GLB support) */}
-        <details className="rounded-xl border border-line/80 bg-abyss/40 px-3.5 py-2 text-xs">
-          <summary className="cursor-pointer select-none font-mono text-[11px] text-ink-3 hover:text-ink-2">
-            {lang === 'si'
-              ? 'උසස් සැකසුම්: ඔබගේම 3D ගොනු සබැඳියක් (.glb / .gltf) ඇතුළත් කරන්න'
-              : lang === 'ta'
-              ? 'மேம்பட்ட விருப்பம்: சொந்த 3D மாதிரி இணைப்பை (.glb / .gltf) ஏற்றவும்'
-              : 'Advanced: Test your own 3D model link (.glb / .gltf)'}
-          </summary>
-          <form onSubmit={handleApplyCustomUrl} className="mt-2.5 space-y-1.5 w-full text-xs font-mono">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <input
-                  type="text"
-                  value={customSrc}
-                  onChange={(e) => {
-                    setCustomSrc(e.target.value);
-                    if (customUrlError) setCustomUrlError('');
-                  }}
-                  aria-label="Custom GLB or GLTF model URL"
-                  placeholder="Paste any https:// or /models/... .glb or .gltf URL to project in AR"
-                  className="w-full pl-3.5 pr-3 py-2 rounded-[10px] bg-abyss/70 border border-line focus:border-cyan-400 text-white placeholder-slate-500 text-xs font-mono focus:outline-none transition shadow-inner"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={!customSrc.trim()}
-                className="px-3.5 py-2 rounded-[10px] bg-surface-2 border border-line hover:border-cyan-400 text-cyan-300 font-bold disabled:opacity-40 transition cursor-pointer disabled:cursor-not-allowed shrink-0"
-              >
-                Load Custom GLB
-              </button>
-            </div>
-            {customUrlError && (
-              <p className="text-[11px] text-critical font-mono" role="alert">
-                {customUrlError}
-              </p>
-            )}
-          </form>
-        </details>
-      </div>
+      {memoizedIosSrc && typeof document !== 'undefined' && document.createElement('a').relList?.supports?.('ar') &&
+        <a rel="ar" className="lg-btn" href={memoizedIosSrc}><img alt="Quick Look" width="28" height="28" src="/brand/nova-mark.svg" /> Quick Look · {getModelTitle(selectedModel)}</a>}
 
       {/* 3D WebGL / WebXR Viewport */}
       <div className="relative w-full h-[380px] sm:h-[480px] rounded-[14px] overflow-hidden border border-line/90 bg-gradient-to-b from-[#020617] via-[#070e28] to-[#020617] select-none shadow-2xl flex items-center justify-center">
@@ -611,6 +525,9 @@ export function ArModelViewer({
           </div>
         ) : (
           <StableModelViewerCanvas
+            key={memoizedSrc}
+            onReady={onReady}
+            onArStatus={onArStatus}
             viewerRef={modelViewerRef}
             src={memoizedSrc}
             iosSrc={memoizedIosSrc}
@@ -630,20 +547,20 @@ export function ArModelViewer({
         <div className="absolute top-4 left-4 z-10 flex items-center gap-2 flex-wrap pointer-events-none">
           <span
             className={`px-2.5 py-1 rounded-[10px] bg-abyss/70 border border-line text-[10px] font-mono glass flex items-center gap-1.5 shadow-md ${
-              isArSupported ? 'text-cyan-300' : 'text-ink-3'
+              ready && isArSupported ? 'text-cyan-300' : 'text-ink-3'
             }`}
           >
             <span
               className={`w-2 h-2 rounded-full ${
-                isArSupported ? 'bg-emerald-400 animate-ping' : 'bg-ink-4'
+                ready && isArSupported ? 'bg-emerald-400 animate-ping' : 'bg-ink-4'
               }`}
             />
-            {isArSupported
+            {ready && isArSupported
               ? lang === 'si'
-                ? 'WEBXR සූදානම්'
+                ? 'AR සූදානම්'
                 : lang === 'ta'
-                ? 'WEBXR தயார்'
-                : 'WEBXR READY'
+                ? 'AR தயார்'
+                : 'AR READY'
               : lang === 'si'
               ? '3D දර්ශකය'
               : lang === 'ta'
@@ -655,8 +572,8 @@ export function ArModelViewer({
           </span>
         </div>
 
-        {/* Quick Toolbar on Bottom Left (accessible aria-labels on icon-only controls) */}
-        <div className="absolute bottom-4 left-4 z-10 flex items-center gap-1.5 bg-abyss/70 border border-line rounded-[10px] p-1 glass">
+        {/* Camera controls operate only on a loaded model. */}
+        <div style={!ready ? {display: "none"} : undefined} className="absolute bottom-4 left-4 z-10 flex items-center gap-1.5 bg-abyss/70 border border-line rounded-[10px] p-1 glass">
           <button
             type="button"
             onClick={() => setIsRotating((prev) => !prev)}
@@ -694,6 +611,121 @@ export function ArModelViewer({
         </div>
       </div>
 
+      {/* Model Selection Tabs & Optional Advanced Custom GLB Input */}
+      <div className="relative z-10 space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 pb-1 select-none flex-1">
+            <span className="text-[10.5px] font-mono text-ink-3 uppercase tracking-wider shrink-0 flex items-center gap-1 pl-1">
+              <Box className="w-3.5 h-3.5 text-cyan-400" />
+              {lang === 'si' ? 'යානය තෝරන්න:' : lang === 'ta' ? 'விண்கலத்தைத் தேர்ந்தெடு:' : 'Choose Spacecraft:'}
+            </span>
+
+            {DEFAULT_AR_MODELS.map((m) => {
+              const isSelected = !isCustomActive && selectedModel.id === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => handleSelectCatalogModel(m)}
+                  aria-pressed={isSelected}
+                  data-spacecraft={m.id}
+                  className={`px-3 py-1.5 rounded-[10px] border text-xs font-semibold transition max-w-full cursor-pointer flex items-center gap-1.5 shadow-sm ${
+                    isSelected
+                      ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200 font-bold'
+                      : 'bg-surface-2/70 border-line text-ink-2 hover:text-ink hover:border-line-strong'
+                  }`}
+                >
+                  <span>{getModelTitle(m)}</span>
+                  {isSelected && <Check className="w-3.5 h-3.5 text-cyan-400" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Collapsible Custom URL Input Bar (keeps interface clean for beginners while preserving custom GLB support) */}
+        <details className="rounded-xl border border-line/80 bg-abyss/40 px-3.5 py-2 text-xs">
+          <summary className="cursor-pointer select-none font-mono text-[11px] text-ink-3 hover:text-ink-2">
+            {lang === 'si'
+              ? 'උසස් සැකසුම්: ඔබගේම 3D ගොනු සබැඳියක් (.glb / .gltf) ඇතුළත් කරන්න'
+              : lang === 'ta'
+              ? 'மேம்பட்ட விருப்பம்: சொந்த 3D மாதிரி இணைப்பை (.glb / .gltf) ஏற்றவும்'
+              : 'Advanced: Test your own 3D model link (.glb / .gltf)'}
+          </summary>
+          <form onSubmit={handleApplyCustomUrl} className="mt-2.5 space-y-1.5 w-full text-xs font-mono">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <input
+                  type="text"
+                  value={customSrc}
+                  onChange={(e) => {
+                    setCustomSrc(e.target.value);
+                    if (customUrlError) setCustomUrlError('');
+                  }}
+                  aria-label="Custom GLB or GLTF model URL"
+                  placeholder="Paste any https:// or /models/... .glb or .gltf URL to project in AR"
+                  className="w-full pl-3.5 pr-3 py-2 rounded-[10px] bg-abyss/70 border border-line focus:border-cyan-400 text-white placeholder-slate-500 text-xs font-mono focus:outline-none transition shadow-inner"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={!customSrc.trim()}
+                className="px-3.5 py-2 rounded-[10px] bg-surface-2 border border-line hover:border-cyan-400 text-cyan-300 font-bold disabled:opacity-40 transition cursor-pointer disabled:cursor-not-allowed shrink-0"
+              >
+                Load Custom GLB
+              </button>
+            </div>
+            {customUrlError && (
+              <p className="text-[11px] text-critical font-mono" role="alert">
+                {customUrlError}
+              </p>
+            )}
+          </form>
+        </details>
+      </div>
+
+      {/* Clear 2-Step Phone vs Computer Guide */}
+      <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+        <div className="rounded-xl border border-cyan-500/25 bg-abyss/60 p-3 flex items-start gap-2.5">
+          <Smartphone className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-bold text-white">
+              {lang === 'si'
+                ? 'ජංගම දුරකථනයකින් නම්:'
+                : lang === 'ta'
+                ? 'தொலைபேசி / டேப்லெட்டில்:'
+                : 'Using a Phone or Tablet?'}
+            </p>
+            <p className="text-ink-3 mt-0.5 leading-relaxed">
+              {lang === 'si'
+                ? 'යානයක් තෝරා "AR කැමරාව ආරම්භ කරන්න" ඔබා, කැමරාව බිම වෙත යොමු කරන්න.'
+                : lang === 'ta'
+                ? 'விண்கலத்தைத் தேர்ந்தெடுத்து "AR கேமராவைத் தொடங்கு" என்பதைத் தட்டி தரையை நோக்கிப் பிடியுங்கள்.'
+                : 'Pick a spacecraft and tap "Launch AR Camera", and point your camera at a flat floor.'}
+            </p>
+          </div>
+        </div>
+        <div className="rounded-xl border border-indigo-400/25 bg-abyss/60 p-3 flex items-start gap-2.5">
+          <QrCode className="w-4 h-4 text-indigo-300 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-bold text-white">
+              {lang === 'si'
+                ? 'පරිගණකයකින් (Laptop / PC) නම්:'
+                : lang === 'ta'
+                ? 'கணினி / மடிக்கணினியில்:'
+                : 'Using a Laptop or Desktop?'}
+            </p>
+            <p className="text-ink-3 mt-0.5 leading-relaxed">
+              {lang === 'si'
+                ? 'පහත 3D ආකෘතිය මවුසයෙන් කරකවා බලන්න — නැතහොත් "දුරකථන QR කේතය" ස්කෑන් කර දුරකථනයෙන් AR බලන්න!'
+                : lang === 'ta'
+                ? 'கீழே 3D மாதிரியை மவுஸால் சுழற்றுங்கள் — அல்லது "தொலைபேசி QR குறியீடு" மூலம் போனில் AR காணுங்கள்!'
+                : 'Spin the 3D preview right here with your mouse — or click "Phone QR Code" to open AR on your phone!'}
+            </p>
+          </div>
+        </div>
+      </div>
+
       {/* Model Summary & Plain-Language Specs */}
       <div className="relative z-10 p-4 rounded-[14px] bg-abyss/60 border border-line flex items-center justify-between gap-4 flex-wrap">
         <div className="space-y-1">
@@ -712,7 +744,7 @@ export function ArModelViewer({
           </h4>
           <p className="text-xs text-ink-3 font-sans max-w-2xl leading-relaxed">
             {isCustomActive
-              ? `Rendering custom 3D model from: ${customSrc}`
+              ? `Rendering custom 3D model from: ${activeUrl}`
               : lang === 'si'
               ? selectedModel.descSi || selectedModel.desc
               : lang === 'ta'
@@ -755,7 +787,7 @@ export function ArModelViewer({
         open={showQrModal}
         onClose={() => setShowQrModal(false)}
         size="sm"
-        title="Scan with Smartphone Camera"
+        title={say('Open on your phone','දුරකථනයෙන් විවෘත කරන්න','தொலைபேசியில் திறக்கவும்')}
         description="iOS Quick Look · Android Scene Viewer · WebXR"
         closeLabel={a11yLabel('close', lang)}
         icon={
@@ -766,29 +798,12 @@ export function ArModelViewer({
       >
         <div className="space-y-4 overflow-y-auto p-5 text-center">
           <p className="font-mono text-xs leading-relaxed text-ink-3">
-            Point your iPhone (iOS Quick Look) or Android (Scene Viewer / WebXR) camera at this QR code to view the 3D model in your physical room:
+            {getModelTitle(selectedModel)} · {say('Scan to open this model on your phone.', 'දුරකථනයෙන් මෙම ආකෘතිය විවෘත කිරීමට ස්කෑන් කරන්න.', 'தொலைபேசியில் இந்த மாதிரியைத் திறக்க ஸ்கேன் செய்யுங்கள்.')}
           </p>
-
-          {qrImageFailed ? (
-            <div className="mx-auto inline-block w-56 rounded-[14px] bg-white p-4 shadow-2xl">
-              <p className="break-all font-mono text-[11px] leading-relaxed text-slate-700">
-                {mobileArUrl}
-              </p>
-              <p className="mt-2 font-mono text-[10px] text-slate-500">
-                Open this address on your phone to launch the AR viewer.
-              </p>
-            </div>
-          ) : (
-            <div className="mx-auto inline-block rounded-[14px] bg-white p-4 shadow-2xl">
-              <img
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(mobileArUrl)}`}
-                alt="Mobile AR Projector QR Code"
-                className="block h-48 w-48"
-                onError={() => setQrImageFailed(true)}
-              />
-            </div>
-          )}
-
+          {mobileArUrl && <div className="mx-auto inline-block rounded-xl bg-white p-2">
+            <QRCodeSVG value={mobileArUrl} marginSize={4} size={196} title={getModelTitle(selectedModel)} />
+          </div>}
+          {copyFailed && <input aria-label="AR URL" readOnly value={mobileArUrl} onFocus={e => e.target.select()} className="w-full text-ink bg-surface" />}
           <div className="flex items-center justify-center">
             <button
               type="button"
@@ -801,7 +816,7 @@ export function ArModelViewer({
           </div>
 
           <p className="font-mono text-[11px] text-cyan-300">
-            No app download required • Uses native browser WebXR
+            {say('Room placement requires a supported device.', 'කාමරයේ තැබීමට AR සහාය ඇති උපාංගයක් අවශ්‍යයි.', 'அறையில் வைக்க AR ஆதரவுள்ள சாதனம் தேவை.')}
           </p>
         </div>
       </GlassModal>

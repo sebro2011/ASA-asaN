@@ -7,7 +7,7 @@ export const spaceShortsSi = {
     ...scienceFeedSi,
     ssEyebrow: 'වීඩියෝ එකතුව',
     ssTitle: 'CosmoVision',
-    ssDescription: 'YouTube හි විවිධ නාලිකාවලින් තාරකා විද්‍යා වීඩියෝ සහ කෙටි වීඩියෝ.',
+    ssDescription: 'NASA කෙටි වීඩියෝ මෙතැනින් බලන්න. YouTube වෙතින් දිගු තාරකා විද්‍යා වීඩියෝ සොයන්න.',
     ssIntroLabel: 'විශ්වයට ඔබේ කවුළුව',
     ssIntroTitle: 'කුතුහලයෙන් සිටින්න.\nතවත් සමීපව බලන්න.',
     ssIntroBody: 'YouTube නාලිකා රැසක කෙටි සොයාගැනීම් සහ ගැඹුරු විශ්ව කථා හරහා තාරකා විද්‍යාව ගවේෂණය කරන්න.',

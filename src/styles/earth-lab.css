@@ -368,3 +368,24 @@
 @media (max-width: 800px) { .earth-guide-options { grid-template-columns: 1fr; } .earth-guide-option { min-height: 0; } }
 @media (max-width: 480px) { .earth-guide-stats { grid-template-columns: 1fr; } .earth-guide-stat { grid-template-columns: 1fr auto; } .earth-guide-stat small { grid-column: 1 / -1; } }
 @media (prefers-reduced-motion: reduce) { .earth-guide-option { transition: none; } .earth-guide-option:hover { transform: none; } }
+
+.clim {border:1px solid #aac6fa38;border-radius:20px;background:linear-gradient(150deg,#172b48c9,#0c1630ee);padding:clamp(15px,2vw,28px);color:#f0f5ff}
+.clim-head,.clim-options,.clim-head>div:last-child,.clim-head a,.clim-head h3 {display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.clim-head {justify-content:space-between}
+.clim-head small {font:11px var(--font-mono);color:#87d6fc;letter-spacing:.05em}
+.clim-head h3 {font-size:clamp(18px,2vw,26px);font-weight:560;line-height:1.35;margin-top:5px}
+.clim-options {margin:18px 0 8px}
+.clim button,.clim a,.clim select {border-radius:12px;padding:9px 13px;font-size:13px;background:#1c2a49;cursor:pointer;border:1px solid #b4cfff33;color:inherit}
+.clim [aria-pressed=true],.clim button:hover,.clim a:hover {background:#243f61;border-color:#99dafa}
+.clim :focus-visible {outline:2px solid #aae5ff;outline-offset:2px}
+.clim p,.clim dt {font-size:12px;color:#bbcce4;line-height:1.6}
+.clim-grid {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;margin:18px 0}
+.clim-grid button {display:grid;align-items:center;padding:10px 1px;gap:5px;font-variant-numeric:tabular-nums;font-size:12px;min-width:0}
+.clim-grid span {color:#cde3ff;overflow-wrap:anywhere}
+.clim-grid i {display:block;position:relative;height:94px;background:linear-gradient(transparent 49%,#d4e5ff66 49%,#d4e5ff66 51%,transparent 51%)}
+.clim-grid b {position:absolute;left:33%;width:34%;border-radius:3px}
+.clim dl {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.clim dl>div {border-radius:11px;padding:12px;background:#0a152d9e}
+.clim dd {font-size:clamp(15px,1.45vw,21px);font-weight:550;font-variant-numeric:tabular-nums}
+@media(max-width:900px){.clim-grid {grid-template-columns:repeat(6,minmax(0,1fr))}.clim-grid i{height:54px}}
+@media(max-width:520px){.clim-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.clim dl{grid-template-columns:1fr}.clim dl>div{display:flex;gap:8px;align-items:center;justify-content:space-between}.clim-options{gap:5px}.clim-options button{padding:7px 10px;font-size:12px}.clim-grid button{font-size:11px}}

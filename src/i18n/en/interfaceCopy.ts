@@ -44,6 +44,9 @@ export const interfaceCopyEn: Copy = {
   viewAll: 'View all',
 
   /* hero */
+  orb_auroraPrompt: "What causes the northern lights?",
+  orb_webbPrompt: "How does Webb see early galaxies?",
+  orb_climatePrompt: "How does the greenhouse effect work?",
   orb_moonTitle: "Our nearest",
   orb_moonAccent: "neighbour.",
   orb_moonBody: "Trace the path from Apollo to Artemis and see how the Moon changes shape in our sky.",
