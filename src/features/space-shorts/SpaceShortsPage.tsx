@@ -4,6 +4,7 @@ import {
   ArrowDown, ArrowRight, ArrowUp, BadgeCheck, ChevronLeft, ChevronRight, Clapperboard,
   ExternalLink, Film, Globe2, Info, Play, Search, Users, X
 } from 'lucide-react';
+import ScienceReels from './ScienceReels';
 import YouTubePlayer from './YouTubePlayer';
 import { CommunityActions, ReportButton, useCommunity } from './CommunityTools';
 import type { SpaceVideo, SpaceVideoCategory, SpaceVideoResponse } from './types';
@@ -287,7 +288,7 @@ function VideoCard({ video, onSelect }: { video: SpaceVideo; onSelect: () => voi
 
 export default function SpaceShortsPage() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<FeedTab>(() => window.location.pathname === '/space-shorts' ? 'shorts' : 'all');
+  const [tab, setTab] = useState<FeedTab>(() => window.location.pathname === '/space-shorts' || new URLSearchParams(location.search).has('clip') || new URLSearchParams(location.search).get('view') === 'shorts' ? 'shorts' : 'all');
   const [category, setCategory] = useState<SpaceVideoCategory>('all');
   const [communitySort, setCommunitySort] = useState<CommunitySort>('newest');
   const [draft, setDraft] = useState(''); const [query, setQuery] = useState('');
@@ -302,6 +303,8 @@ export default function SpaceShortsPage() {
   const galleryPlayer = useRef<HTMLDivElement>(null);
   const shortPanel = useRef<HTMLDivElement>(null);
   const community = useCommunity();
+  const externalPlayer = !!selected || shortPlayerOpen;
+  const showReels = (tab === 'all' || tab === 'shorts') && !externalPlayer;
 
   useEffect(() => {
     request.current?.abort();
@@ -351,7 +354,17 @@ export default function SpaceShortsPage() {
     { id: 'all', key: 'sfAllVideos', Icon: Film }, { id: 'shorts', key: 'sfSpaceShorts', Icon: Clapperboard },
     { id: 'nasa', key: 'sfNasaVideos', Icon: Globe2 }, { id: 'community', key: 'sfCommunityVideos', Icon: Users }
   ];
-  const chooseTab = (next: FeedTab) => { setSelected(null); setShortPlayerOpen(false); setTab(next); };
+  const chooseTab = (next: FeedTab) => {
+    setSelected(null);
+    setShortPlayerOpen(false);
+    setTab(next);
+    const url = new URL(location.href);
+    if (next !== 'shorts') url.searchParams.delete('clip');
+    if (next === 'shorts') url.searchParams.set('view', 'shorts');
+    else url.searchParams.delete('view');
+    history.replaceState(history.state, '', url);
+    if (next === 'shorts') window.scrollTo({top: 0});
+  };
   const tabKeyDown = (event: React.KeyboardEvent, position: number) => {
     let next = position;
     if (event.key === 'ArrowRight') next = (position + 1) % tabs.length;
@@ -367,20 +380,12 @@ export default function SpaceShortsPage() {
   const related = selected ? items.filter((item) => item.id !== selected.id).slice(0, 3) : [];
   const scrollToShort = () => {
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    shortPanel.current?.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    window.requestAnimationFrame(() => shortPanel.current?.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' }));
   };
   return (
     <div className="space-shorts" data-no-swipe>
-      <section className="ss-hero" aria-labelledby="ss-intro-heading">
-        <div className="ss-hero-content">
-          <p className="ss-hero-eyebrow"><span className="ss-status-dot" /> {t('ssIntroLabel')}</p>
-          <h2 id="ss-intro-heading">{t('ssIntroTitle')}</h2>
-          <p className="ss-hero-description">{t('ssIntroBody')}</p>
-          <p className="ss-hero-foot"><span /> {t('ssIntroNote')}</p>
-        </div>
-        <span className="ss-image-credit">{t('ssArtCredit')}</span>
-      </section>
-      <CommunityActions community={community} reportVideo={reportVideo} clearReport={() => setReportVideo(null)} onUpdated={() => { if (tab === 'all' || tab === 'community') setRetry((value) => value + 1); }} />
+      <h1 className="sr-only">{t('ssTitle')}</h1>
+      {showReels && <ScienceReels key={category + ':' + query} category={category} query={query} />}
       <div className="ss-discovery-controls">
         <div className="ss-toolbar">
           <div className="ss-mode-switch" role="tablist" aria-label={t('ssModeLabel')}>
@@ -404,6 +409,7 @@ export default function SpaceShortsPage() {
           </select>
         </div>}
       </div>
+      <CommunityActions community={community} reportVideo={reportVideo} clearReport={() => setReportVideo(null)} onUpdated={() => { if (tab === 'all' || tab === 'community') setRetry((value) => value + 1); }} />
       <section id="ss-results-panel" role="tabpanel" className="ss-results" aria-labelledby={`ss-tab-${tab}`} aria-busy={loading || loadingMore}>
         <div className="ss-section-heading">
           <div><p className="ss-section-eyebrow">{tab === 'shorts' ? t('ssFeed') : t('ssBrowse')}</p><h2 id="ss-section-title">{t(heading)}</h2></div>

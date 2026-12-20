@@ -41,7 +41,11 @@ test('Earth guide navigation, imagery categories and location-specific loading',
     assert.match(document.querySelector('.earth-guide-place').textContent, /Colombo/);
     await act(async () => { respond(powerRequests[1], 19); await tick(); });
     assert.match(document.querySelector('.earth-guide-stats').textContent, /19\.0 °C/);
-    const select = document.querySelector('select');
+    assert.equal(document.querySelector('.clim select').value, '2020');
+    assert.equal(document.querySelectorAll('.clim-grid button').length, 12);
+    assert.match(document.querySelector('.clim dl').textContent, /19 °C/);
+    assert.equal(document.querySelector('.clim a').download, 'NASA-POWER-T2M-2020.csv');
+    const select = document.getElementById('earth-gibs-layer');
     const before = select.value;
     const { GIBS_LAYERS } = await import('../src/lib/earth/gibsCatalog.ts');
     const initial = GIBS_LAYERS.find(x => x.id === before);

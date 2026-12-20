@@ -193,8 +193,18 @@ const LAB_COPY = {
 } as const;
 
 export const Space3DViewer: React.FC<Space3DViewerProps> = React.memo(({ lang }) => {
-  const [labMode, setLabMode] = useState<LabMode>('planets');
-  const [showGuide, setShowGuide] = useState<boolean>(true);
+  const directAR = typeof location !== 'undefined' && location.pathname.replace(/\/$/, '') === '/explore/ar';
+  const [labMode, setLabMode] = useState<LabMode>(directAR ? 'ar' : 'planets');
+  const [showGuide, setShowGuide] = useState<boolean>(!directAR);
+  const changeMode = (next: LabMode, modelId?: string) => {
+    setLabMode(next);
+    if (typeof location === 'undefined' || !location.pathname.startsWith('/explore/')) return;
+    const url = new URL(location.href);
+    url.pathname = next === 'ar' ? '/explore/ar' : '/explore/3d';
+    if (next !== 'ar') url.searchParams.delete('model');
+    else if (modelId) url.searchParams.set('model', modelId);
+    window.history.replaceState(window.history.state, '', url);
+  };
 
   const {
     isOptimizedModeActive,
@@ -296,7 +306,7 @@ export const Space3DViewer: React.FC<Space3DViewerProps> = React.memo(({ lang })
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setLabMode(mode.id)}
+                onClick={() => changeMode(mode.id)}
                 className={`group flex flex-col items-start gap-2 rounded-2xl border p-4 text-left transition cursor-pointer ${
                   active
                     ? 'border-cyan-400/75 bg-gradient-to-br from-cyan-500/20 via-sky-500/10 to-blue-600/20 shadow-lg shadow-cyan-950/50'
@@ -371,7 +381,7 @@ export const Space3DViewer: React.FC<Space3DViewerProps> = React.memo(({ lang })
             <LightweightEarthFallback lang={lang} hardwareReason={reason} cores={cores} memoryGB={memoryGB} onLaunchFull3D={() => setUserMode('high')} />
           }
         >
-          <SpacecraftViewer lang={lang} onOpenArRoom={() => setLabMode('ar')} />
+          <SpacecraftViewer lang={lang} onOpenArRoom={modelId => changeMode('ar', modelId)} />
         </ErrorBoundary>
       ) : isOptimizedModeActive ? (
         <LightweightEarthFallback

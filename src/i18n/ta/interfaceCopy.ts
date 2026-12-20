@@ -41,6 +41,9 @@ export const interfaceCopyTa: Copy = {
   close: 'மூடு',
   viewAll: 'அனைத்தையும் பார்க்க',
 
+  orb_auroraPrompt: "துருவ ஒளி ஏன் தோன்றுகிறது?",
+  orb_webbPrompt: "ஜேம்ஸ் வெப் தொலைநோக்கி எப்படிச் செயல்படுகிறது?",
+  orb_climatePrompt: "புவி வெப்பமடைதல் எப்படி நிகழ்கிறது?",
   orb_moonTitle: "நம் அருகிலுள்ள",
   orb_moonAccent: "துணைக்கோள்.",
   orb_moonBody: "அப்பல்லோ முதல் ஆர்ட்டெமிஸ் வரையான பயணங்களையும் நிலவின் பிறை மாற்றங்களையும் அறியுங்கள்.",

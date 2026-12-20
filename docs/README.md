@@ -14,6 +14,7 @@ older phase reports are kept for provenance and are marked at the top of the fil
 | [`COSMORA_ROADMAP.md`](COSMORA_ROADMAP.md) | Audit of the current platform, the defects found, and the phased plan for the COSMORA redesign |
 | [`TEST_RESULTS.md`](TEST_RESULTS.md) | What was actually run, and what it proves |
 | [`API_STATUS_REPORT.md`](API_STATUS_REPORT.md) | Every route: source, cache, failure mode, live status |
+| [CosmoVision media credits](SCIENCE_MEDIA.md) | NASA source clips, creators and edits |
 | [`DEVELOPMENT_CHANGELOG.md`](DEVELOPMENT_CHANGELOG.md) | Dated changes with their verification |
 
 ## COSMORA V3 (in progress)

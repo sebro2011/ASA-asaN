@@ -63,6 +63,7 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
   const mountRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YouTubePlayerInstance | null>(null);
 
+  const [standard, setStandard] = useState(false);
   const [status, setStatus] = useState<PlayerStatus>('loading');
   const [attempt, setAttempt] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -118,6 +119,7 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
 
   /* ------------------------------------------------------------------- engine mount */
   useEffect(() => {
+    if (standard) return;
     let cancelled = false;
     let readyTimer: number | undefined;
     let instance: YouTubePlayerInstance | null = null;
@@ -161,6 +163,10 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
               if (cancelled) return;
               clearTimeout(readyTimer);
               playerRef.current = event.target;
+              // Optional volume or caption APIs can throw on touch devices.
+              // Start playback independently while the embed is ready.
+              try { event.target.mute(); } catch { /* muted in playerVars */ }
+              try { event.target.playVideo(); } catch { setPlaying(false); }
               try {
                 setVolume(Math.round(event.target.getVolume()));
                 setMuted(event.target.isMuted());
@@ -184,8 +190,6 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
                 // treating the state as unknown instead of claiming captions are off.
                 setCaptionStateKnown(captionOptions !== undefined);
                 if (captionOptions !== undefined) setCaptionsOn(readActiveCaptionCode(captionOptions) !== null);
-                event.target.mute();
-                event.target.playVideo();
               } catch {
                 /* player surfaced but answered badly — the poll will retry reads */
               }
@@ -204,6 +208,7 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
                 setPlaying(false);
               }
             },
+            onAutoplayBlocked: () => { if (!cancelled) { setPlaying(false); poke(); } },
             onError: fail
           }
         });
@@ -227,7 +232,7 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
       }
       mountRef.current?.replaceChildren();
     };
-  }, [video.id, attempt, poke]);
+  }, [video.id, attempt, poke, standard]);
 
   /* --------------------------------------------------------- time / state polling */
   useEffect(() => {
@@ -530,7 +535,10 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
       onFocusCapture={() => setFocusWithin(true)}
       onBlurCapture={() => setFocusWithin(false)}
     >
-      <div className="cv-engine" ref={mountRef} aria-hidden="true" />
+      {standard ? <iframe className="absolute inset-0 h-full w-full" title={video.title}
+        src={'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(video.id) + '?autoplay=1&mute=1&playsinline=1&rel=0'}
+        referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen />
+        : <div className="cv-engine" ref={mountRef} aria-hidden="true" />}
 
       {status === 'ready' ? (
         <div
@@ -548,7 +556,7 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
         />
       ) : null}
 
-      <div className="cv-top" data-visible={visible ? 'true' : 'false'}>
+      <div className="cv-top" data-compact={standard || status !== 'ready'} data-visible={standard || visible ? 'true' : 'false'}>
         <p className="cv-title" title={video.title}>
           {video.title}
         </p>
@@ -566,7 +574,7 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
         </div>
       ) : null}
 
-      {status === 'error' ? (
+      {!standard && status === 'error' ? (
         <div className="cv-state cv-state-error" role="alert">
           <AlertTriangle size={22} aria-hidden="true" />
           <p>{t('ssPlayerError')}</p>
@@ -574,6 +582,9 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
             <button type="button" className="cv-glass cv-pill" onClick={retry}>
               <RefreshCw size={15} aria-hidden="true" />
               {t('ssTryPlayer')}
+            </button>
+            <button type="button" className="cv-glass cv-pill" onClick={() => setStandard(true)}>
+              {t('cvPlay')} · YouTube
             </button>
             <a className="cv-glass cv-pill" href={watchUrl} target="_blank" rel="noreferrer noopener">
               <ExternalLink size={15} aria-hidden="true" />

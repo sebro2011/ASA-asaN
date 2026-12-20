@@ -184,7 +184,7 @@ const copy = {
 
 export interface SpacecraftViewerProps {
   lang?: SupportedLanguage;
-  onOpenArRoom?: () => void;
+  onOpenArRoom?: (modelId: string) => void;
 }
 
 export default function SpacecraftViewer({ lang = 'en', onOpenArRoom }: SpacecraftViewerProps) {
@@ -558,7 +558,7 @@ export default function SpacecraftViewer({ lang = 'en', onOpenArRoom }: Spacecra
             {onOpenArRoom && (
               <button
                 type="button"
-                onClick={onOpenArRoom}
+                onClick={() => onOpenArRoom(selected.id)}
                 className="inline-flex items-center gap-1.5 rounded-[10px] border border-cyan-400/40 bg-cyan-500/15 px-3 py-2 text-[11.5px] font-semibold text-cyan-200 transition hover:bg-cyan-500/25 cursor-pointer"
               >
                 <QrCode className="h-3.5 w-3.5 text-cyan-300" />

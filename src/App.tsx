@@ -219,7 +219,10 @@ export default function App() {
       navigate('/news', { replace: true });
       return;
     }
-    if (current === '/space-shorts') navigate('/cosmovision', { replace: true });
+    if (current === '/space-shorts') {
+      navigate('/cosmovision', { replace: true });
+      window.history.replaceState(window.history.state, '', '/cosmovision?view=shorts');
+    }
   }, [route.path]);
 
   // COSMORA is the product. It owns `/` and every science

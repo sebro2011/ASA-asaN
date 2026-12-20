@@ -1,3 +1,5 @@
+import { asksForDetail, classifyScience } from '../src/workspace/chat/scienceClassifier.js';
+
 /** Small NASA reference snapshots; retrieval date is not recorded.
  * Each record is a paraphrase of the linked NASA page, not live access.
  */
@@ -20,6 +22,17 @@ export function retrieveNasaReferences(messages, limit = 2) {
   const match = (text) => RECORDS.map((record) => ({ record, score: record.terms.filter((term) => hasTerm(text, term)).length }))
     .filter((item) => item.score > 0).sort((a, b) => b.score - a.score);
   let matches = match(latest);
+  const question = asksForDetail(latest) ? String(users.at(-2)?.content || '') : latest;
+  const topic = classifyScience(question);
+  // Keep established citation IDs for existing entries such as Webb.
+  if (topic && !matches.some(({ record }) => record.url === topic.url)) {
+    matches.unshift({ record: {
+      id: 'nasa_' + topic.id.replaceAll('-', '_'),
+      title: 'NASA Science — ' + topic.title,
+      content: topic.answers[0] + ' ' + topic.detail,
+      url: topic.url,
+    } });
+  }
   // Limited conversational coreference: only a short question with an explicit
   // pronoun can inherit the previous user topic, never arbitrary older evidence.
   if (!matches.length && latest.split(/\s+/u).length <= 8 && /\b(it|its|that|this|they|their|eka|eya|eeka|ehi)\b|එය|එහි|ඒක|அது|அதன்/u.test(latest)) {

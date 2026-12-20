@@ -102,6 +102,9 @@ export default defineConfig(({ mode }) => {
             '**/brand/og-image.png',
             '**/brand/legacy/**',
             'standalone.html',
+            // Safari requests its installation icon online. Keep room for NOVA's
+            // trilingual topic model without dropping route or language files.
+            'apple-touch-icon.png',
             // Duplicate root icon copies already satisfied by brand/icon-192.png & brand/icon-512.png in manifest.json
             'logo.png',
             'pwa-512x512.png',
@@ -308,6 +311,9 @@ export default defineConfig(({ mode }) => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
+        // The default decoder instantiates WASM at import time, even for our
+        // uncompressed GLBs. Use meshoptimizer's JS decoder under the strict CSP.
+        'three/examples/jsm/libs/meshopt_decoder.module.js': path.resolve(__dirname, 'node_modules/meshoptimizer/meshopt_decoder_reference.js'),
         three: path.resolve(__dirname, 'node_modules/three'),
         '@react-three/fiber': path.resolve(__dirname, 'node_modules/@react-three/fiber'),
         '@react-three/drei': path.resolve(__dirname, 'node_modules/@react-three/drei'),

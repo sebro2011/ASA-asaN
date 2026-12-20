@@ -485,7 +485,13 @@ async function startServer() {
 
   if (isProduction && fs.existsSync(indexHtmlPath)) {
     console.log(`[Production] Serving static build assets from: ${distPath}`);
-    app.use(express.static(distPath));
+    app.use(express.static(distPath, {
+      setHeaders(res, file) {
+        // iOS Quick Look needs the USDZ media type. Express 4 otherwise sends
+        // application/octet-stream, which can trigger a download instead.
+        if (path.extname(file).toLowerCase() === '.usdz') res.setHeader('Content-Type', 'model/vnd.usdz+pr');
+      },
+    }));
     app.get('*', (req, res) => {
       res.sendFile(indexHtmlPath);
     });

@@ -1,6 +1,7 @@
 import { createNasaSearch } from './novaNasaSearch.js';
 import { retrieveNasaReferences } from './novaNasaKnowledge.js';
 import { GEMINI_FLASH_MODEL, GEMINI_FLASH_FALLBACKS, GEMINI_DEEP_MODEL, GEMINI_RIGOROUS_MODEL, classifyGeminiRequest, selectGeminiModel } from './geminiRouting.js';
+import { scienceAnswer } from '../src/workspace/chat/scienceClassifier.js';
 import { generateLocalSpaceResponse } from '../src/utils/spaceLocalAiEngine.js';
 import { sanitizeUntrusted } from './life/security.js';
 import { createNovaLocalInference, getNovaLocalInferenceConfig } from './novaLocalInference.js';
@@ -557,7 +558,8 @@ function evidenceCitations(evidence = []) {
   return evidence.map((item) => ({ id: item.id, source: item.source, title: item.title, ...(item.source === 'nasa-reference' ? { url: item.url, reviewedAt: item.reviewedAt } : {}), ...((item.source === 'nasa-live' || item.source === 'nasa-science-live') ? { url: item.url, retrievedAt: item.retrievedAt, createdAt: item.createdAt, stale: item.stale } : {}) }));
 }
 
-function getLocalResponse(query, language, { fallback = false, chain = [], thinking = DEFAULT_THINKING_LEVEL, evidence = [] } = {}) {
+function getLocalResponse(query, language, { previous = '', fallback = false, chain = [], thinking = DEFAULT_THINKING_LEVEL, evidence = [] } = {}) {
+  const answer = evidence.length ? null : scienceAnswer(query, previous, language === 'si' ? 1 : language === 'ta' ? 2 : 0);
   const local = evidence.length ? null : generateLocalSpaceResponse(query, language);
   const newline = String.fromCharCode(10);
   const heading = language === 'si'
@@ -577,7 +579,7 @@ function getLocalResponse(query, language, { fallback = false, chain = [], think
       ? 'குறிப்பு: இது முன்கூட்டியே எழுதப்பட்ட தலைப்புச் சுருக்கம்; சரிபார்க்கப்பட்ட நேரலை பதில் அல்ல.'
       : 'Note: this is a prewritten topic summary, not a verified or live answer.';
   return result(200, {
-    text: retrievedText || `${summaryNote}${newline}${newline}${local.text}`,
+    text: retrievedText || `${summaryNote}${newline}${newline}${answer || local.text}`,
     suggestions: Array.isArray(local?.suggestions) ? local.suggestions : FALLBACK_SUGGESTIONS[language],
     model: 'nasa-local-engine',
     provider: PROVIDER_NAMES.local,
@@ -586,7 +588,7 @@ function getLocalResponse(query, language, { fallback = false, chain = [], think
     fallback,
     sources: evidenceCitations(evidence),
     ...(chain.length ? { fallbackChain: chain } : {}),
-    intent: evidence.length ? 'retrieval' : local.intent,
+    intent: evidence.length ? 'retrieval' : answer && local.intent === 'fallback' ? 'science' : local.intent,
   });
 }
 
@@ -1410,6 +1412,7 @@ export function createNovaChatHandler({
       const localFallback = localResult?.attempted === true || localCode !== 'LOCAL_MODEL_NOT_CONFIGURED';
       return withSearch(getLocalResponse(validated.messages.at(-1).content, validated.language, {
         thinking: validated.thinking,
+        previous: validated.messages.filter(m => m.role === 'user').at(-2)?.content || '',
         fallback: localFallback,
         chain: localFallback
           ? [{ provider: 'Local model runtime', code: localCode, status: localStatus }]

@@ -16,7 +16,8 @@ import {
   type PwaLifecycleState,
 } from '../lib/pwaUpdate';
 
-export default function PwaStatusBanner() {
+export default function PwaStatusBanner({ inline = false }: { inline?: boolean }) {
+  const [offlineDismissed, setOfflineDismissed] = useState(false);
   const { t } = useTranslation();
   const [pwa, setPwa] = useState<PwaLifecycleState>(getPwaLifecycleState);
 
@@ -26,7 +27,10 @@ export default function PwaStatusBanner() {
   }, []);
 
   const showUpdate = pwa.updateAvailable && !pwa.updateDismissed;
-  const showOffline = pwa.isOffline;
+  useEffect(() => {
+    if (!pwa.isOffline) setOfflineDismissed(false);
+  }, [pwa.isOffline]);
+  const showOffline = pwa.isOffline && !offlineDismissed;
   const showReconnected = !pwa.isOffline && pwa.justReconnected;
 
   if (!showUpdate && !showOffline && !showReconnected) {
@@ -37,7 +41,8 @@ export default function PwaStatusBanner() {
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-20 z-[80] flex flex-col items-center gap-2 px-3 lg:bottom-4"
+      className={inline ? 'flex shrink-0 flex-col items-center gap-2' :
+        'pointer-events-none fixed inset-x-0 bottom-20 z-[80] flex flex-col items-center gap-2 px-3 lg:bottom-4'}
       aria-label={t('pwaStatusRegionLabel', 'Application status notifications')}
     >
       {showOffline && (
@@ -52,6 +57,11 @@ export default function PwaStatusBanner() {
               'You are offline. Cached app surfaces and previously loaded NASA data remain available.',
             )}
           </span>
+          <button type="button" onClick={() => setOfflineDismissed(true)}
+            aria-label={t('pwaDismissNotice', 'Dismiss notification')}
+            className="rounded-md p-2 text-[var(--lg-text-muted)] hover:text-[var(--lg-text)]">
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
       )}
 
