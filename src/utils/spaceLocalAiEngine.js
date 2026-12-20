@@ -463,6 +463,9 @@ export function generateLocalSpaceResponse(userQuery = '', userLang) {
     };
   }
 
+  // Match complete English words so "mission" cannot activate "ISS",
+  // and "Sunday" cannot activate "Sun". Keep inflected script matching.
+  const words = ' ' + lowerQuery.replace(/[^a-z0-9]+/g, ' ') + ' ';
   // Iterate through knowledge base intents and calculate keyword scores
   let bestIntent = null;
   let highestScore = 0;
@@ -471,7 +474,10 @@ export function generateLocalSpaceResponse(userQuery = '', userLang) {
     let score = 0;
     for (const kw of data.keywords) {
       const lowerKw = kw.toLowerCase();
-      if (lowerQuery.includes(lowerKw)) {
+      const matches = /^[a-z0-9 ]+$/.test(lowerKw)
+        ? words.includes(' ' + lowerKw + ' ') || words.includes(' ' + lowerKw + 's ')
+        : lowerQuery.includes(lowerKw);
+      if (matches) {
         // Longer matching keywords get higher score
         score += Math.max(2, lowerKw.length);
       }

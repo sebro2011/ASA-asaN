@@ -45,6 +45,9 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react';
+import { spaceSoundscape } from '../../utils/spaceSoundscape';
+import { deviceScienceReply, guideLanguage } from './deviceScience';
+import { ensureLocale } from '../../i18n';
 import { useAuth } from '../../auth/AuthProvider';
 import { knowledgeRepo } from '../../data/repositories';
 import { Link, navigate, readForgeReturnPath, useRoute } from '../../app/router';
@@ -197,8 +200,8 @@ export default function ChatSurface() {
   const systemReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const shouldReduceMotion = reducedMotion || systemReducedMotion;
   const route = useRoute();
-  const { client, user, profile, status: authStatus, outbox, syncNow } = useAuth();
-  const { providers, thinking: thinkingCatalogue } = useProviderConfig();
+  const { client, user, profile, status: authStatus, outbox, syncNow, deviceOnly } = useAuth();
+  const { providers, thinking: thinkingCatalogue } = useProviderConfig(!deviceOnly);
   const userId = user?.id ?? null;
   const conversationId = route.id ?? null;
   const repositoryWrites = useMemo(
@@ -257,6 +260,15 @@ export default function ChatSurface() {
   const copyTimer = useRef<number | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
+  const transcript = useRef<HTMLDivElement>(null);
+  const [writeFailed, setWriteFailed] = useState(false);
+  const newest = thread.messages.at(-1)?.id;
+  useEffect(() => {
+    const node = transcript.current;
+    if (!node || !newest) return;
+    const last = node.querySelector<HTMLElement>('.nova-msg-list > li:last-child');
+    if (last) node.scrollTop = Math.min(node.scrollHeight - node.clientHeight, node.scrollTop + last.getBoundingClientRect().top - node.getBoundingClientRect().top - 12);
+  }, [newest]);
   const locale = i18n.language || 'en';
   const active = conversations.items.find((row) => row.id === conversationId) ?? null;
 
@@ -330,7 +342,7 @@ export default function ChatSurface() {
     let cloud: ReturnType<typeof cloudChunksToEvidence> = [];
     // Cloud knowledge retrieval is owner-scoped by Supabase RLS and is opt-in
     // through the composer checkbox; device-only chats skip this cloud read.
-    if (provider !== 'local' && client && userId && !isChatLocalOnly()) {
+    if (!deviceOnly && provider !== 'local' && client && userId && !isChatLocalOnly()) {
       try {
         const chunks = await knowledgeRepo(client).retrieve(query, 3);
         cloud = cloudChunksToEvidence(chunks);
@@ -339,7 +351,7 @@ export default function ChatSurface() {
       }
     }
     return mergeEvidence(device, cloud);
-  }, [client, userId, provider]);
+  }, [client, userId, provider, deviceOnly]);
 
   useEffect(
     () => () => {
@@ -373,7 +385,7 @@ export default function ChatSurface() {
   }, []);
 
   /**
-   * Ask `/api/nova/chat` for a reply and record it. The request carries the
+   * Answer locally or ask the authenticated chat API, then record the reply. The request carries the
    * chosen thinking level, the provider and an AbortSignal so Stop can end it
    * immediately.
    */
@@ -389,13 +401,17 @@ export default function ChatSurface() {
         const evidence = [...savedEvidence, ...cachedNasa.evidence].slice(0, 5);
         let accessToken: string | undefined;
         try {
-          const sessionResult = client ? await client.auth.getSession() : null;
+          const sessionResult = !deviceOnly && client ? await client.auth.getSession() : null;
           const token = sessionResult?.data.session?.access_token;
           if (typeof token === 'string') accessToken = token;
         } catch {
           // The API rejects a missing session; never substitute a client-supplied user id.
         }
-        const result = await sendChat({
+        const onDevice = deviceOnly || accessToken?.startsWith('local-access-');
+        if (onDevice) await ensureLocale(guideLanguage(query, locale));
+        const result = onDevice
+          ? deviceScienceReply(history, locale, (key, lng) => i18n.t(key, { lng }), savedEvidence)
+          : await sendChat({
           messages: history,
           lang: locale.slice(0, 2),
           accessToken,
@@ -427,7 +443,7 @@ export default function ChatSurface() {
             ? [t('wsChatOfflineNote'), chain].filter(Boolean).join(' — ')
             : '';
           const cachedNasaCitations =
-            result.reply.fallback && cachedNasa.records.length > 0
+            (deviceOnly || result.reply.fallback) && cachedNasa.records.length > 0
               ? formatCachedNasaCitationBlock(
                   cachedNasa.records,
                   t('novaCachedNasaHeading', 'Cached NASA observations on this device (UTC):'),
@@ -456,7 +472,8 @@ export default function ChatSurface() {
             model: result.reply.model,
             conversationId: targetId ?? undefined,
           });
-          setRevealingId(provider === 'local' ? null : saved.row.id);
+          setRevealingId(deviceOnly || provider === 'local' ? null : saved.row.id);
+          spaceSoundscape.cue('reply');
           setLiveError(null);
           setLiveStatus({
             id: saved.row.id,
@@ -481,7 +498,7 @@ export default function ChatSurface() {
         }
         void conversations.reload();
       } catch {
-        // Never leave the composer deadlocked if storage or evidence retrieval throws.
+        setWriteFailed(true);
       } finally {
         if (abortRef.current === controller) abortRef.current = null;
         activeSendTargetRef.current = null;
@@ -489,13 +506,14 @@ export default function ChatSurface() {
         setSending(false);
       }
     },
-    [client, locale, provider, t, thread, conversations, retrieveEvidence],
+    [client, deviceOnly, i18n, locale, provider, t, thread, conversations, retrieveEvidence],
   );
 
   const send = useCallback(
     async (override?: string, levelOverride?: ThinkingLevel, savedSourcesOverride?: boolean) => {
       const text = (override ?? draft).trim();
       if (!text || sending) return;
+      setWriteFailed(false);
       const useSavedSources = savedSourcesOverride ?? includeSavedSources;
       if (savedSourcesOverride !== undefined) setIncludeSavedSources(savedSourcesOverride);
       const requested = levelOverride ?? thinking;
@@ -521,6 +539,8 @@ export default function ChatSurface() {
 
         await thread.append({ role: 'user', content: text, conversationId: targetId });
       } catch {
+        setWriteFailed(true);
+        setDraft(text);
         activeSendTargetRef.current = null;
         setSending(false);
         return;
@@ -727,12 +747,14 @@ export default function ChatSurface() {
           <p className="nova-chat-rail__title">{t('wsChatListTitle')}</p>
           <button
             type="button"
-            onClick={() => navigate('/chat')}
+            onClick={() => { setShowList(false); navigate('/chat'); }}
             className="nova-btn nova-btn--primary nova-chat-rail__new"
           >
             <MessageSquarePlus size={14} strokeWidth={2.1} aria-hidden="true" />
             {t('wsChatNew')}
           </button>
+          {showList && <button type="button" className="nova-icon-btn" onClick={() => setShowList(false)}
+            aria-label={t('wsCommandClose')}><X size={16} /></button>}
         </div>
 
         {authStatus !== 'signed-in' || localOnly ? (
@@ -772,7 +794,7 @@ export default function ChatSurface() {
             aria-pressed={!showArchived}
             onClick={() => setShowArchived(false)}
           >
-            {t('wsChatListTitle')}
+            <span>{t('wsChatListTitle')}</span>
           </button>
           <button
             type="button"
@@ -928,8 +950,7 @@ export default function ChatSurface() {
             onClick={() => setShowList((value) => !value)}
             aria-label={t('wsChatListTitle')}
           >
-            <Archive size={14} strokeWidth={1.9} aria-hidden="true" />
-            {t('wsChatListTitle')}
+            <Archive size={17} strokeWidth={1.9} aria-hidden="true" />
           </button>
 
           <div className="nova-chat-head__titles">
@@ -942,9 +963,9 @@ export default function ChatSurface() {
             </h1>
             <p className="nova-chat-head__sub">
               <span className="nova-chat-head__dot" aria-hidden="true" />
-              {t('wsChatTitle')} · {providerLabel(provider, t)}
-              <span className="nova-chat-head__sep" aria-hidden="true">/</span>
-              {t(currentThinking.labelKey)}
+              {deviceOnly ? t('wsChatGuestChip') : <>{t('wsChatTitle')} · {providerLabel(provider, t)}
+                <span className="nova-chat-head__sep" aria-hidden="true">/</span>
+                {t(currentThinking.labelKey)}</>}
             </p>
           </div>
 
@@ -959,12 +980,12 @@ export default function ChatSurface() {
               <FlaskConical size={14} strokeWidth={1.9} aria-hidden="true" />
               <span className="nova-chat-mode__label">{t('hfModeInvestigate')}</span>
             </button>
-            <ThinkingMenu
+            {!deviceOnly && <ThinkingMenu
               value={thinking}
               onChange={setThinking}
               unavailable={unavailable}
               className="nova-thinking--head"
-            />
+            />}
             <button
               type="button"
               className="nova-icon-btn nova-chat-head__new"
@@ -978,6 +999,7 @@ export default function ChatSurface() {
         </header>
 
         <div
+          ref={transcript}
           className="nova-chat-thread overflow-y-auto"
           role="region"
           aria-label={t('wsChatThreadRegion')}
@@ -988,9 +1010,10 @@ export default function ChatSurface() {
               <div className="nova-chat-empty__orb">
                 <NovaOrb state={sending ? 'generating' : 'idle'} size={96} />
               </div>
-              <p className="nova-chat-empty__title">{t('wsChatEmptyThread')}</p>
-              <p className="nova-chat-empty__body">{t('wsChatEmptyThreadBody')}</p>
+              <p className="nova-chat-empty__title">{t(deviceOnly ? 'orb_chatTitle' : 'wsChatEmptyThread')}</p>
+              <p className="nova-chat-empty__body">{t(deviceOnly ? 'orb_skyHint' : 'wsChatEmptyThreadBody')}</p>
 
+              {!deviceOnly && <>
               <div className="nova-science-grid">
                 {SCIENCE_PROMPTS.map((card) => (
                   <button
@@ -1057,8 +1080,9 @@ export default function ChatSurface() {
                 ) : null}
               </div>
 
+              </>}
               <div className="nova-chat-empty__suggestions">
-                {SUGGESTIONS.map((key) => (
+                {(deviceOnly ? ['orb_marsPrompt', 'orb_tonightPrompt', 'orb_compare', 'orb_weightPrompt'] : SUGGESTIONS).map((key) => (
                   <button
                     key={key}
                     type="button"
@@ -1129,7 +1153,7 @@ export default function ChatSurface() {
                             >
                               {t(providerStatusChipKey(classifyProviderStatus(row.provider)))}
                             </span>
-                            <span>{row.provider}</span>
+                            {row.provider !== 'local' && <span>{row.provider}</span>}
                           </>
                         ) : null}
                         {!isUser && displayModelName(row.model) ? <span>· {displayModelName(row.model)}</span> : null}
@@ -1205,6 +1229,7 @@ export default function ChatSurface() {
             void send();
           }}
         >
+          {writeFailed && <p role="alert">{t('orb_failed')}</p>}
           <label className="sr-only" htmlFor="nova-chat-composer">
             {t('wsChatComposerLabel')}
           </label>
@@ -1214,7 +1239,7 @@ export default function ChatSurface() {
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey) {
+              if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
                 void send();
               }
@@ -1223,8 +1248,16 @@ export default function ChatSurface() {
             placeholder={t('wsChatComposerPlaceholder')}
             className="nova-chat-composer__input"
           />
+          {!deviceOnly && <details className="nova-chat-references">
+            <summary>{t('wsNasaSearchLabel')}</summary>
+            <label htmlFor="nova-nasa-search">{t('wsNasaSearchHint')}</label>
+            <input type="search" id="nova-nasa-search" value={nasaQuery} maxLength={120}
+              placeholder={t('wsNasaSearchPlaceholder')} onChange={event => setNasaQuery(event.target.value)} />
+            <p>{t('wsChatSourcesHint')}</p>
+          </details>}
           <div className="nova-chat-composer__bar">
             <div className="nova-chat-composer__controls">
+              {!deviceOnly && <>
               <label className="nova-chat-composer__provider">
                 <span className="sr-only">{t('wsChatProvider')}</span>
                 <select
@@ -1242,8 +1275,14 @@ export default function ChatSurface() {
               </label>
 
               <ThinkingMenu value={thinking} onChange={setThinking} unavailable={unavailable} />
+              </>}
+              <label className="nova-composer__tool">
+                <input type="checkbox" id="nova-chat-use-sources" checked={includeSavedSources}
+                  onChange={event => setIncludeSavedSources(event.target.checked)} />
+                {t('wsChatSourcesToggle')}
+              </label>
 
-              <button
+              {!deviceOnly && <button
                 type="button"
                 className="nova-composer__tool"
                 onClick={() => void groundWithApod()}
@@ -1258,7 +1297,7 @@ export default function ChatSurface() {
                   <Aperture size={13} strokeWidth={1.9} aria-hidden="true" />
                 )}
                 <span className="nova-composer__tool-label">{t('wsScienceApodTitle')}</span>
-              </button>
+              </button>}
             </div>
 
             <div className="nova-chat-composer__actions">

@@ -209,7 +209,7 @@ function Planet({ config, reducedMotion, pointerRef }: PlanetProps) {
     invalidate();
   }, [day, night, cloud, normalMap, specularMap, config.anisotropy, gl, invalidate]);
 
-  const sunDirection = useMemo(() => new THREE.Vector3(-0.56, 0.28, 0.78).normalize(), []);
+  const sunDirection = useMemo(() => new THREE.Vector3(-0.78, 0.53, -0.12).normalize(), []);
   // Dummy 1x1 fallback so shader can sample even before deferred textures arrive
   const dummyTex = useMemo(() => {
     const t = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1, THREE.RGBAFormat);
@@ -321,8 +321,8 @@ function Planet({ config, reducedMotion, pointerRef }: PlanetProps) {
   });
 
   return (
-    <group ref={rigRef} position={[0.42, -0.32, 0]}>
-      <group ref={planetRef} rotation={[0.18, -1.2, 0.05]}>
+    <group ref={rigRef} position={[0, 0, 0]}>
+      <group ref={planetRef} rotation={[0.23, -2.41, 0.05]}>
         {/* NASA Blue Marble / Black Marble surface with ocean glint, twilight & cloud shadows */}
         <mesh material={surfaceMaterial}>
           <sphereGeometry args={[1, config.sphereSegments, config.sphereSegments]} />
@@ -436,7 +436,7 @@ export default function OrbitalEarth({ className = '', still = false }: OrbitalE
             flat
             dpr={[config.dpr[0], Math.min(config.dpr[1], adaptiveDprMax)]}
             frameloop={activeFrameloop}
-            camera={{ position: [0, 0.05, 2.42], fov: 36 }}
+            camera={{ position: [0, 0, 3.25], fov: 36 }}
             gl={{
               antialias: config.antialias,
               alpha: true,
@@ -479,9 +479,7 @@ export default function OrbitalEarth({ className = '', still = false }: OrbitalE
       ) : (
         <PosterEarth />
       )}
-      {showCanvas && (
-        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(4,7,15,0.86)_0%,rgba(4,7,15,0.28)_48%,rgba(4,7,15,0)_72%)]" />
-      )}
+
     </div>
   );
 }

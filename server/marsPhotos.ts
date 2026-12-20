@@ -1,3 +1,4 @@
+import { utcFeedTime } from './utc.ts';
 /**
  * Mars imagery proxy — two upstreams, both live, neither substituted.
  *
@@ -131,12 +132,6 @@ function safeNasaUrl(raw: unknown): string | null {
   }
 }
 
-function isoOrNull(raw: unknown): string | null {
-  if (typeof raw !== 'string' || !raw.trim()) return null;
-  const parsed = new Date(raw);
-  return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null;
-}
-
 /**
  * One feed record, reduced to fields this module has itself verified. Anything
  * that does not survive is counted as `omitted` rather than repaired or guessed.
@@ -154,8 +149,8 @@ function normalizeFeedImage(item: unknown, rover: string): MarsFeedImage | null 
   const pageUrl = safeNasaUrl(link);
   if (!pageUrl) return null;
 
-  const takenUtc = isoOrNull(date_taken_utc);
-  const receivedUtc = isoOrNull(date_received);
+  const takenUtc = utcFeedTime(date_taken_utc);
+  const receivedUtc = utcFeedTime(date_received);
   if (!takenUtc || !receivedUtc) return null;
 
   return {

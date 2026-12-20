@@ -7,6 +7,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
+import AuthPanel from './AuthPanel';
 import { useAuth } from './AuthProvider';
 
 export interface RequireAuthProps {
@@ -15,7 +16,7 @@ export interface RequireAuthProps {
   title?: string;
 }
 
-export default function RequireAuth({ children, title }: RequireAuthProps) {
+export default function RequireAuth({ children, title, notice }: RequireAuthProps) {
   const { t } = useTranslation();
   const auth = useAuth();
 
@@ -31,5 +32,6 @@ export default function RequireAuth({ children, title }: RequireAuthProps) {
     );
   }
 
+  if (!auth.deviceOnly && auth.status === 'signed-out') return <AuthPanel layout="immersive" notice={notice} />;
   return <>{children}</>;
 }

@@ -1,3 +1,4 @@
+import { utcFeedTime } from './utc.ts';
 import type { Application as ExpressApplication, Request, Response, NextFunction } from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
 import { DEFAULT_GEMINI_MODEL } from './novaChat.js';
@@ -677,20 +678,15 @@ export function parsePlanetaryKIndex(
     const kp = typeof value === 'number' ? value : Number.parseFloat(String(value ?? ''));
     return Number.isFinite(kp) && kp >= 0 && kp <= 9 ? kp : null;
   };
-  const readTime = (value: unknown): string => {
-    if (typeof value !== 'string' || !value.trim()) return new Date().toISOString();
-    const normalised = value.includes('T') ? value : `${value.replace(' ', 'T')}Z`;
-    const parsed = new Date(normalised);
-    return Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
-  };
-
   for (let index = payload.length - 1; index >= 0; index -= 1) {
     const row = payload[index];
 
     if (Array.isArray(row) && row.length >= 2) {
       const kp = readKp(row[1]);
       if (kp === null) continue;
-      return { kpIndex: kp, observedAt: readTime(row[0]), ...kpStormScale(kp) };
+      const observedAt = utcFeedTime(row[0]);
+      if (!observedAt) continue;
+      return { kpIndex: kp, observedAt, ...kpStormScale(kp) };
     }
 
     if (row && typeof row === 'object') {
@@ -698,7 +694,9 @@ export function parsePlanetaryKIndex(
       const kp =
         readKp(record.kp_index) ?? readKp(record.estimated_kp) ?? readKp(record.kp) ?? readKp(record.Kp);
       if (kp === null) continue;
-      return { kpIndex: kp, observedAt: readTime(record.time_tag), ...kpStormScale(kp) };
+      const observedAt = utcFeedTime(record.time_tag);
+      if (!observedAt) continue;
+      return { kpIndex: kp, observedAt, ...kpStormScale(kp) };
     }
   }
   return null;
@@ -723,10 +721,8 @@ export function parsePlasmaSpeed(payload: unknown): { speedKmS: number; observed
     const [timeTag, , rawSpeed] = row as [unknown, unknown, unknown];
     const speed = typeof rawSpeed === 'number' ? rawSpeed : Number.parseFloat(String(rawSpeed ?? ''));
     if (!Number.isFinite(speed) || speed <= 0) continue;
-    const observed = typeof timeTag === 'string' ? new Date(`${timeTag.replace(' ', 'T')}Z`) : null;
-    const observedAt = observed && !Number.isNaN(observed.getTime())
-      ? observed.toISOString()
-      : new Date().toISOString();
+    const observedAt = utcFeedTime(timeTag);
+    if (!observedAt) continue;
     return { speedKmS: speed, observedAt };
   }
   return null;

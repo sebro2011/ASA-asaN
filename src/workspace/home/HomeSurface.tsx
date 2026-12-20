@@ -65,6 +65,10 @@ const SUGGESTIONS = ['wsHomeSuggestion1', 'wsHomeSuggestion2', 'wsHomeSuggestion
 function CloudCard() {
   const { t } = useTranslation();
   const auth = useOptionalAuth();
+  if (auth?.deviceOnly) return <section className="nova-card p-4">
+    <h2 className="text-[12.5px] font-medium text-ws-text">{t('wsChatGuestChip')}</h2>
+    <p className="mt-1.5 text-[11.5px] text-ws-text-3">{t('orb_skyHint')}</p>
+  </section>;
   const unconfigured = !auth || auth.status === 'unconfigured';
   const signedIn = auth?.status === 'signed-in';
 
@@ -119,6 +123,7 @@ function HomeComposer({
   unavailable: ThinkingLevel[];
 }) {
   const { t } = useTranslation();
+  const onDevice = useOptionalAuth()?.deviceOnly;
   const [draft, setDraft] = useState('');
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -153,7 +158,7 @@ function HomeComposer({
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.shiftKey) {
+          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
             event.preventDefault();
             submit();
           }
@@ -164,7 +169,7 @@ function HomeComposer({
       />
       <div className="nova-home-composer__bar">
         <div className="flex min-w-0 items-center gap-2">
-          <ThinkingMenu value={thinking} onChange={onThinkingChange} unavailable={unavailable} />
+          {!onDevice && <ThinkingMenu value={thinking} onChange={onThinkingChange} unavailable={unavailable} />}
           <span className="nova-home-composer__hint">
             <Sparkles size={11} strokeWidth={1.9} aria-hidden="true" className="text-ws-accent-ink" />
             {t('wsHomeComposerHint')}
@@ -184,7 +189,7 @@ function HomeComposer({
         {focused ? t('wsOrbListening') : ''}
       </span>
       <div className="nova-home-suggestions hidden gap-1.5 pt-1.5 sm:flex">
-        {SUGGESTIONS.map((key) => (
+        {(onDevice ? ['orb_tonightPrompt', 'orb_compare', 'orb_weightPrompt', 'wsHomeSuggestion4'] : SUGGESTIONS).map((key) => (
           <button
             key={key}
             type="button"
@@ -204,8 +209,9 @@ export default function HomeSurface() {
   const hour = new Date().getHours();
   const auth = useOptionalAuth();
   const signedIn = auth?.status === 'signed-in';
+  const onDevice = auth?.deviceOnly;
   const [thinking, setThinking] = useState<ThinkingLevel>(readThinkingPreference);
-  const { thinking: thinkingCatalogue } = useProviderConfig();
+  const { thinking: thinkingCatalogue } = useProviderConfig(!onDevice);
   const unavailable = unavailableThinkingLevels(thinkingCatalogue?.levels);
 
   useEffect(() => {
@@ -216,17 +222,14 @@ export default function HomeSurface() {
     if (unavailable.includes(thinking)) setThinking('auto');
   }, [unavailable, thinking]);
 
-  /**
-   * Hand the prompt to the account-gated chat route. The queued prompt stays
-   * in session storage while the visitor signs in or creates an account.
-   */
+  // Chat reads the queued prompt exactly once after navigation.
   const sendPrompt = useCallback(
     (text: string, level: ThinkingLevel = thinking) => {
       if (!queuePrompt(text)) return;
-      queueThinking(unavailable.includes(level) ? 'auto' : level);
+      if (!onDevice) queueThinking(unavailable.includes(level) ? 'auto' : level);
       navigate('/chat');
     },
-    [thinking, unavailable],
+    [thinking, unavailable, onDevice],
   );
 
   const quickActions = [
@@ -263,7 +266,7 @@ export default function HomeSurface() {
               {t(greetingKey(hour))} <span aria-hidden="true">✌️</span>
             </h1>
             <p className="nova-home-hero__subtitle">
-              {t('wsHomeSubtitle')}
+              {t(auth?.deviceOnly ? 'orb_skyHint' : 'wsHomeSubtitle')}
             </p>
 
             <div className="nova-home-hero__composer w-full">
@@ -333,7 +336,7 @@ export default function HomeSurface() {
               {t('wsScienceTitle')}
             </h2>
             <p className="mt-1 max-w-[42rem] text-[12px] leading-relaxed text-ws-text-3">
-              {t('wsScienceBody')}
+              {t(onDevice ? 'orb_starters' : 'wsScienceBody')}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -342,10 +345,10 @@ export default function HomeSurface() {
               <span>{t('hfTitle')}</span>
               <ArrowUpRight size={13} strokeWidth={1.9} aria-hidden="true" />
             </Link>
-            <span className="nova-chip">
+            {!onDevice && <span className="nova-chip">
               <Brain size={11} strokeWidth={2} aria-hidden="true" />
               {t('wsThinkingLabel')}
-            </span>
+            </span>}
           </div>
         </div>
 
@@ -362,9 +365,9 @@ export default function HomeSurface() {
               </span>
               <span className="nova-science-card__title">{t(card.titleKey)}</span>
               <span className="nova-science-card__body">{t(card.bodyKey)}</span>
-              <span className="nova-science-card__level">
+              {!onDevice && <span className="nova-science-card__level">
                 {t(thinkingMeta(card.thinking).labelKey)}
-              </span>
+              </span>}
             </button>
           ))}
         </div>
@@ -403,7 +406,7 @@ export default function HomeSurface() {
           </div>
         </section>
 
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className={`mt-4 grid gap-4 sm:grid-cols-2 ${onDevice ? 'xl:grid-cols-3' : 'xl:grid-cols-4'}`}>
           <section aria-labelledby="nova-appearance-heading" className="nova-card p-4">
             <h2 id="nova-appearance-heading" className="text-[12.5px] font-medium text-ws-text">
               {t('wsAppearanceTitle')}
@@ -414,7 +417,7 @@ export default function HomeSurface() {
             </div>
           </section>
 
-          <section className="nova-card p-4" aria-labelledby="nova-thinking-heading">
+          {!onDevice && <section className="nova-card p-4" aria-labelledby="nova-thinking-heading">
             <div className="flex items-center justify-between gap-2">
               <h2 id="nova-thinking-heading" className="text-[12.5px] font-medium text-ws-text">
                 {t('wsThinkingLadderTitle')}
@@ -447,7 +450,7 @@ export default function HomeSurface() {
               })}
             </ul>
             <p className="mt-2.5 text-[10.5px] leading-relaxed text-ws-text-3">{t('wsThinkingLadderHint')}</p>
-          </section>
+          </section>}
 
           <CloudCard />
 

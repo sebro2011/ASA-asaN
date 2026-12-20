@@ -30,7 +30,9 @@ test('welcome dialog supports drag, keyboard, cancellation, language selection a
       await new Promise(r => setTimeout(r, 25));
     });
     const slider = document.getElementById('welcome-begin');
-    Object.defineProperty(slider, 'clientWidth', { value: 364, configurable: true });
+    // 40px handle, 6px inset on both sides, 300px of usable travel.
+    Object.defineProperty(slider, 'clientWidth', { value: 352, configurable: true });
+    Object.defineProperty(slider.querySelector('[data-swipe-handle]'), 'offsetWidth', { value: 40 });
     slider.setPointerCapture = () => {};
     return slider;
   };

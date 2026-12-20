@@ -13,6 +13,7 @@ export default function SyncBadge({ compact = false }: { compact?: boolean }) {
   const { t, i18n } = useTranslation();
   const auth = useOptionalAuth();
   if (!auth || auth.status !== 'signed-in') return null;
+  if (auth.deviceOnly) return <span className="nova-chip">{t('wsChatGuestChip')}</span>;
   const { sync, syncNow } = auth;
 
   const offline = sync.status === 'offline';

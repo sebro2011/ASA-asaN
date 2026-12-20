@@ -1,0 +1,214 @@
+/* Shared audio controls. The two halves work independently. */
+.sky-sound {
+  display: inline-flex; position: relative; align-items: center; flex-shrink: 0;
+  background: #101936b0; color: #e3ecff; border-radius: 2rem; border: 1px solid #c2d9ff36;
+  font: 500 13px/1.4 var(--font-sans); text-align: left; z-index: 3;
+}
+.sky-sound button, .worlds button, .worlds a { cursor: pointer; }
+.sky-sound button:disabled, .worlds button:disabled { opacity: .48; cursor: default; }
+.cosmora-header .sky-sound > button, .sky-sound > button {
+  display: grid; place-items: center; min-height: 38px; padding: 0; width: 37px; color: inherit;
+  background: none; border: none; box-shadow: none; border-radius: 2rem;
+}
+.cosmora-header .sky-sound > button + button, .sky-sound > button + button { width: 25px; padding-right: 7px; }
+.sky-sound > button[aria-pressed=true] { color: #97f6e3; }
+.sky-sound button:hover { color: white; background-color: #ffffff13; }
+.sky-sound__panel {
+  position: absolute; width: min(260px, 84vw); top: calc(100% + 12px); right: 0;
+  padding: 17px; background: #101b34; border: 1px solid #b0c8ff40; border-radius: 18px;
+  box-shadow: 0 18px 44px #01071b75; color: #e1edff; white-space: normal;
+}
+.sky-sound__panel label, .sky-sound__scenes { display: flex; gap: 6px; margin-top: 16px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.sky-sound__scenes button { flex: 1; background: #ffffff0e; color: #d7dff7; font-size: 12px; border-radius: 10px; min-height: 38px; padding: 6px; }
+.sky-sound__scenes button[aria-pressed=true] { background: #b8dcff; color: #081830; }
+.sky-sound input { cursor: pointer; accent-color: #99d9ff; }
+.sky-sound input[type=range] { width: 100%; }
+.nova-topbar .sky-sound { background: var(--ws-glass); color: var(--color-ws-text); border-color: var(--color-ws-line); }
+.nova-topbar .sky-sound > button[aria-pressed=true] { color: var(--color-ws-accent-ink); }
+.nova-topbar .sky-sound > button { min-height: 32px; }
+@media (max-width: 640px) {
+  .sky-sound__panel { right: -100px; }
+  .nova-topbar .sky-sound__panel { right: -90px; }
+  .nova-topbar:has(.sky-sound) { gap: 3px; padding-inline: 6px; }
+}
+@media (max-width: 400px) {
+  .cosmora-header__row .cosmora-actions { gap: 3px; }
+  .cosmora-header .sky-sound > button:first-child { width: 29px; }
+  .cosmora-header .sky-sound > button + button { width: 19px; padding-right: 4px; }
+  .cosmora-actions > div:last-of-type > button > svg:first-child { display: none; }
+  .welcome-screen__tools .sky-sound__panel { right: -96px; }
+}
+
+/* The horizon remains uninterrupted behind the opening title. */
+.welcome-screen__tools { display: flex; align-items: center; gap: 12px; position: relative; z-index: 5; }
+.welcome-screen__veil {
+  background: linear-gradient(90deg,#030815e8, #040b1fb0 30%,transparent 68%),
+    linear-gradient(180deg,#03071655,transparent 42%,#0308171a 65%,#030715ee);
+}
+.welcome-screen__content {
+  width: min(590px, 55%); padding: 0; background: none; border: 0; border-radius: 0;
+  backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none;
+}
+.welcome-screen__content::before, .welcome-screen__content::after { display: none; }
+.welcome-screen__title {
+  max-width: 11.2ch; font-size: clamp(62px, 6.4vw, 104px); letter-spacing: -.066em;
+  line-height: .99; font-weight: 570; text-wrap: balance;
+}
+.welcome-screen__title:is(:lang(si),:lang(ta)) { max-width: none; }
+.welcome-screen__body { line-height: 1.64; width: min(100%, 460px); color: #d1def3; }
+.welcome-screen__kicker { color: #b0e0ff; font: 500 11px var(--font-mono); letter-spacing: .19em; }
+.welcome-screen__actions { display: flex; gap: 12px; width: min(100%, 487px); align-items: center; }
+.welcome-screen__alternative {
+  min-height: 54px; border-radius: 999px; background: #eef8ff; color: #08142a; padding: 12px 24px;
+  font-weight: 610; font-size: 14px; justify-content: center; gap: 14px; margin: 0; flex-shrink: 0;
+}
+.welcome-screen__alternative:hover { background: #bfe8ff; color: #08142a; text-decoration: none; }
+.welcome-screen__slide { min-height: 54px; background: #17244399; box-shadow: none; border-color: #dce9ff55; }
+.welcome-screen__slide-handle { width: 40px; height: 40px; background: #bfdfff26; border: 1px solid #eff7ff77; color: white; box-shadow: none; }
+.welcome-screen__slide-fill { background: linear-gradient(90deg,#b0e3ff26,transparent); }
+.welcome-screen__slide-label { padding: 7px 34px 7px 52px; font-size: 13px; font-weight: 480; }
+.welcome-screen__slide-chevrons { right: 13px; color: #c2dafe; }
+.welcome-screen__slide:focus-visible { outline: 1px solid #c4e6ff; outline-offset: 3px; }
+.welcome-screen__slide:focus-visible:is(:hover,.is-dragging),
+.welcome-screen__actions:has(:focus-visible):not(:has(.welcome-screen__alternative:focus-visible)) .welcome-screen__slide { border-color: #bae5ff; }
+.welcome-screen__preference { justify-content: start; gap: 10px; border: none; padding-top: 6px; color: #d4dfef; font-size: 12px; }
+.welcome-screen__preference input { order: 0; transform: scale(.82); transform-origin: left; margin-right: -6px; }
+.welcome-screen__topics { background: #0a132b8c; border-color: #ffffff36; }
+.welcome-screen:is(:lang(si),:lang(ta)) .welcome-screen__actions { flex-wrap: wrap; }
+.welcome-screen:is(:lang(si),:lang(ta)) .welcome-screen__slide { max-width: 330px; }
+@media (max-width: 800px) {
+  .welcome-screen__veil { background: linear-gradient(#03081789,transparent 26%,#040b1cad 42%,#040b1c 63%); }
+  .welcome-screen__tools { gap: 6px; }
+  .welcome-screen__content { width: 100%; }
+  .welcome-screen__title { font-size: clamp(44px,13vw,68px); }
+  .welcome-screen__title:is(:lang(si),:lang(ta)) { font-size: clamp(28px,7.3vw,38px); }
+  .welcome-screen__main { padding-top: 28svh; }
+  .welcome-screen__language { padding-inline: 10px; }
+  .welcome-screen__slide, .welcome-screen__alternative { min-height: 50px; }
+  .welcome-screen__alternative { padding-inline: 18px; }
+  .welcome-screen__actions { flex-wrap: wrap; }
+  .welcome-screen__slide { flex: 1 0 200px; }
+}
+@media (max-width: 500px) {
+  .welcome-screen__alternative { flex: auto; padding: 8px 14px; min-height: 40px; margin-top: 3px; font-size: 13px; background: none; color: #dfedff; }
+  .welcome-screen__slide { order: -1; flex-basis: 100%; background: #243960; }
+  .welcome-screen__actions { gap: 0; }
+  .welcome-screen__preference { margin-top: 4px; padding-top: 0; justify-content: center; }
+  .welcome-screen__language > svg:first-child { display: none; }
+}
+@media (max-width: 1024px) {
+  .welcome-screen__body { font-size: 14px; }
+}
+
+/* Planet selector and Moon planner */
+.explore-space:has(.worlds) .cosmora-sky {
+  background: linear-gradient(115deg, #020614e8 10%, #050c23ab 58%, #030613aa), url('/images/cosmora-nebula.webp') center / cover;
+}
+.worlds {
+  --glow: #4a91ff;
+  width: min(90%, 1290px); margin: auto; padding: 0 0 16px;
+}
+.worlds[data-world=moon] { --glow: #bbb9e5; }
+.worlds[data-world=mars] { --glow: #ff8857; }
+.worlds__stage { display: grid; grid-template-columns: 49% 51%; align-items: center; min-height: min(73svh,810px); padding-block: clamp(40px,6vh,78px); }
+.world-copy { position: relative; z-index: 1; }
+.world-copy__kicker, .moon-calendar__phase p {
+  font: 500 11px/1.5 var(--font-mono); text-transform: uppercase; color: #9cd8ff; letter-spacing: .16em;
+}
+.world-copy__kicker { display: flex; align-items: center; gap: 14px; }
+.world-copy__kicker i { width: 32px; height: 1px; background: currentColor; }
+.world-copy h1 { margin-top: 24px; font-size: clamp(60px,6.6vw,104px); font-weight: 550; line-height: .99; letter-spacing: -.06em; }
+.world-copy h1 span { display: block; }
+.world-copy h1:is(:lang(ta),:lang(si)) { font-size: clamp(32px,3.42vw,55px); line-height: 1.4; }
+.worlds[data-world=mars] .cosmora-horizon { background-image: linear-gradient(125deg,#ffd4ae,#ff946f); }
+.world-copy p { margin-top: 20px; font-size: clamp(15px,1.14vw,18px); line-height: 1.7; max-width: min(94%,46ch); color: #c1cee6; }
+.world-copy__actions, .world-links, .world-links a, .world-links button, .moon-calendar__links { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.world-copy__actions { margin-top: 28px; }
+.world-copy__actions .lg-btn, .moon-calendar__links .lg-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-weight: 560; font-size: 14px; padding: 10px 22px; min-height: 50px;
+}
+.world-stats { display: flex; align-items: stretch; margin-top: 38px; }
+.world-stats > div { padding-inline: clamp(14px,1.6vw,28px); border-left: 1px solid #b4ceff35; }
+.world-stats > div:first-child { padding-left: 0; border: 0; }
+.world-stats dt { font-size: 12px; color: #a7b6d2; }
+.world-stats dd { font-size: clamp(16px,1.36vw,21px); font-weight: 540; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.world-stats small { font-size: 12px; color: #bcceec; font-weight: 440; }
+.world-view { display: grid; justify-items: center; position: relative; gap: 22px; }
+.world-view__orbit {
+  width: min(39vw,57svh,600px); aspect-ratio: 1; position: relative; border-radius: 50%;
+  box-shadow: -22px -17px 75px color-mix(in srgb, var(--glow) 27%, transparent), -3px -2px 18px color-mix(in srgb, var(--glow) 45%, transparent);
+}
+.world-view__globe, .world-view__scene { width: 100%; height: 100%; border-radius: 50%; }
+.world-view__orbit::before, .world-view__orbit::after {
+  content: ''; position: absolute; inset: -6%; border-radius: 50%; border: 1px solid #bbcbff30; pointer-events: none;
+}
+.world-view__orbit::after { inset: -3%; border: 1px dashed #bcdfff2e; }
+.world-picker { display: flex; align-items: center; gap: 14px; position: relative; margin-top: 18px; }
+.world-picker button, .moon-calendar__select button {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  border: 1px solid #c0d7ff44; color: #e5edff; background: #0b153678;
+}
+.world-picker button:hover, .moon-calendar button:not(:disabled):hover, .moon-calendar label:hover { background: #badeff27; }
+.world-picker__rotate { position: absolute; left: calc(100% + 14px); }
+.world-picker span { font-size: 15px; font-weight: 520; text-align: center; min-width: 76px; }
+.world-links { margin: 22px 0; gap: 22px; font-size: 13px; color: #c5d9f6; }
+.world-links a, .world-links button { gap: 6px; min-height: 36px; }
+.world-links a:hover, .world-links button:hover { color: white; }
+.world-links small { margin-left: auto; color: #acbbd9; }
+.moon-calendar {
+  border-radius: 24px; padding: 22px clamp(20px,3vw,46px); display: flex; align-items: center; flex-wrap: wrap;
+  justify-content: space-between; gap: 22px; background: linear-gradient(120deg,#172442ab,#1019368c); border: 1px solid #b9d5fd33;
+}
+.moon-calendar__phase, .moon-calendar__select > div, .moon-calendar__select label { display: flex; align-items: center; gap: 14px; }
+.moon-calendar__phase p { font-size: 10px; }
+.moon-calendar__phase h2 { font-size: 20px; font-weight: 550; margin-top: 3px; }
+.moon-calendar__select { text-align: center; }
+.moon-calendar__select label { position: relative; font-size: 14px; padding: 8px; border-radius: 10px; gap: 8px; }
+.moon-calendar__select label:focus-within { outline: 2px solid #a7dbff; }
+.moon-calendar__select input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.moon-calendar input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.moon-calendar span { font-size: 12px; color: #bdcde8; }
+.moon-calendar__links button { padding: 9px 14px; font-size: 13px; border-radius: 25px; }
+.moon-calendar__links .lg-btn { min-height: 42px; background: #aecfff14; }
+@media (min-width: 1024px) and (max-width: 1260px) {
+  .cosmora-header .cosmora-workspace-link { font-size: 10px; padding-inline: 2px; }
+  .cosmora-header__row { gap: 3px; }
+  .cosmora-nav > div > button, .cosmora-nav > button { padding-inline: 5px; font-size: 12px; }
+  .cosmora-header .cosmora-ask { padding-inline: 10px; }
+}
+@media (max-width: 960px) {
+  .moon-calendar { gap: 16px; justify-content: space-evenly; }
+  .world-stats > div { padding-inline: 10px; }
+  .world-copy__actions .lg-btn { padding-inline: 14px; }
+  .world-copy h1 { font-size: 6.5vw; }
+  .worlds { width: 93%; }
+  .world-links small { width: 100%; margin: 0; }
+}
+@media (max-width: 740px) {
+  .worlds { width: min(90%, 510px); }
+  .worlds__stage { grid-template-columns: 100%; padding-block: 34px 30px; gap: 22px; }
+  .world-view { grid-row: 1; gap: 0; }
+  .world-view__orbit { width: min(58vw, 31svh, 315px); }
+  .world-picker { margin-top: 19px; gap: 6px; }
+  .world-picker button { width: 36px; height: 36px; }
+  .world-copy { text-align: center; }
+  .world-copy__kicker, .world-copy__actions, .world-stats { justify-content: center; }
+  .world-copy__kicker { font-size: 10px; }
+  .world-copy__kicker i { display: none; }
+  .cosmora-hero .world-copy h1 { margin-top: 9px; font-size: clamp(38px,10vw,56px); }
+  .world-copy h1 span { display: inline; }
+  .cosmora-hero .world-copy h1:is(:lang(si),:lang(ta)) { font-size: clamp(26px,6.8vw,34px); }
+  .world-copy p { max-width: 100%; margin-top: 12px; font-size: 14px; line-height: 1.55; }
+  .world-copy__actions { margin-top: 17px; gap: 8px; }
+  .world-copy__actions .lg-btn { min-height: 44px; font-size: 13px; padding-inline: 14px; }
+  .world-stats { margin-top: 24px; justify-content: space-around; }
+  .world-stats > div { flex: 1; padding-inline: 5px; }
+  .world-stats dt { font-size: 10px; }
+  .world-stats small { font-size: 10px; }
+  .world-links { justify-content: center; text-align: center; gap: 0 16px; }
+  .moon-calendar__phase { width: 100%; justify-content: center; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-nova-motion=reduced]) .world-view__globe { animation: world-appear .48s ease-out; }
+}
+@keyframes world-appear { from { opacity: .25; transform: scale(.975); } }

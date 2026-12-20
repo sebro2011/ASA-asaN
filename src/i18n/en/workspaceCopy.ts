@@ -100,7 +100,7 @@ export const workspaceCopyEn: Copy = {
   wsSkyTitle: 'Sky now',
   wsSkyBody: 'Live feeds read by this server. If a source is down the card says so — no values are invented.',
   wsSkyApod: 'Picture of the day',
-  wsSkyNeo: 'Next close approach',
+  wsSkyNeo: 'Closest pass in this feed',
   wsSkyIss: 'ISS position',
   wsSkyUnavailable: 'Feed unavailable right now.',
   wsSkyRetry: 'Retry',
@@ -110,7 +110,7 @@ export const workspaceCopyEn: Copy = {
   wsSkyNeoMeta: '{{lunar}} lunar distances · {{velocity}} km/s',
   wsSkyIssMeta: '{{lat}}°, {{lon}}° · {{alt}} km',
   wsSkyApodPrompt: 'Today’s NASA Astronomy Picture of the Day is “{{title}}” ({{date}}). Explain the astronomy in it for a curious beginner, and separate what the image shows from interpretation.',
-  wsSkyNeoPrompt: 'NASA NeoWs lists {{name}} as the next close approach on {{date}}: {{lunar}} lunar distances (about {{km}} km) at {{velocity}} km/s. Explain what those numbers mean and how much attention they deserve, without exaggeration.',
+  wsSkyNeoPrompt: 'The closest pass in this NeoWs feed is {{name}} on {{date}}. Its distance is {{lunar}} lunar distances (about {{km}} km) and its speed is {{velocity}} km/s. What do these numbers tell us about risk?',
   wsSkyIssPrompt: 'The ISS is near latitude {{lat}}°, longitude {{lon}}° at about {{alt}} km altitude. Explain what that position means, how the orbit works, and how I could see the station from the ground.',
   /* ---------------------------------------------------------------- news */
   wsNewsTitle: 'Space News',

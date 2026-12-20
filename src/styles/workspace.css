@@ -3965,3 +3965,34 @@ button.nova-chip:hover {
 @media (min-width: 1024px) {
   .nova-app .nova-mobile-bar { display: none; }
 }
+
+/* Thread controls must fit alongside both navigation rails. */
+.nova-chat-mode, .nova-chat-references summary {
+  display: inline-flex; align-items: center; gap: .4rem; cursor: pointer;
+  font-size: .75rem; padding: .5rem; border-radius: .75rem; color: var(--color-ws-text-2);
+}
+.nova-chat-references { padding-inline: .5rem; font-size: .75rem; color: var(--color-ws-text-2); }
+.nova-chat-references summary { display: list-item; padding-inline: 0; }
+.nova-chat-references input { width: 100%; padding: .5rem; background: var(--color-ws-bg); border-radius: .5rem; margin-block: .4rem; }
+.nova-chat-mode:hover, .nova-chat-references summary:hover { color: var(--color-ws-accent-ink); }
+.nova-chat-composer__controls { flex-wrap: wrap; }
+.nova-chat-composer__controls input { accent-color: var(--color-ws-accent-solid); }
+.nova-chat-shell .nova-chat-head__title { display: block; }
+.nova-chat-empty__suggestions .nova-chip-glass { white-space: normal; min-height: 38px; height: auto; padding: .55rem 1rem; }
+.nova-chat-empty .nova-chat-empty__suggestions { max-width: 36rem; gap: .6rem; }
+.nova-chat-empty .nova-chat-empty__body { max-width: 48ch; line-height: 1.65; }
+.nova-chat-thread .nova-prose { overflow-wrap: anywhere; }
+.nova-chat-thread .nova-prose table { display: block; overflow-x: auto; max-width: 100%; font-variant-numeric: tabular-nums; }
+.nova-chat-thread .nova-prose td, .nova-chat-thread .nova-prose th { padding: 8px; border-bottom: 1px solid var(--color-ws-line); }
+@media (min-width: 768px) { .nova-chat-head .nova-chat-head__list { display: none; } }
+@media (max-width: 1220px) { .nova-chat-mode__label { display: none; } }
+@media (max-width: 767px) {
+  .nova-chat-rail.flex + .nova-chat-main { display: none; }
+  .nova-chat-head__list { width: 36px; }
+  .nova-chat-head__actions .nova-thinking--head { display: none; }
+  .nova-chat-thread .nova-chat-empty { padding: .75rem .4rem; }
+  .nova-chat-shell .nova-chat-thread { padding-inline: .2rem; }
+  .nova-chat-shell .nova-msg__bubble { padding: .8rem; }
+  .nova-chat-thread .nova-prose td, .nova-chat-thread .nova-prose th { padding: 5px; font-size: .78rem; }
+  .nova-chat-composer .nova-chat-composer__input { font-size: 16px; }
+}

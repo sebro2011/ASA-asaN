@@ -11,6 +11,7 @@ import { Menu, Monitor, Moon, Search, Sun } from 'lucide-react';
 import { useTheme, type ThemePreference } from './theme';
 import LanguageMenu from './LanguageMenu';
 import AccountMenu from '../auth/AccountMenu';
+import AmbientSoundscapeControl from '../components/AmbientSoundscapeControl';
 import SyncBadge from '../auth/SyncBadge';
 
 interface TopBarProps {
@@ -52,7 +53,7 @@ export default function TopBar({
   isMobile,
   showMenuButton = isMobile,
 }: TopBarProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   return (
     <header className="nova-topbar lg-specular">
@@ -119,6 +120,7 @@ export default function TopBar({
 
       {isMobile ? null : <SyncBadge />}
       <AccountMenu compact={isMobile} />
+      <AmbientSoundscapeControl lang={i18n.language === 'si' ? 'si' : i18n.language === 'ta' ? 'ta' : 'en'} />
       <ThemeButton />
       <LanguageMenu compact={isMobile} />
     </header>

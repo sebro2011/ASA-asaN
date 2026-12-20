@@ -5807,13 +5807,15 @@ function generateLocalSpaceResponse(userQuery = "", userLang) {
       suggestions: getFallbackResponse(detectedLang).suggestions
     };
   }
+  const words = " " + lowerQuery.replace(/[^a-z0-9]+/g, " ") + " ";
   let bestIntent = null;
   let highestScore = 0;
   for (const [intentKey, data] of Object.entries(SPACE_KNOWLEDGE_BASE)) {
     let score = 0;
     for (const kw of data.keywords) {
       const lowerKw = kw.toLowerCase();
-      if (lowerQuery.includes(lowerKw)) {
+      const matches = /^[a-z0-9 ]+$/.test(lowerKw) ? words.includes(" " + lowerKw + " ") || words.includes(" " + lowerKw + "s ") : lowerQuery.includes(lowerKw);
+      if (matches) {
         score += Math.max(2, lowerKw.length);
       }
     }
@@ -8672,6 +8674,15 @@ function createDiagnosticsHandler({
 }
 var handleNovaDiagnostics = createDiagnosticsHandler();
 
+// server/utc.ts
+function utcFeedTime(raw) {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  const value = raw.trim().replace(" ", "T");
+  const noZone = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/i;
+  const parsed = new Date(noZone.test(value) ? value + "Z" : value);
+  return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null;
+}
+
 // server/nasaRoutes.ts
 import { Type as Type2 } from "@google/genai";
 import { createHash as createHash2 } from "node:crypto";
@@ -9351,24 +9362,22 @@ function parsePlanetaryKIndex(payload) {
     const kp = typeof value === "number" ? value : Number.parseFloat(String(value ?? ""));
     return Number.isFinite(kp) && kp >= 0 && kp <= 9 ? kp : null;
   };
-  const readTime = (value) => {
-    if (typeof value !== "string" || !value.trim()) return (/* @__PURE__ */ new Date()).toISOString();
-    const normalised = value.includes("T") ? value : `${value.replace(" ", "T")}Z`;
-    const parsed = new Date(normalised);
-    return Number.isNaN(parsed.getTime()) ? (/* @__PURE__ */ new Date()).toISOString() : parsed.toISOString();
-  };
   for (let index = payload.length - 1; index >= 0; index -= 1) {
     const row = payload[index];
     if (Array.isArray(row) && row.length >= 2) {
       const kp = readKp(row[1]);
       if (kp === null) continue;
-      return { kpIndex: kp, observedAt: readTime(row[0]), ...kpStormScale(kp) };
+      const observedAt = utcFeedTime(row[0]);
+      if (!observedAt) continue;
+      return { kpIndex: kp, observedAt, ...kpStormScale(kp) };
     }
     if (row && typeof row === "object") {
       const record = row;
       const kp = readKp(record.kp_index) ?? readKp(record.estimated_kp) ?? readKp(record.kp) ?? readKp(record.Kp);
       if (kp === null) continue;
-      return { kpIndex: kp, observedAt: readTime(record.time_tag), ...kpStormScale(kp) };
+      const observedAt = utcFeedTime(record.time_tag);
+      if (!observedAt) continue;
+      return { kpIndex: kp, observedAt, ...kpStormScale(kp) };
     }
   }
   return null;
@@ -9389,8 +9398,8 @@ function parsePlasmaSpeed(payload) {
     const [timeTag, , rawSpeed] = row;
     const speed = typeof rawSpeed === "number" ? rawSpeed : Number.parseFloat(String(rawSpeed ?? ""));
     if (!Number.isFinite(speed) || speed <= 0) continue;
-    const observed = typeof timeTag === "string" ? /* @__PURE__ */ new Date(`${timeTag.replace(" ", "T")}Z`) : null;
-    const observedAt = observed && !Number.isNaN(observed.getTime()) ? observed.toISOString() : (/* @__PURE__ */ new Date()).toISOString();
+    const observedAt = utcFeedTime(timeTag);
+    if (!observedAt) continue;
     return { speedKmS: speed, observedAt };
   }
   return null;
@@ -9967,11 +9976,6 @@ function safeNasaUrl(raw) {
     return null;
   }
 }
-function isoOrNull(raw) {
-  if (typeof raw !== "string" || !raw.trim()) return null;
-  const parsed = new Date(raw);
-  return Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null;
-}
 function normalizeFeedImage(item, rover) {
   if (!isRecord(item)) return null;
   const { imageid, sol, camera, image_files: files, caption, credit, title, link, date_taken_utc, date_received } = item;
@@ -9983,8 +9987,8 @@ function normalizeFeedImage(item, rover) {
   if (!imageUrl) return null;
   const pageUrl = safeNasaUrl(link);
   if (!pageUrl) return null;
-  const takenUtc = isoOrNull(date_taken_utc);
-  const receivedUtc = isoOrNull(date_received);
+  const takenUtc = utcFeedTime(date_taken_utc);
+  const receivedUtc = utcFeedTime(date_received);
   if (!takenUtc || !receivedUtc) return null;
   return {
     id: imageid,
@@ -21808,7 +21812,7 @@ var package_default = {
     "test:workspace": "node --import tsx --test --test-force-exit scripts/test-workspace-shell.mjs && node --import tsx --test --test-force-exit scripts/test-workspace-dom.mjs && npm run test:workspace-sql && npm run test:workspace-auth && npm run test:workspace-sync && npm run test:workspace-import && npm run test:workspace-cloud-config && npm run test:workspace-config && npm run test:workspace-security && npm run test:workspace-home && npm run test:workspace-news && npm run test:workspace-chat && npm run test:nova-retrieval && npm run test:workspace-settings && npm run test:workspace-search && npm run test:workspace-astronomy && npm run test:workspace-modules && npm run test:workspace-intelligence && npm run test:life",
     "test:workspace-astronomy": "node --import tsx --test --test-force-exit scripts/test-workspace-astronomy.mjs",
     "test:workspace-auth": "node --import tsx --test --test-force-exit scripts/test-workspace-auth.mjs",
-    "test:workspace-chat": "node --import tsx --test --test-force-exit scripts/test-workspace-chat.mjs",
+    "test:workspace-chat": "node --import tsx --test --test-force-exit scripts/test-workspace-chat.mjs scripts/test-device-science.mjs",
     "test:workspace-home": "node --import tsx --test --test-force-exit scripts/test-workspace-home.mjs",
     "test:workspace-modules": "node --import tsx --test --test-force-exit scripts/test-workspace-modules.mjs",
     "test:workspace-intelligence": "node --import tsx --test --test-force-exit scripts/test-workspace-intelligence.mjs",

@@ -71,7 +71,7 @@ export default function HomePage({
     <div className="pb-4">
       <HomeHero onNavigate={onNavigate} />
 
-      <div className="relative z-10 -mt-6 sm:-mt-8">
+      <div className="relative z-10 mt-6">
         <SignalStrip apod={apod} iss={iss} neo={neo} earth={earth} />
       </div>
 
@@ -106,13 +106,12 @@ export default function HomePage({
           <div className="pointer-events-none absolute inset-0 grid-field opacity-50" aria-hidden="true" />
           <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="max-w-xl">
-              <p className="eyebrow">NOVA · grounded assistant</p>
+              <p className="eyebrow">{t('wsChatGuestChip')}</p>
               <h2 className="mt-2.5 text-[20px] font-semibold leading-snug tracking-[-0.02em] text-ink sm:text-[24px]">
-                {t('navAskNova')} — in English, සිංහල or தமிழ்
+                {t('orb_chatTitle')}
               </h2>
               <p className="mt-2 text-[12.5px] leading-relaxed text-ink-2">
-                Ask about a mission, a dataset or a result on this page. NOVA answers from retrieved NASA data and
-                says so when it does not know.
+                {t('orb_skyHint')}
               </p>
             </div>
             <button

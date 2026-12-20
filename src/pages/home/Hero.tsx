@@ -1,145 +1,92 @@
-'use client';
-
-/**
- * HomeHero — the first viewport.
- *
- * Composition rules applied here:
- *  - one focal point (the planet), one headline, one primary action;
- *  - copy column limited to 34rem so the eye lands before the data;
- *  - the scrim is a designed part of the image, not an afterthought;
- *  - the 3D scene is code-split and lazily mounted, with a real poster fallback.
- */
-
-import React, { Suspense, useEffect, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowDown, ArrowRight, Leaf } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Orbit, Pause, Sparkles } from 'lucide-react';
 import type { TabId } from '../../ui/navigation';
-import { Button } from '../../ui/primitives';
-import ErrorBoundary from '../../ui/ErrorBoundary';
-import { PosterEarth } from '../../components/hero/PosterEarth';
+import { navigate } from '../../app/router';
+import { queuePrompt } from '../../workspace/chat/pendingPrompt';
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
-import { idleWindow } from '../../lib/idleWindow';
+import { spaceSoundscape } from '../../utils/spaceSoundscape';
+import { useDevicePerformance } from '../../hooks/useDevicePerformance';
+import { getHeroEarthConfig } from '../../three/earthConfig';
+import ErrorBoundary from '../../ui/ErrorBoundary';
+import MoonCalendar from './MoonCalendar';
 
 const OrbitalEarth = lazyWithRetry(() => import('../../components/hero/OrbitalEarth'));
-
-// B: Defer 3D until idle — PosterEarth paints instantly (0 JS), OrbitalEarth hydrates after idle
-function useDeferUntilIdle(timeoutMs = 1800): boolean {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const idle = idleWindow().requestIdleCallback as undefined | ((cb: () => void, opts?: { timeout: number }) => number);
-    if (idle) {
-      const id = idle(() => setReady(true), { timeout: timeoutMs });
-      return () => idleWindow().cancelIdleCallback?.(id);
-    }
-    const t = setTimeout(() => setReady(true), 900);
-    return () => clearTimeout(t);
-  }, [timeoutMs]);
-  return ready;
-}
+const worlds = [
+  { id: 'earth', name: 'wsBodyEarth', title: 'heroTitleA', accent: 'heroTitleB', body: 'heroDescription', cta: 'heroCtaPrimary', destination: 'earth', diameter: '12,742', gravity: '9.81', period: '365.26' },
+  { id: 'moon', name: 'wsBodyMoon', title: 'orb_moonTitle', accent: 'orb_moonAccent', body: 'orb_moonBody', cta: 'orb_moonCta', destination: 'missions', diameter: '3,475', gravity: '1.62', period: '27.32' },
+  { id: 'mars', name: 'wsBodyMars', title: 'orb_marsTitle', accent: 'orb_marsAccent', body: 'orb_marsBody', cta: 'orb_marsCta', destination: '3d', diameter: '6,779', gravity: '3.71', period: '686.98' },
+] as const;
 
 export default function HomeHero({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
   const { t } = useTranslation();
-  const defer3DReady = useDeferUntilIdle();
-
+  const [index, setIndex] = useState(0);
+  const [rotate, setRotate] = useState(false);
+  const { supportsWebGL, isOptimizedModeActive, qualityProfile } = useDevicePerformance();
+  const canRotate = supportsWebGL && !isOptimizedModeActive && getHeroEarthConfig(qualityProfile).enableWebGL;
+  const world = worlds[index];
+  function go(next: number) {
+    setRotate(false);
+    setIndex((next + worlds.length) % worlds.length);
+    spaceSoundscape.cue('move');
+  }
+  function ask(question: string) {
+    queuePrompt(question);
+    navigate('/chat');
+  }
+  // The initial globe is a lit orthographic render of the bundled maps. Load
+  // the animated scene only on request. OrbitalEarth retains its PosterEarth fallback.
+  const poster = <img key={world.id} className="world-view__globe" src={`/images/orb-${world.id}.webp`} alt="" fetchPriority="high" />;
   return (
-    <section
-      className="cosmora-hero relative isolate overflow-hidden"
-      aria-labelledby="hero-title"
-    >
-      {/* Planet + atmosphere — B: PosterEarth first, 3D after idle (saves ~1.5MB LCP) */}
-      <div className="absolute inset-0 -z-10">
-        {defer3DReady ? (
-          <ErrorBoundary fallback={<PosterEarth />}>
-            <Suspense fallback={<PosterEarth />}>
-              <OrbitalEarth />
-            </Suspense>
-          </ErrorBoundary>
-        ) : (
-          <PosterEarth />
-        )}
-      </div>
-      <div className="absolute inset-0 -z-10 hero-scrim" aria-hidden="true" />
-      <div
-        className="cosmora-mobile-scrim"
-        aria-hidden="true"
-      />
-
-      <div className="mx-auto flex min-h-[590px] max-w-[1400px] flex-col justify-end px-4 pb-16 pt-16 sm:px-6 sm:pb-20 lg:min-h-[calc(100svh-72px)] lg:justify-between lg:px-8 lg:pb-20 lg:pt-20">
-        <div className="max-w-[36rem] lg:my-auto">
-          <p className="eyebrow lg-surface lg-specular lg-inset inline-flex items-center gap-2 rounded-full px-3 py-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-atmo" aria-hidden="true" />
-            {t('heroEyebrow')}
-          </p>
-
-          <h1
-            id="hero-title"
-            className="mt-5 text-[40px] font-semibold leading-[0.98] tracking-[-0.035em] text-ink sm:text-[56px] lg:text-[72px]"
-          >
-            {t('heroTitleA')}{' '}
-            <span className="cosmora-horizon">
-              {t('heroTitleB')}
-            </span>
-          </h1>
-
-          <p className="prose-measure mt-5 max-w-[34rem] text-[13.5px] leading-relaxed text-ink-2 sm:text-[15px]">
-            {t('heroDescription')}
-          </p>
-
-          <div className="mt-7 flex flex-wrap items-center gap-2.5">
-            <Button
-              variant="primary"
-              size="lg"
-              onClick={() => onNavigate('earth')}
-              icon={Leaf}
-              trailingIcon={ArrowRight}
-              className="w-full sm:w-auto"
-            >
-              {t('heroCtaPrimary')}
-            </Button>
-            <a
-              href="#mission-overview"
-              className="lg-btn lg-specular inline-flex h-12 w-full items-center justify-center gap-2 rounded-[10px] border border-line-strong/80 bg-void/40 px-5 text-sm font-medium text-ink glass transition-colors hover:border-atmo/40 hover:bg-void/60 sm:w-auto"
-            >
-              {t('heroCtaSecondary')}
-            </a>
+    <section className="cosmora-hero worlds" data-world={world.id} aria-labelledby="hero-title">
+      <div className="worlds__stage">
+        <div className="world-copy">
+          <div className="world-copy__kicker"><i />{t('heroEyebrow')}</div>
+          <div aria-live="polite">
+            <h1 id="hero-title">{t(world.title)}{' '}<span className="cosmora-horizon">{t(world.accent)}</span></h1>
+            <p>{t(world.body)}</p>
           </div>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('apod')}
-            className="group mt-5 inline-flex min-h-10 items-center gap-2 text-[12.5px] text-ink-3 transition-colors hover:text-ink"
-          >
-            <span className="h-px w-6 bg-line-strong transition-colors group-hover:bg-atmo" />
-            {t('heroCtaTertiary')}
-            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" strokeWidth={1.8} />
-          </button>
+          <div className="world-copy__actions">
+            <button type="button" className="lg-btn lg-btn--primary cosmora-primary" onClick={() => onNavigate(world.destination)}>
+              {t(world.cta)} <ArrowUpRight size={17} />
+            </button>
+            <button type="button" className="lg-btn lg-surface" onClick={() => ask(t(`orb_${world.id}Prompt`))}>
+              <Sparkles size={16} />{t('navAskNova')}
+            </button>
+          </div>
+          <dl className="world-stats">
+            <div><dt>{t('orb_diameter')}</dt><dd>{world.diameter} <small>km</small></dd></div>
+            <div><dt>{t('orb_gravity')}</dt><dd>{world.gravity} <small>m/s²</small></dd></div>
+            <div><dt>{t('orb_around')}</dt><dd>{world.period} <small>{t('orb_days')}</small></dd></div>
+          </dl>
         </div>
-
-        {/* Credibility strip: verifiable facts only, no invented counters.
-            Kept in normal flow so it aligns with the 1400px grid and can never
-            collide with the hero copy or the docked SignalStrip below. */}
-        <div className="cosmora-facts lg-surface lg-specular lg-floating mt-10 flex flex-col gap-4 rounded-xl px-4 py-3.5 sm:mt-14 lg:mt-12 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-3">
-            <span>{t('heroFact1')}</span>
-            <span className="h-3 w-px bg-line-strong" aria-hidden="true" />
-            <span>{t('heroFact2')}</span>
-            <span className="h-3 w-px bg-line-strong" aria-hidden="true" />
-            <span>{t('heroFact3')}</span>
+        <div className="world-view">
+          <div className="world-view__orbit" aria-hidden="true">
+            {rotate && canRotate ? (
+              <ErrorBoundary fallback={poster}>
+                <Suspense fallback={poster}><OrbitalEarth className="world-view__scene" /></Suspense>
+              </ErrorBoundary>
+            ) : poster}
           </div>
-
-          <div className="flex items-center justify-between gap-4 lg:justify-end">
-            <p className="max-w-[20rem] text-[10.5px] leading-relaxed text-ink-4">{t('heroImageCredit')}</p>
-            <a
-              href="#mission-overview"
-              aria-label={t('heroScroll')}
-              className="lg-btn hidden h-9 w-9 shrink-0 place-items-center rounded-full border border-line-strong/70 text-ink-3 transition-colors hover:border-atmo/50 hover:text-ink sm:grid"
-            >
-              <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.8} />
-            </a>
+          <div className="world-picker">
+            <button type="button" aria-label={t('orb_prev')} onClick={() => go(index - 1)}><ChevronLeft size={19} /></button>
+            <span aria-live="polite">{t(world.name)}</span>
+            <button type="button" aria-label={t('orb_next')} onClick={() => go(index + 1)}><ChevronRight size={19} /></button>
+            {world.id === 'earth' && canRotate && (
+              <button type="button" className="world-picker__rotate" onClick={() => setRotate(!rotate)} aria-pressed={rotate}
+                aria-label={t(rotate ? 'orb_static' : 'orb_3d')} title={t(rotate ? 'orb_static' : 'orb_3d')}>
+                {rotate ? <Pause size={16} /> : <Orbit size={18} />}
+              </button>
+            )}
           </div>
         </div>
       </div>
+      <MoonCalendar ask={ask} />
+      <nav className="world-links" aria-label={t('welcomeTopicsLabel')}>
+        <a href="#mission-overview">{t('heroCtaSecondary')} <ArrowUpRight size={14}/></a>
+        <button type="button" onClick={() => onNavigate('apod')}>{t('heroCtaTertiary')} <ArrowUpRight size={14}/></button>
+        {world.id === 'earth' && <small>{t('heroImageCredit')}</small>}
+      </nav>
     </section>
   );
 }

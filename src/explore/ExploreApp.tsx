@@ -20,6 +20,7 @@ import OfflineIndicator from '../components/OfflineIndicator';
 import { ExportHtmlModal } from '../components/ExportHtmlModal';
 import WelcomeScreen from '../components/WelcomeScreen';
 import { persistWelcomePreference, shouldShowWelcome } from '../lib/welcome';
+import { spaceSoundscape } from '../utils/spaceSoundscape';
 import { useFavorites } from '../utils/favorites';
 import { useTheme } from '../app/theme';
 import { ArrowLeft, Download } from 'lucide-react';
@@ -49,7 +50,6 @@ const MarsArchiveExplorer = lazyWithRetry(() => import('../components/MarsArchiv
 const SolarWeather = lazyWithRetry(() => import('../components/SolarWeather.jsx'));
 const SmartSpaceQuiz = lazyWithRetry(() => import('../components/SmartSpaceQuiz.jsx'));
 const SpaceQuizModule = lazyWithRetry(() => import('../components/SpaceQuizModule.jsx'));
-const AmbientSoundscapeControl = lazyWithRetry(() => import('../components/AmbientSoundscapeControl'));
 
 /** Shown while a destination chunk streams in — never a blank frame. */
 function DestinationSkeleton() {
@@ -131,7 +131,7 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
 
   /* First-visit welcome screen: storage rules live in lib/welcome. */
   useEffect(() => {
-    setWelcomeVisible(shouldShowWelcome());
+    if (window.location.pathname === '/') setWelcomeVisible(shouldShowWelcome());
   }, []);
 
   const dismissWelcome = useCallback((showOnStartup: boolean) => {
@@ -151,6 +151,7 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
 
   const handleTabSwitch = useCallback(
     (next: TabId) => {
+      spaceSoundscape.cue('move');
       pendingTabTransitionRef.current = next;
       onSelectTab(next);
     },
@@ -615,9 +616,6 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
       {/* App-level utilities: available on every destination. */}
       <div className="mx-auto mt-4 flex w-full max-w-[1400px] flex-wrap items-center justify-between gap-4 border-t border-line/60 px-4 py-5 sm:px-6 lg:px-8">
         <div className="flex flex-wrap items-center gap-3">
-          <Suspense fallback={null}>
-            <AmbientSoundscapeControl lang={lang} />
-          </Suspense>
           <PWAInstallButton lang={lang} />
         </div>
         <div className="flex flex-wrap items-center gap-2">

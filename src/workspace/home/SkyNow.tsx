@@ -1,7 +1,7 @@
 /**
  * "Sky now" — three live astronomy feeds on the home dashboard.
  *
- * APOD, the next close approach from NASA NeoWs and the ISS ground track already
+ * APOD, the closest approach in the feed from NASA NeoWs and the ISS ground track already
  * ship as server routes used elsewhere in NOVA; this card reads the same routes
  * instead of inventing a fourth data path. Every state is labelled: loading,
  * ready, "cached reference" when the server served its fallback, or a plain
@@ -83,7 +83,7 @@ export function parseNeo(payload: unknown): Parsed<NeoFeed> | null {
       const velocity = asRecord(approach.relative_velocity);
       const name = asString(object.name);
       const lunar = asString(miss?.lunar);
-      if (!name || !lunar) continue;
+      if (!name || !lunar.trim() || !Number.isFinite(Number(lunar)) || Number(lunar) < 0) continue;
       rows.push({
         name,
         date: asString(approach.close_approach_date),
@@ -104,7 +104,8 @@ export function parseIss(payload: unknown): Parsed<IssFeed> | null {
   if (!body || body.success !== true || !data) return null;
   const lat = asString(data.latitude ?? undefined);
   const lon = asString(data.longitude ?? undefined);
-  if (!lat || !lon) return null;
+  if (!lat.trim() || !lon.trim() || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon))) return null;
+  if (Math.abs(Number(lat)) > 90 || Math.abs(Number(lon)) > 180) return null;
   return {
     data: { lat, lon, alt: asString(data.altitude ?? undefined) },
     fallback: body.isFallback === true,
@@ -123,20 +124,26 @@ function useFeed<T>(url: string, parse: (payload: unknown) => Parsed<T> | null) 
 
   useEffect(() => {
     let alive = true;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 26_000);
     setState({ status: 'loading', data: null, fallback: false });
     void (async () => {
       try {
-        const response = await fetch(url, { headers: { Accept: 'application/json' } });
+        const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const parsed = parse(await response.json());
         if (!alive) return;
         setState(parsed ? { status: 'ready', data: parsed.data, fallback: parsed.fallback } : { status: 'error', data: null, fallback: false });
       } catch {
         if (alive) setState({ status: 'error', data: null, fallback: false });
+      } finally {
+        window.clearTimeout(timer);
       }
     })();
     return () => {
       alive = false;
+      window.clearTimeout(timer);
+      controller.abort();
     };
   }, [url, parse, attempt]);
 

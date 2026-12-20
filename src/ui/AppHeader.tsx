@@ -31,6 +31,7 @@ import { NAV_ENTRIES, NAV_GROUPS, type TabId } from './navigation';
 import { cx } from './primitives';
 import { useBodyScrollLock, useEscape, useFocusTrap, useMediaQuery } from '../app/hooks';
 import { CosmoraMark } from './CosmoraMark';
+import AmbientSoundscapeControl from '../components/AmbientSoundscapeControl';
 import { LANGUAGES, selectLanguage } from './languages';
 
 function useOutsideClose(onClose: () => void) {
@@ -238,6 +239,7 @@ export default function AppHeader({
         <div className="cosmora-actions">
           {dataStatus ? <div className="cosmora-status">{dataStatus}</div> : null}
 
+          <AmbientSoundscapeControl lang={lang} />
           {/* Language ------------------------------------------------------ */}
           <div className="relative">
             <button
@@ -263,7 +265,7 @@ export default function AppHeader({
                   className="lg-menu lg-specular absolute right-0 top-[calc(100%+8px)] w-56 overflow-hidden rounded-[12px] border border-line bg-abyss/97 p-1.5 shadow-[0_24px_60px_-28px_rgba(0,0,0,0.95)] glass-strong"
                 >
                   <p className="px-2.5 pb-1 pt-1.5 font-mono text-[9.5px] uppercase tracking-[0.16em] text-ink-4">
-                    Interface language
+                    {t('navLanguage')}
                   </p>
                   {LANGUAGES.map((item) => (
                     <button
