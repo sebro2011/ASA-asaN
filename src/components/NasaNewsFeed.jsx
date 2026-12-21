@@ -177,21 +177,13 @@ function NasaNewsFeed() {
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 mb-2">
             <Flame className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Space News & NASA APOD</span>
+            <span>{t('newsEyebrow')}</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight flex items-center gap-2.5">
             <Newspaper className="w-7 h-7 text-cyan-400" />
-            <span>
-              {currentLang === 'si' && 'අභ්‍යවකාශ පුවත් සහ NASA APOD'}
-              {currentLang === 'ta' && 'விண்வெளி செய்திகள் மற்றும் NASA APOD'}
-              {currentLang === 'en' && 'Space News & Cosmic Discoveries'}
-            </span>
+            <span>{t('newsTitle')}</span>
           </h2>
-          <p className="text-xs sm:text-sm text-ink-3 mt-1 max-w-2xl">
-            {currentLang === 'si' && 'විවිධ මූලාශ්‍රවල අභ්‍යවකාශ පුවත් සහ NASA APOD. පරිවර්තනය නොලැබුණහොත් මුල් පෙළ පෙන්වයි.'}
-            {currentLang === 'ta' && 'பல மூலங்களின் விண்வெளிச் செய்திகள் மற்றும் NASA APOD. மொழிபெயர்ப்பு கிடைக்காவிட்டால் அசல் உரை காட்டப்படும்.'}
-            {currentLang === 'en' && 'Space news from multiple providers and NASA APOD. Translation may be unavailable; original text is retained.'}
-          </p>
+          <p className="text-xs sm:text-sm text-ink-3 mt-1 max-w-2xl">{t('newsIntro')}</p>
         </div>
 
         {/* Action Controls */}
@@ -199,15 +191,15 @@ function NasaNewsFeed() {
           <button
             onClick={() => { fetchApod(); fetchNewsFeed(true); }}
             className="p-2.5 rounded-[10px] bg-surface/65 border border-line text-ink-2 hover:text-cyan-400 hover:border-cyan-500/50 transition shadow-md flex items-center gap-2 text-xs font-semibold"
-            title="Refresh Feed"
+            title={t('newsRefreshFeed')}
           >
             <RotateCw className={`w-4 h-4 ${newsLoading ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">Refresh</span>
+            <span className="hidden sm:inline">{t('newsRefresh')}</span>
           </button>
         </div>
       </div>
 
-      {!apodLoading && !apod && <p role="status" className="text-sm text-ink-3">NASA APOD is currently unavailable.</p>}
+      {!apodLoading && !apod && <p role="status" className="text-sm text-ink-3">{t('newsApodUnavailable')}</p>}
       {/* Featured NASA APOD Highlight Banner */}
       {apod && (
         <div className="relative rounded-3xl overflow-hidden border border-cyan-500/25 bg-gradient-to-r from-[#0B0F19] via-[#0e1626] to-[#0B0F19] p-1 shadow-2xl glass-strong">
@@ -218,7 +210,7 @@ function NasaNewsFeed() {
                 src={apod.url}
                 alt={apod.title}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-              /> : <p className="p-6 text-ink-2">Video APOD: open the media link below.</p>}
+              /> : <p className="p-6 text-ink-2">{t('newsVideoApod')}</p>}
               <div className="absolute top-3 left-3">
                 <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-[#0B0F19]/90 text-cyan-300 border border-cyan-500/40 glass flex items-center gap-1.5">
                   <Compass className="w-3.5 h-3.5 text-cyan-400" />
@@ -231,10 +223,10 @@ function NasaNewsFeed() {
             <div className="lg:col-span-7 space-y-4">
               <div className="flex items-center gap-2">
                 <span className="px-2.5 py-0.5 rounded text-[11px] font-mono font-bold bg-emerald-500/15 text-signal border border-emerald-500/30">
-                  FEATURED DISCOVERY
+                  {t('newsFeaturedDiscovery')}
                 </span>
                 <span className="text-xs text-ink-3 font-mono">
-                  Original text
+                  {t('newsOriginalText')}
                 </span>
               </div>
 
@@ -248,14 +240,14 @@ function NasaNewsFeed() {
 
               {apod._source === 'NASA Science APOD archive' && <p className="text-xs text-ink-3">{t('apodScienceSource')}</p>}
               <div className="pt-2 flex flex-wrap items-center gap-3">
-                {apod._source === 'NASA Science APOD archive' && apod.source_url?.startsWith('https://science.nasa.gov/image-article/apod-') && <a href={apod.source_url} target="_blank" rel="noreferrer noopener" className="text-xs text-atmo underline">Open NASA record ↗</a>}
+                {apod._source === 'NASA Science APOD archive' && apod.source_url?.startsWith('https://science.nasa.gov/image-article/apod-') && <a href={apod.source_url} target="_blank" rel="noreferrer noopener" className="text-xs text-atmo underline">{t('newsOpenNasaRecord')} ↗</a>}
                 <a
                   href={apod.hdurl || apod.url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-4 py-2 rounded-[10px] text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white transition flex items-center gap-2 shadow-lg shadow-cyan-600/30"
                 >
-                  <span>Open APOD media</span>
+                  <span>{t('newsOpenApodMedia')}</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
 
@@ -279,9 +271,7 @@ function NasaNewsFeed() {
             onChange={(val) => setSearchQuery(val)}
             lang={currentLang}
             placeholder={
-              currentLang === 'si' ? 'අභ්‍යවකාශ පුවත් හඬින් හෝ ලියා සොයන්න...' :
-              currentLang === 'ta' ? 'செய்திகளை குரல் மூலம் தேடுங்கள்...' :
-              'Speak or search space news...'
+              t('newsSearchPlaceholder')
             }
           />
         </div>
@@ -305,23 +295,21 @@ function NasaNewsFeed() {
       </div>
 
       {/* News Cards Grid */}
-      {!newsLoading && newsStatus.ok && newsStatus.partial && <p role="status" className="text-sm text-caution">{currentLang === 'si' ? 'සමහර පුවත් මූලාශ්‍ර දැනට නොලැබේ.' : currentLang === 'ta' ? 'சில செய்தி மூலங்கள் தற்போது கிடைக்கவில்லை.' : 'Some news providers are currently unavailable.'}</p>}
+      {!newsLoading && newsStatus.ok && newsStatus.partial && <p role="status" className="text-sm text-caution">{t('newsProvidersUnavailable')}</p>}
       {newsLoading ? (
         <div className="py-24 flex flex-col items-center justify-center gap-3 text-ink-3">
           <div className="w-10 h-10 border-2 border-cyan-500/20 border-t-cyan-400 rounded-full animate-spin"></div>
-          <p className="text-xs font-mono">Loading space news...</p>
+          <p className="text-xs font-mono">{t('newsLoading')}</p>
         </div>
       ) : !newsStatus.ok ? (
         <div role="alert" className="py-16 text-center text-ink-3 apple-liquid-glass rounded-3xl">
-          <p>{currentLang === 'si' ? 'පුවත් සේවාව දැනට ලබාගත නොහැක.' : currentLang === 'ta' ? 'செய்தி சேவை தற்போது கிடைக்கவில்லை.' : 'The news service is currently unavailable.'}</p>
-          <button type="button" onClick={() => fetchNewsFeed(true)} className="mt-3 rounded-lg border border-line px-4 py-2 text-ink">{currentLang === 'si' ? 'නැවත උත්සාහ කරන්න' : currentLang === 'ta' ? 'மீண்டும் முயற்சிக்கவும்' : 'Retry'}</button>
+          <p>{t('newsServiceUnavailable')}</p>
+          <button type="button" onClick={() => fetchNewsFeed(true)} className="mt-3 rounded-lg border border-line px-4 py-2 text-ink">{t('newsRetry')}</button>
         </div>
       ) : filteredNews.length === 0 ? (
         <div className="py-16 text-center text-ink-3 apple-liquid-glass rounded-3xl">
           <Info className="w-8 h-8 text-cyan-400 mx-auto mb-2 opacity-60" />
-          <p className="text-sm">{newsItems.length === 0
-            ? (currentLang === 'si' ? 'දැනට පුවත් හමු නොවීය.' : currentLang === 'ta' ? 'தற்போது செய்திகள் இல்லை.' : 'No news returned by the available providers.')
-            : (currentLang === 'si' ? 'සෙවුමට ගැළපෙන පුවත් නැත.' : currentLang === 'ta' ? 'தேடலுக்குப் பொருந்தும் செய்திகள் இல்லை.' : 'No news matches your search.')}</p>
+          <p className="text-sm">{t(newsItems.length === 0 ? 'newsNoItems' : 'newsNoMatches')}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -359,7 +347,7 @@ function NasaNewsFeed() {
                   <button
                     onClick={() => toggleBookmark(article.guid)}
                     className="absolute top-3 right-3 p-2 rounded-[10px] apple-liquid-glass text-ink-2 hover:text-ink transition"
-                    title="Bookmark Article"
+                    title={t('newsBookmarkArticle')}
                   >
                     <Bookmark className={`w-3.5 h-3.5 ${isBookmarked ? 'fill-cyan-400 text-cyan-400' : ''}`} />
                   </button>
@@ -372,14 +360,14 @@ function NasaNewsFeed() {
                     <div className="flex items-center justify-between text-[11px] text-ink-3 font-mono">
                       <div className="flex items-center gap-1.5">
                         <Calendar className="w-3 h-3 text-cyan-400" />
-                        <span>{article.pubDate ? new Date(article.pubDate).toLocaleDateString() : 'Date unavailable'}</span>
+                        <span>{article.pubDate ? new Date(article.pubDate).toLocaleDateString(currentLang === 'si' ? 'si-LK' : currentLang === 'ta' ? 'ta-LK' : 'en-US') : t('newsDateUnavailable')}</span>
                       </div>
 
                       <span>{article.source}</span>
                       {isTranslating ? (
                         <span className="flex items-center gap-1 text-caution text-[10px]">
                           <Sparkles className="w-3 h-3 animate-spin" />
-                          Translating...
+                          {t('newsTranslating')}
                         </span>
                       ) : translated ? (
                         <span className="flex items-center gap-1 text-signal text-[10px]">
@@ -387,7 +375,7 @@ function NasaNewsFeed() {
                           {currentLang === 'si' ? 'සිංහල' : 'தமிழ்'}
                         </span>
                       ) : currentLang !== 'en' ? (
-                        <span className="text-[10px]">Original text</span>
+                        <span className="text-[10px]">{t('newsOriginalText')}</span>
                       ) : null}
                     </div>
 
@@ -407,14 +395,14 @@ function NasaNewsFeed() {
                     <button
                       onClick={() => copyArticleLink(article.guid, article.link)}
                       className="text-xs text-ink-3 hover:text-ink-2 transition flex items-center gap-1"
-                      title="Copy Link"
+                      title={t('newsCopyLink')}
                     >
                       {copiedId === article.guid ? (
                         <Check className="w-3.5 h-3.5 text-signal" />
                       ) : (
                         <Share2 className="w-3.5 h-3.5" />
                       )}
-                      <span>{copiedId === article.guid ? 'Copied' : 'Share'}</span>
+                      <span>{t(copiedId === article.guid ? 'newsCopied' : 'newsShare')}</span>
                     </button>
 
                     <a
@@ -423,7 +411,7 @@ function NasaNewsFeed() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-xs font-semibold text-cyan-400 hover:text-cyan-300 transition group-hover:translate-x-0.5 duration-200"
                     >
-                      <span>Read Release</span>
+                      <span>{t('newsReadRelease')}</span>
                       <ChevronRight className="w-3.5 h-3.5" />
                     </a>
                   </div>

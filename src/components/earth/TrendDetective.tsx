@@ -119,8 +119,17 @@ const BASELINE_OPTIONS: Array<{ value: BaselineMode; labelKey: string }> = [
 
 const STUDY_PRESETS: GazetteerEntry[] = [
   SRI_LANKA_PLACES[0],
-  ...SRI_LANKA_PLACES.slice(1, 7),
-  ...WORLD_PLACES.slice(0, 5)
+  SRI_LANKA_PLACES[1],
+  WORLD_PLACES[0],
+  WORLD_PLACES[1],
+  WORLD_PLACES[2],
+  WORLD_PLACES[3],
+  WORLD_PLACES[4],
+  WORLD_PLACES[5],
+  WORLD_PLACES[6],
+  WORLD_PLACES[7],
+  WORLD_PLACES[8],
+  WORLD_PLACES[10],
 ];
 
 const AXIS = '#8294ad';
@@ -415,7 +424,7 @@ export default function TrendDetective({ area, onAreaChange, onPowerResolved, re
         <PanelHeader
           eyebrow="NASA POWER · Gridded Climate Intelligence"
           title={t('earthStudyArea')}
-          description={t('earthSriLankaMonsoon')}
+          description={t('earthGuideGlobalStudyArea')}
           icon={MapPin}
           actions={
             <div className="flex flex-wrap items-center gap-2">
@@ -450,8 +459,8 @@ export default function TrendDetective({ area, onAreaChange, onPowerResolved, re
 
         <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
           <div className="space-y-3">
-            <p className="eyebrow">{t('earthSriLankaPlaces')}</p>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('earthSriLankaPlaces')}>
+            <p className="eyebrow">{t('earthStudyPresetsLabel')}</p>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('earthStudyPresetsLabel')}>
               {STUDY_PRESETS.map((preset) => {
                 const active =
                   Math.abs(preset.latitude - area.latitude) < 0.01 && Math.abs(preset.longitude - area.longitude) < 0.01;

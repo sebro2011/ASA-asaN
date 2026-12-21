@@ -166,9 +166,9 @@ function render() {
   );
 }
 
-// Render immediately so first paint is never blocked on a 200KB locale chunk.
-// Returning si/ta readers get English for one frame then switch without flash
-// (the header updates via i18next); first-time en visitors had no wait before
-// and still don't. This cuts ~400-800ms off cold open on slow networks.
-render();
-void ensureInitialLanguage().catch(() => undefined);
+// Resolve the saved language before mounting the UI. This prevents returning
+// Sinhala/Tamil readers from seeing an English flash while their locale chunk
+// loads. English remains the safe fallback if storage or a locale import fails.
+void ensureInitialLanguage()
+  .catch(() => undefined)
+  .finally(render);

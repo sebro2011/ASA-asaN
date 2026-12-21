@@ -15,10 +15,10 @@ import { NAV_ENTRIES, type TabId } from './navigation';
 import { APP_VERSION_LABEL } from '../lib/version';
 
 const SOURCES = [
-  { name: 'NASA Open APIs', detail: 'APOD · NeoWs · EPIC · Exoplanet Archive', href: 'https://api.nasa.gov' },
-  { name: 'NASA POWER', detail: 'Monthly climate & land-surface archive', href: 'https://power.larc.nasa.gov' },
-  { name: 'NASA GIBS', detail: 'EOSDIS Global Imagery Browse Services', href: 'https://nasa.github.io/nasaworldview' },
-  { name: 'NASA EONET / News', detail: 'Agency releases & mission imagery', href: 'https://www.nasa.gov/news/' }
+  { name: 'NASA Open APIs', detailKey: 'footerSourceOpenApis', href: 'https://api.nasa.gov' },
+  { name: 'NASA POWER', detailKey: 'footerSourcePower', href: 'https://power.larc.nasa.gov' },
+  { name: 'NASA GIBS', detailKey: 'footerSourceGibs', href: 'https://nasa.github.io/nasaworldview' },
+  { name: 'NASA EONET / News', detailKey: 'footerSourceEonet', href: 'https://www.nasa.gov/news/' }
 ];
 
 export default function AppFooter({
@@ -35,10 +35,10 @@ export default function AppFooter({
 }) {
   const { t } = useTranslation();
   const groups: Array<{ title: string; ids: TabId[] }> = [
-    { title: 'Explore', ids: ['space-shorts', 'apod', '3d', 'missions', 'quiz'] },
-    { title: 'Earth', ids: ['earth', 'epic', 'iss'] },
-    { title: 'Solar system', ids: ['asteroids', 'exoplanets', 'launch'] },
-    { title: 'Library', ids: ['saved'] }
+    { title: t('navExplore'), ids: ['space-shorts', 'apod', '3d', 'missions', 'quiz'] },
+    { title: t('navEarth'), ids: ['earth', 'epic', 'iss'] },
+    { title: t('navSystem'), ids: ['asteroids', 'exoplanets', 'launch'] },
+    { title: t('footerGroupLibrary'), ids: ['saved'] }
   ];
 
   return (
@@ -48,8 +48,7 @@ export default function AppFooter({
           <div>
             <p className="text-sm font-semibold tracking-[0.06em] text-ink">COSMORA</p>
             <p className="mt-2 max-w-sm text-[12.5px] leading-relaxed text-ink-3">
-              An independent, trilingual interface to publicly available NASA science data. Not affiliated with or
-              endorsed by the National Aeronautics and Space Administration.
+              {t('footerDisclaimer')}
             </p>
             <button
               type="button"
@@ -57,7 +56,7 @@ export default function AppFooter({
               className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface/60 px-2.5 text-[11.5px] text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
             >
               <Download className="h-3.5 w-3.5" strokeWidth={1.8} />
-              Export as single-file HTML
+              {t('footerExport')}
             </button>
             <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-4">
               English · සිංහල · தமிழ்
@@ -91,7 +90,7 @@ export default function AppFooter({
         </div>
 
         <div className="mt-10 rounded-[14px] border border-line/70 bg-surface/40 p-4">
-          <p className="eyebrow">Data sources</p>
+          <p className="eyebrow">{t('footerSources')}</p>
           <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {SOURCES.map((source) => (
               <li key={source.name}>
@@ -103,7 +102,7 @@ export default function AppFooter({
                 >
                   <span>
                     <span className="block text-[12px] font-medium text-ink-2 group-hover:text-ink">{source.name}</span>
-                    <span className="mt-0.5 block text-[10.5px] leading-snug text-ink-4">{source.detail}</span>
+                    <span className="mt-0.5 block text-[10.5px] leading-snug text-ink-4">{t(source.detailKey)}</span>
                   </span>
                   <ArrowUpRight className="mt-0.5 h-3 w-3 shrink-0 text-ink-4 group-hover:text-atmo" strokeWidth={1.8} />
                 </a>
@@ -113,10 +112,7 @@ export default function AppFooter({
         </div>
 
         <div className="mt-8 flex flex-col gap-3 border-t border-line/60 pt-5 text-[11px] text-ink-4 sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            Earth imagery: NASA Blue Marble / Visible Earth. Values shown in the Earth Lab are NASA POWER grid
-            estimates, not station measurements.
-          </p>
+          <p>{t('footerEarthImageryNote')}</p>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {onReplayWelcome ? (
               <button
@@ -131,7 +127,7 @@ export default function AppFooter({
             <span className="font-mono uppercase tracking-[0.14em]" data-testid="app-version">
               {APP_VERSION_LABEL}
             </span>
-            <span className="font-mono uppercase tracking-[0.14em]">Built for scientific literacy</span>
+            <span className="font-mono uppercase tracking-[0.14em]">{t('footerRights')}</span>
           </div>
         </div>
       </div>

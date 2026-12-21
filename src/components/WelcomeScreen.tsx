@@ -6,7 +6,7 @@
  * Design constraints (feature brief):
  *  - Premium but lightweight: a static, decorative space illustration, no video and
  *    no 3D; the departure transition respects reduced motion.
- *  - Swipe to enter, with an equivalent single-tap / keyboard alternative.
+ *  - One clear tap / keyboard entry action, plus direct topic destinations.
  *  - The "Show welcome screen on startup" preference is opt-in (default off)
  *    so returning users are never interrupted unless they asked for it.
  *  - Dialog semantics, labelled controls, Escape-to-dismiss and focus handoff
@@ -18,7 +18,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, ChevronDown, ChevronsRight, Sparkles, Globe2, Rocket, Orbit, Earth } from 'lucide-react';
+import { ArrowRight, ChevronDown, Sparkles, Globe2, Rocket, Orbit, Earth } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useBodyScrollLock, useFocusTrap } from '../app/hooks';
 import { CosmoraMark } from '../ui/CosmoraMark';
@@ -43,30 +43,16 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ lang, onDismiss, o
   const { t, i18n } = useTranslation();
   const [showOnStartup, setShowOnStartup] = useState<boolean>(() => initialShowOnStartup());
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  const trackRef = useRef<HTMLDivElement | null>(null);
-  const [progress, setProgress] = useState(0);
-  const [dragging, setDragging] = useState(false);
   const [departing, setDeparting] = useState(false);
-  const progressRef = useRef(0);
-  const dragRef = useRef<{ id: number; startX: number; startProgress: number } | null>(null);
   const departingRef = useRef(false);
   const destination = useRef<TabId | null>(null);
   const completedRef = useRef(false);
   const systemReducedMotion = useReducedMotion();
   const quietMotion = reducedMotion || Boolean(systemReducedMotion);
 
-  const updateProgress = (value: number) => {
-    const clamped = Math.max(0, Math.min(100, value));
-    progressRef.current = clamped;
-    setProgress(clamped);
-  };
-
   const enter = useCallback(() => {
     if (departingRef.current) return;
     departingRef.current = true;
-    dragRef.current = null;
-    setDragging(false);
-    updateProgress(100);
     spaceSoundscape.cue('open');
     setDeparting(true);
   }, []);
@@ -75,48 +61,6 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ lang, onDismiss, o
     if (departingRef.current) return;
     destination.current = tab;
     enter();
-  };
-
-  const pointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (departingRef.current || !event.isPrimary || event.button !== 0) return;
-    if (!(event.target as Element).closest('[data-swipe-handle]')) return;
-    event.currentTarget.focus({ preventScroll: true });
-    dragRef.current = { id: event.pointerId, startX: event.clientX, startProgress: progressRef.current };
-    setDragging(true);
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-  const pointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (!drag || drag.id !== event.pointerId) return;
-    const track = trackRef.current;
-    if (!track) return;
-    const handle = track.querySelector<HTMLElement>('[data-swipe-handle]');
-    const travel = track.clientWidth - (handle?.offsetWidth || 40) - 12;
-    if (travel > 0) updateProgress(drag.startProgress + (event.clientX - drag.startX) / travel * 100);
-  };
-  const pointerEnd = (event: React.PointerEvent<HTMLDivElement>, cancelled = false) => {
-    if (!dragRef.current || dragRef.current.id !== event.pointerId) return;
-    dragRef.current = null;
-    setDragging(false);
-    if (!cancelled && progressRef.current >= 85) enter();
-    else updateProgress(0);
-  };
-  const sliderKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (departingRef.current) return;
-    if (event.key === 'Enter' || event.key === ' ' || event.key === 'End') {
-      event.preventDefault();
-      enter();
-      return;
-    }
-    const delta = event.key === 'ArrowRight' || event.key === 'ArrowUp' ? 10
-      : event.key === 'ArrowLeft' || event.key === 'ArrowDown' ? -10
-      : event.key === 'PageUp' ? 25 : event.key === 'PageDown' ? -25 : 0;
-    if (event.key === 'Home' || delta) {
-      event.preventDefault();
-      const next = event.key === 'Home' ? 0 : progressRef.current + delta;
-      if (next >= 100) enter();
-      else updateProgress(next);
-    }
   };
 
   // Ref-counted body scroll lock + keyboard focus trap (restores focus on dismiss).
@@ -195,32 +139,15 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ lang, onDismiss, o
             <p id="welcome-body" className="welcome-screen__body">{t('welcomeBody')}</p>
 
             <div className="welcome-screen__actions">
-              <button type="button" onClick={enter} disabled={departing} className="welcome-screen__alternative">{t('welcomeSwipeAlternative')} <ArrowRight size={18} aria-hidden="true" /></button>
-              <div
-                ref={trackRef}
+              <button
                 id="welcome-begin"
-                className={`welcome-screen__slide${dragging ? ' is-dragging' : ''}`}
-                role="slider"
-                tabIndex={0}
-                aria-label={t('welcomeSwipe')}
-                aria-describedby="welcome-swipe-hint"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(progress)}
-                aria-disabled={departing}
-                onPointerDown={pointerDown}
-                onPointerMove={pointerMove}
-                onPointerUp={(event) => pointerEnd(event)}
-                onPointerCancel={(event) => pointerEnd(event, true)}
-                onLostPointerCapture={(event) => pointerEnd(event, true)}
-                onKeyDown={sliderKeyDown}
+                type="button"
+                onClick={enter}
+                disabled={departing}
+                className="welcome-screen__alternative"
               >
-                <span className="welcome-screen__slide-fill" style={{ width: `calc(46px + ${progress}% - ${progress * 0.52}px)` }} aria-hidden="true" />
-                <span className="welcome-screen__slide-label" style={{ opacity: Math.max(0, 1 - progress / 55) }} aria-hidden="true">{t('welcomeSwipe')}</span>
-                <ChevronsRight className="welcome-screen__slide-chevrons" size={18} aria-hidden="true" />
-                <span className="welcome-screen__slide-handle" style={{ left: `calc(6px + ${progress}% - ${progress * 0.52}px)` }} data-swipe-handle aria-hidden="true"><ArrowRight size={22} strokeWidth={1.8} /></span>
-              </div>
-              <p id="welcome-swipe-hint" className="sr-only">{t('welcomeSwipeHint')}</p>
+                {t('welcomeSwipeAlternative')} <ArrowRight size={18} aria-hidden="true" />
+              </button>
             </div>
             <label className="welcome-screen__preference">
               <input type="checkbox" disabled={departing} checked={showOnStartup} onChange={(event) => setShowOnStartup(event.target.checked)} />

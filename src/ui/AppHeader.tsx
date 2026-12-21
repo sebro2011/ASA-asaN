@@ -127,7 +127,7 @@ export default function AppHeader({
           type="button"
           onClick={() => go('home')}
           className="group flex min-w-0 items-center gap-2.5 rounded-lg text-left"
-          aria-label="COSMORA — home"
+          aria-label={`${t('appName')} — ${t('navHome')}`}
         >
           <CosmoraMark />
           <span className="cosmora-wordmark">COSMORA</span>
@@ -145,7 +145,7 @@ export default function AppHeader({
         ) : null}
 
         {/* Desktop navigation ---------------------------------------------- */}
-        <nav className="cosmora-nav" aria-label="Primary">
+        <nav className="cosmora-nav" aria-label={t('navPrimary')}>
           <button
             type="button"
             onClick={() => go('home')}
@@ -247,7 +247,7 @@ export default function AppHeader({
               onClick={() => { setOpenGroup(null); setLangOpen((open) => !open); }}
               aria-expanded={langOpen}
               aria-haspopup="menu"
-              aria-label={`Language: ${current.english}`}
+              aria-label={`${t('navLanguage')}: ${current.native}`}
               className="flex h-10 items-center gap-1.5 rounded-lg border border-line bg-surface/60 px-2.5 text-[12px] text-ink-2 transition-colors hover:border-line-strong hover:text-ink lg:h-9"
             >
               <Globe2 className="h-3.5 w-3.5" strokeWidth={1.7} />
@@ -304,7 +304,7 @@ export default function AppHeader({
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            aria-label="Open navigation"
+            aria-label={t('navOpen')}
             aria-expanded={mobileOpen}
             className="cosmora-menu-button"
           >
@@ -323,7 +323,7 @@ export default function AppHeader({
             className="cosmora-menu-layer fixed inset-0 z-[var(--lg-z-modal)]"
             role="dialog"
             aria-modal="true"
-            aria-label="Navigation"
+            aria-label={t('navPrimary')}
           >
             <div aria-hidden="true" className="absolute inset-0 bg-void/80 glass-inset" onClick={() => setMobileOpen(false)} />
             <motion.div
@@ -335,11 +335,11 @@ export default function AppHeader({
               className="cosmora-sheet cosmora-sheet--top lg-elevated absolute overflow-y-auto px-4 pb-6 pt-4"
             >
               <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-4">Navigate</span>
+                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-4">{t('navNavigate')}</span>
                 <button
                   type="button"
                   onClick={() => setMobileOpen(false)}
-                  aria-label="Close navigation"
+                  aria-label={t('navClose')}
                   className="grid h-10 w-10 place-items-center rounded-lg border border-line text-ink-2"
                 >
                   <X className="h-4 w-4" strokeWidth={1.8} />
@@ -365,7 +365,7 @@ export default function AppHeader({
                 onClick={() => go('home')}
                 className="mt-2 flex w-full items-center justify-between rounded-xl border border-line bg-surface/70 px-3.5 py-3 text-left"
               >
-                <span className="text-sm font-medium text-ink">Mission overview</span>
+                <span className="text-sm font-medium text-ink">{t('navMissionOverview')}</span>
                 <Search className="h-4 w-4 text-ink-3" strokeWidth={1.7} />
               </button>
 

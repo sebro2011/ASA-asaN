@@ -183,11 +183,16 @@ const CATEGORY_LABELS = {
 
 const AREA_PRESETS = [
   { label: 'Sri Lanka (island-wide)', latitude: DEFAULT_VIEW.center[0], longitude: DEFAULT_VIEW.center[1], bounds: [5.9, 79.5, 9.9, 81.9] },
-  { label: 'Sri Lanka (Colombo)', latitude: 6.9271, longitude: 79.8612, bounds: [6.75, 79.75, 7.1, 80.05] },
-  { label: 'Nuwara Eliya (Highlands)', latitude: 6.9497, longitude: 80.7891, bounds: [6.8, 80.65, 7.1, 80.95] },
-  { label: 'Amazon Basin', latitude: -3.119, longitude: -60.0217, bounds: [-5.5, -64.0, -1.0, -57.0] },
-  { label: 'Bay of Bengal', latitude: 15.0, longitude: 88.0, bounds: [5.0, 80.0, 22.0, 95.0] },
-  { label: 'California', latitude: 36.7783, longitude: -119.4179, bounds: [32.5, -124.5, 42.0, -114.0] }
+  { label: 'Colombo, Sri Lanka', latitude: 6.9271, longitude: 79.8612, bounds: [6.75, 79.75, 7.1, 80.05] },
+  { label: 'London, United Kingdom', latitude: 51.5072, longitude: -0.1276, bounds: [51.28, -0.51, 51.7, 0.33] },
+  { label: 'New York, United States', latitude: 40.7128, longitude: -74.006, bounds: [40.49, -74.26, 40.92, -73.7] },
+  { label: 'Amazon Basin, Brazil', latitude: -3.119, longitude: -60.0217, bounds: [-5.5, -64.0, -1.0, -57.0] },
+  { label: 'Sahel, Niger', latitude: 13.5117, longitude: 2.1251, bounds: [12.5, 0.5, 15.0, 4.0] },
+  { label: 'Chennai, India', latitude: 13.0827, longitude: 80.2707, bounds: [12.85, 80.05, 13.3, 80.4] },
+  { label: 'Tokyo, Japan', latitude: 35.6762, longitude: 139.6503, bounds: [35.5, 139.5, 35.82, 139.92] },
+  { label: 'Nairobi, Kenya', latitude: -1.2921, longitude: 36.8219, bounds: [-1.5, 36.6, -1.05, 37.05] },
+  { label: 'Sydney, Australia', latitude: -33.8688, longitude: 151.2093, bounds: [-34.2, 150.5, -33.4, 151.7] },
+  { label: 'Bay of Bengal', latitude: 15.0, longitude: 88.0, bounds: [5.0, 80.0, 22.0, 95.0] }
 ];
 
 function usePrefersReducedMotion() {

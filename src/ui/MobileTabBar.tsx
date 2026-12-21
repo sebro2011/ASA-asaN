@@ -10,6 +10,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
 import { Clapperboard, Grid2x2, House, Leaf, MoreHorizontal, X } from 'lucide-react';
 import { NAV_ENTRIES, NAV_GROUPS, type TabId } from './navigation';
 import type { SupportedLanguage } from '../i18n/translations';
@@ -38,6 +39,7 @@ export default function MobileTabBar({
   onTabChange: (tab: TabId) => void;
   lang: SupportedLanguage;
 }) {
+  const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   const desktop = useMediaQuery('(min-width: 1024px)');
   useEffect(() => {
@@ -61,7 +63,7 @@ export default function MobileTabBar({
         as="nav"
         tone="strong"
         specular
-        aria-label="Primary mobile"
+        aria-label={t('navPrimaryMobile')}
         className="cosmora-dock lg-nav lg-specular fixed z-[var(--lg-z-nav)] lg:hidden"
       >
         <div className="mx-auto flex max-w-lg items-stretch justify-between px-1.5 pt-1.5">
@@ -108,7 +110,7 @@ export default function MobileTabBar({
             className="fixed inset-0 z-[var(--lg-z-sheet)] lg:hidden"
             role="dialog"
             aria-modal="true"
-            aria-label="All destinations"
+            aria-label={t('navAllDestinations')}
           >
             <div aria-hidden="true" className="absolute inset-0 bg-void/85 glass-inset" onClick={() => setMenuOpen(false)} />
             <motion.div
@@ -121,11 +123,11 @@ export default function MobileTabBar({
             >
               <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-line-strong" />
               <div className="flex items-center justify-between">
-                <p className="eyebrow">All destinations</p>
+                <p className="eyebrow">{t('navAllDestinations')}</p>
                 <button
                   type="button"
                   onClick={() => setMenuOpen(false)}
-                  aria-label="Close destinations"
+                  aria-label={t('navCloseDestinations')}
                   className="grid h-10 w-10 place-items-center rounded-lg border border-line text-ink-2"
                 >
                   <X className="h-4 w-4" strokeWidth={1.8} />

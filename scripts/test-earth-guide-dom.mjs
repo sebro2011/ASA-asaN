@@ -35,7 +35,7 @@ test('Earth guide navigation, imagery categories and location-specific loading',
     assert.ok(powerRequests.length);
     await act(async () => { respond(powerRequests[0], 27); await tick(); });
     assert.match(document.querySelector('.earth-guide-stats').textContent, /27\.0 °C/);
-    await act(async () => { btn('Sri Lanka (Colombo)').click(); await tick(); });
+    await act(async () => { btn('Colombo, Sri Lanka').click(); await tick(); });
     assert.match(document.querySelector('.earth-guide-data-state').textContent, /Loading/);
     assert.doesNotMatch(document.querySelector('.earth-guide-stats').textContent, /27\.0 °C/);
     assert.match(document.querySelector('.earth-guide-place').textContent, /Colombo/);

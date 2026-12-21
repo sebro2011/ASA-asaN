@@ -134,7 +134,7 @@ for (const lang of ['en', 'si', 'ta']) {
     assert.match(html, /aria-describedby="welcome-body"/);
 
     // All required controls exist with translated, non-empty copy.
-    for (const key of ['welcomeEyebrow', 'welcomeBrandCaption', 'welcomeKicker', 'welcomeTitle', 'welcomeBody', 'welcomeSwipe', 'welcomeSwipeHint', 'welcomeSwipeAlternative', 'welcomeShowOnStartup', 'welcomeEarth', 'welcomeMissions', 'welcomeDeepSpace', 'welcomeArtwork']) {
+    for (const key of ['welcomeEyebrow', 'welcomeBrandCaption', 'welcomeKicker', 'welcomeTitle', 'welcomeBody', 'welcomeSwipeAlternative', 'welcomeShowOnStartup', 'welcomeEarth', 'welcomeMissions', 'welcomeDeepSpace', 'welcomeArtwork']) {
       const value = i18n.t(key);
       assert.ok(value && value !== key, `${lang}: key ${key} resolves`);
       assert.ok(flat.includes(value), `${lang}: renders ${key}`);
@@ -145,9 +145,10 @@ for (const lang of ['en', 'si', 'ta']) {
     assert.doesNotMatch(html, /space-explorer-lockup/);
     assert.doesNotMatch(flat, /NASA Space Explorer/i);
 
-    // Swipe slider plus an accessible non-drag alternative; no skip button.
+    // One obvious entry CTA; topic buttons below remain direct destinations.
     assert.match(html, /id="welcome-begin"/);
-    assert.match(html, /role="slider"/);
+    assert.match(html, /class="welcome-screen__alternative"/);
+    assert.doesNotMatch(html, /role="slider"|welcome-screen__slide/);
     assert.doesNotMatch(html, /welcome-screen__skip/);
     assert.match(html, /type="checkbox"/);
     assert.ok(flat.includes(APP_VERSION_LABEL));

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 
-test('welcome dialog supports drag, keyboard, cancellation, language selection and direct destinations', async () => {
+test('welcome dialog has one clear entry action, keyboard dismissal, language selection and direct destinations', async () => {
   const dom = new JSDOM('<!doctype html><html><body><button id="previous">Previous</button><div id="root"></div></body></html>', { url: 'http://localhost/' });
   for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'Element', 'Node', 'Event', 'CustomEvent', 'localStorage', 'getComputedStyle']) Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true, writable: true });
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
@@ -29,73 +29,53 @@ test('welcome dialog supports drag, keyboard, cancellation, language selection a
       })));
       await new Promise(r => setTimeout(r, 25));
     });
-    const slider = document.getElementById('welcome-begin');
-    // 40px handle, 6px inset on both sides, 300px of usable travel.
-    Object.defineProperty(slider, 'clientWidth', { value: 352, configurable: true });
-    Object.defineProperty(slider.querySelector('[data-swipe-handle]'), 'offsetWidth', { value: 40 });
-    slider.setPointerCapture = () => {};
-    return slider;
+    const enter = document.getElementById('welcome-begin');
+    return enter;
   };
   const unmount = async () => { await act(async () => root.render(null)); };
-  const dispatchPointer = (target, name, x, id = 1) => {
-    const event = new dom.window.MouseEvent(name, { bubbles: true, button: 0, clientX: x });
-    Object.defineProperties(event, { pointerId: { value: id }, isPrimary: { value: true } });
-    target.dispatchEvent(event);
-  };
   const settle = async () => { await act(async () => { await new Promise(r => setTimeout(r, 100)); }); };
   try {
-    let slider = await mount();
+    let enter = await mount();
     assert.equal(document.body.style.overflow, 'hidden');
-    assert.equal(document.activeElement, slider);
-    assert.equal(slider.getAttribute('role'), 'slider');
+    assert.equal(document.activeElement, enter);
+    assert.equal(enter.tagName, 'BUTTON');
+    assert.equal(document.querySelectorAll('.welcome-screen__actions button').length, 1);
+    assert.equal(document.querySelector('[role="slider"]'), null);
     assert.equal(document.querySelector('.welcome-screen__art').getAttribute('aria-hidden'), 'true');
     assert.equal(document.querySelector('.welcome-screen__skip'), null);
     assert.equal(document.querySelector('input[type=checkbox]').checked, false);
-    const handle = slider.querySelector('[data-swipe-handle]');
-    // Clicking or a short, cancelled drag must never start the journey.
-    await act(async () => { dispatchPointer(handle, 'pointerdown', 10); dispatchPointer(slider, 'pointerup', 10); });
-    assert.deepEqual(dismissals, []);
-    await act(async () => { dispatchPointer(handle, 'pointerdown', 10); dispatchPointer(slider, 'pointermove', 100); });
-    assert.equal(slider.getAttribute('aria-valuenow'), '30');
-    await act(async () => dispatchPointer(slider, 'pointercancel', 100));
-    assert.equal(slider.getAttribute('aria-valuenow'), '0');
-    assert.deepEqual(dismissals, []);
-    // A full swipe triggers the transition once and preserves the opt-in.
+
     await act(async () => document.querySelector('input[type=checkbox]').click());
-    await act(async () => { dispatchPointer(handle, 'pointerdown', 10); dispatchPointer(slider, 'pointermove', 310); dispatchPointer(slider, 'pointerup', 310); });
+    await act(async () => enter.click());
     await settle();
     assert.deepEqual(dismissals, [true]);
     await unmount();
     assert.equal(document.body.style.overflow, '');
     assert.equal(document.activeElement.id, 'previous');
 
-    slider = await mount();
-    await act(async () => slider.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
-    assert.equal(slider.getAttribute('aria-valuenow'), '10');
-    await act(async () => slider.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    enter = await mount();
+    await act(async () => {
+      enter.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      // jsdom does not synthesize a native button activation for keyboard input.
+      enter.click();
+    });
     await settle();
     assert.deepEqual(dismissals, [true, false]);
     await unmount();
 
     await mount();
-    await act(async () => document.querySelector('.welcome-screen__alternative').click());
+    await act(async () => document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     await settle();
     assert.deepEqual(dismissals, [true, false, false]);
     await unmount();
 
-    await mount();
-    await act(async () => document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-    await settle();
-    assert.deepEqual(dismissals, [true, false, false, false]);
-    await unmount();
-
     // With motion enabled, reveal the page only after the departure animation.
-    slider = await mount(false);
-    await act(async () => slider.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
-    assert.deepEqual(dismissals, [true, false, false, false]);
+    enter = await mount(false);
+    await act(async () => enter.click());
+    assert.deepEqual(dismissals, [true, false, false]);
     assert.ok(document.querySelector('.welcome-screen.is-departing'));
     await act(async () => { await new Promise(r => setTimeout(r, 1100)); });
-    assert.deepEqual(dismissals, [true, false, false, false, false]);
+    assert.deepEqual(dismissals, [true, false, false, false]);
     await unmount();
     assert.deepEqual(destinations, []);
 
@@ -126,7 +106,7 @@ test('welcome dialog supports drag, keyboard, cancellation, language selection a
       await unmount();
     }
     assert.deepEqual(destinations, topics);
-    assert.equal(dismissals.length, 5 + topics.length);
+    assert.equal(dismissals.length, 4 + topics.length);
   } finally {
     await act(async () => root.unmount());
     dom.window.close();

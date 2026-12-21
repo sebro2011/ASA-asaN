@@ -46,7 +46,7 @@ import {
 } from '../src/lib/earth/gibsCatalog.ts';
 import { imagerySource } from '../src/lib/earth/gibsClient.ts';
 import { validateCoordinates, boundingBoxAround } from '../src/lib/earth/geo.ts';
-import { searchGazetteer, SRI_LANKA_PLACES } from '../src/lib/earth/geocode.ts';
+import { searchGazetteer, searchPlaces, SRI_LANKA_PLACES, WORLD_PLACES } from '../src/lib/earth/geocode.ts';
 
 /* ----------------------------- domains ----------------------------- */
 
@@ -443,6 +443,46 @@ test('bounding boxes are clamped to valid latitudes and longitudes', () => {
   const bounds = boundingBoxAround(89.5, 179.5, 2);
   assert.equal(bounds[3] <= 180, true);
   assert.equal(bounds[2] <= 90, true);
+});
+
+test('global place search resolves arbitrary country queries via the online geocoder', async () => {
+  const originalFetch = globalThis.fetch;
+  let requestedUrl = '';
+  globalThis.fetch = async (url) => {
+    requestedUrl = String(url);
+    return {
+      ok: true,
+      json: async () => [{
+        display_name: 'Argentina',
+        lat: '-38.4161',
+        lon: '-63.6167',
+        boundingbox: ['-55.1', '-73.6', '-21.8', '-53.6'],
+      }],
+    };
+  };
+  try {
+    const outcome = await searchPlaces('Argentina');
+    assert.match(requestedUrl, /nominatim\.openstreetmap\.org\/search/);
+    assert.match(requestedUrl, /q=Argentina/);
+    const country = outcome.results.find((place) => place.label === 'Argentina');
+    assert.ok(country, 'the online geocoder returns the searched country alongside built-in nearby places');
+    assert.equal(country.latitude, -38.4161);
+    assert.equal(country.longitude, -63.6167);
+    assert.match(country.attribution, /OpenStreetMap/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('world gazetteer includes validated study locations across continents and country search terms', () => {
+  assert.ok(WORLD_PLACES.length >= 25);
+  for (const place of WORLD_PLACES) {
+    assert.ok(validateCoordinates(place.latitude, place.longitude), `${place.name} has valid coordinates`);
+    assert.ok(place.region.length > 0, `${place.name} identifies its country or region`);
+  }
+  assert.equal(searchGazetteer('Japan')[0].label, 'Tokyo');
+  assert.equal(searchGazetteer('Kenya')[0].label, 'Nairobi');
+  assert.equal(searchGazetteer('Iceland')[0].label, 'Reykjavik');
 });
 
 test('Sri Lankan gazetteer covers districts, forests and coasts with valid coordinates', () => {

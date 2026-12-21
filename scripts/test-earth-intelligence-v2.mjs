@@ -256,6 +256,8 @@ test('Multi-Location Comparison: aligns Colombo, Nuwara Eliya & Trincomalee and 
   );
   assert.ok(html.includes('Multi-Location Climate Comparison'));
   assert.ok(html.includes('Nuwara Eliya'));
+  assert.ok(html.includes('Find a country or place worldwide'));
+  assert.ok(html.includes('Country, city or region'));
 });
 
 test('POWER Client: deduplicates identical concurrent in-flight requests', async () => {
