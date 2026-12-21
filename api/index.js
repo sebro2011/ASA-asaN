@@ -22043,6 +22043,7 @@ var package_default = {
     "@supabase/supabase-js": "^2.118.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
+    "astronomy-engine": "^2.1.19",
     dotenv: "^17.2.3",
     esbuild: "^0.28.0",
     express: "^4.21.2",
