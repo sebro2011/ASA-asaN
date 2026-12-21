@@ -18,6 +18,7 @@ import {
 } from '../src/features/beyond/universe.ts';
 import { kerr, photon, lensTable } from '../src/features/beyond/relativity.ts';
 import { project, targets, altitude } from '../src/features/beyond/sky.ts';
+import { compassPoint, skyCities, sriLankaDate, telescopeHref, telescopePointing, tonight } from '../src/features/beyond/tonight.ts';
 import { advance, build, landing, forecast, objectives } from '../src/features/beyond/colony.ts';
 import { seriesStats, interpret, prediction } from '../src/features/beyond/research.ts';
 import {
@@ -34,6 +35,42 @@ test('public labs route leaves V3 and alias routes intact', () => {
   assert.equal(parseRoute('/explore/labs#universe').tab, 'labs');
   assert.equal(parseRoute('/reality-lab').name, 'reality-lab');
   assert.equal(parseRoute('/explore/ar').tab, '3d');
+});
+test('Tonight’s Sky keeps the Sri Lankan observing night through midnight and rolls over at dawn', () => {
+  const city = skyCities.find(item => item.name === 'Colombo');
+  const evening = tonight(city, Date.parse('2026-12-21T17:00:00+05:30'));
+  const midnight = Date.parse('2026-12-22T00:00:00+05:30');
+  const late = tonight(city, midnight);
+  assert.equal(evening.start, late.start);
+  assert.equal(sriLankaDate(late.start), '2026-12-21');
+  assert.equal(sriLankaDate(late.end), '2026-12-22');
+  assert.equal(sriLankaDate(tonight(city, late.end + 60000).start), '2026-12-22');
+  near(late.moonrise.getTime(), Date.parse('2026-12-21T15:13:00+05:30'), 120000);
+  near(late.moonset.getTime(), Date.parse('2026-12-22T04:08:00+05:30'), 120000);
+  assert.ok(late.targets.some(item => item.body === 'Jupiter'));
+  for (const { best, samples } of late.targets) {
+    assert.ok(best.altitude >= 10 && best.time >= midnight && best.time <= late.end);
+    assert.equal(best.altitude, Math.max(...samples.filter(s => s.time >= midnight).map(s => s.altitude)));
+  }
+  assert.deepEqual([0, 45, 90, 135, 180, 225, 270, 315, 359].map(compassPoint),
+    ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW', 'N']);
+});
+test('Tonight’s Sky points the finder at the selected city, object and instant', () => {
+  const city = skyCities.find(item => item.name === 'Kandy');
+  const sky = tonight(city, Date.parse('2026-12-21T14:00:00Z'));
+  const moon = sky.targets.find(item => item.body === 'Moon');
+  const url = new URL(telescopeHref(city, moon), 'https://example.org');
+  assert.equal(url.hash, '#telescope');
+  const pointing = telescopePointing(url.search);
+  assert.equal(pointing.city.name, 'Kandy');
+  assert.equal(pointing.target.name, 'Moon');
+  assert.equal(pointing.date.getTime(), moon.best.time);
+  near(altitude(pointing.target, city.latitude, city.longitude, moon.best.time), moon.best.altitude, 1);
+  for (const key of ['city', 'body', 'at']) {
+    const params = new URLSearchParams(url.search);
+    params.set(key, 'invalid');
+    assert.equal(telescopePointing(params.toString()), null);
+  }
 });
 test('circular two-body orbit converges quadratically after one analytic period', () => {
   const x = solar();

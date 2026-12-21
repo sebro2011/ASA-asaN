@@ -1,6 +1,6 @@
 import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowUpRight, ChevronLeft, ChevronRight, Orbit, Pause, Sparkles } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, MoonStar, Orbit, Pause, Sparkles } from 'lucide-react';
 import type { TabId } from '../../ui/navigation';
 import { navigate } from '../../app/router';
 import { queuePrompt } from '../../workspace/chat/pendingPrompt';
@@ -86,6 +86,7 @@ export default function HomeHero({ onNavigate }: { onNavigate: (tab: TabId) => v
       </div>
       <MoonCalendar ask={ask} />
       <nav className="world-links" aria-label={t('welcomeTopicsLabel')}>
+        <a href="#tonights-sky"><MoonStar size={16} aria-hidden="true" />{t('skyTonight')}</a>
         <a href="#mission-overview">{t('heroCtaSecondary')} <ArrowUpRight size={14}/></a>
         <button type="button" onClick={() => onNavigate('apod')}>{t('heroCtaTertiary')} <ArrowUpRight size={14}/></button>
         {world.id === 'earth' && <small>{t('heroImageCredit')}</small>}

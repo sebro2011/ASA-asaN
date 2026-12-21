@@ -1,0 +1,126 @@
+.tonight {
+  --sky-edge: #b9d5fd33;
+  --sky-muted: #b9cce8;
+  padding: clamp(20px, 3vw, 42px);
+  border: 1px solid var(--sky-edge);
+  border-radius: 24px;
+  background: radial-gradient(ellipse at 90% 0, #2a467369, transparent 60%), linear-gradient(115deg, #111f41e6, #09132dd9);
+  font-size: 14px;
+  color: #f2f7ff;
+  font-variant-numeric: tabular-nums;
+}
+.tonight-head, .tonight-title h2, .tonight-moon, .tonight-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.tonight-head {
+  gap: 20px 6%;
+  border-bottom: 1px solid var(--sky-edge);
+  padding-bottom: 24px;
+}
+.tonight-title { margin-right: auto; }
+.tonight-title h2 { font-size: clamp(22px, 2vw, 29px); font-weight: 570; }
+.tonight-title svg, .tonight-city svg { color: #a5dbff; }
+.tonight-title p, .tonight-detail p { color: var(--sky-muted); margin-top: 5px; font-size: 13px; }
+.tonight-moon { gap: 16px clamp(24px, 4vw, 56px); }
+.tonight-moon dt, .tonight-options h3 { font-size: 13px; color: var(--sky-muted); }
+.tonight-moon dd { font-size: 20px; font-weight: 550; }
+.tonight-moon small { font-size: 12px; font-weight: 450; color: var(--sky-muted); }
+.tonight-city { display: flex; align-items: center; position: relative; }
+.tonight-city svg { position: absolute; pointer-events: none; }
+.tonight-city svg:first-child { left: 16px; }
+.tonight-city svg:last-child { right: 16px; }
+.tonight-city select {
+  appearance: none;
+  border: 1px solid #b9d5fd55;
+  border-radius: 24px;
+  padding: 10px 40px;
+  background: #0d193c88;
+  min-height: 44px;
+  cursor: pointer;
+}
+.tonight-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 24px 6%;
+  margin-block: 26px;
+}
+.tonight-options h3 { margin-bottom: 12px; }
+.tonight-options button {
+  display: grid;
+  grid-template-columns: 32px 1fr 1fr auto 16px;
+  width: 100%;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  border: 1px solid transparent;
+  border-radius: 15px;
+  padding: 12px 16px;
+  min-height: 58px;
+  cursor: pointer;
+}
+.tonight-options button:hover { background: #badcff11; }
+.tonight-options button[aria-pressed=true] {
+  border-color: #a3d5ff75;
+  background: linear-gradient(105deg, #6aaaff30, #96c1ff0c);
+}
+.tonight-options strong { font-size: 16px; font-weight: 520; }
+.tonight-options button > span:nth-child(3), .tonight-options button svg { color: var(--sky-muted); }
+.tonight-options time { font: 500 14px var(--font-mono); color: #b7e5ff; }
+.tonight-orb {
+  width: 24px;
+  height: 24px;
+  justify-self: center;
+  border-radius: 50%;
+  background: #aca49c;
+  box-shadow: inset -5px -3px 8px #03071ccc, inset 3px 2px 4px #fff6, 0 0 14px #a3ceff24;
+}
+.tonight-orb[data-body=Moon] { background: url('/images/orb-luna.webp') center / cover; }
+.tonight-orb[data-body=Mars] { background: url('/images/orb-mars.webp') center / cover; }
+.tonight-orb[data-body=Jupiter] {
+  background: repeating-linear-gradient(171deg, #ecdac6 0 3px, #c68862 4px 6px, #f4d6b4 7px 10px);
+}
+.tonight-orb[data-body=Venus] { background: linear-gradient(140deg, #fff4d2, #ffca81); }
+.tonight-orb[data-body=Saturn] { position: relative; width: 21px; height: 21px; background: #e0bc86; }
+.tonight-orb[data-body=Saturn]::after {
+  content: '';
+  position: absolute;
+  inset: 6px -8px;
+  border-radius: 50%;
+  border: 2px solid #dcc59a;
+  border-top-color: #dcc59a40;
+  transform: rotate(-24deg);
+}
+.tonight-detail { align-self: center; min-width: 0; }
+.tonight-detail h3 { font-weight: 550; font-size: 18px; }
+.tonight-chart { width: 100%; max-height: 205px; margin: 10px auto 18px; }
+.tonight-chart text { fill: var(--sky-muted); font: 12px var(--font-mono); }
+.tonight-actions .lg-btn { min-height: 44px; padding: 8px 18px; }
+.tonight-note { color: var(--sky-muted); font-size: 12px; line-height: 1.65; margin-top: 18px; }
+@media (max-width: 940px) {
+  .tonight-head { gap: 18px; }
+  .tonight-moon { order: 1; width: 100%; }
+  .tonight-options button { padding: 10px; gap: 8px; }
+}
+@media (max-width: 800px) {
+  .tonight-body { grid-template-columns: 1fr; margin-block: 18px; }
+  .tonight-detail { padding-top: 16px; border-top: 1px solid var(--sky-edge); }
+  .tonight-options button { min-height: 50px; }
+  .tonight-moon { justify-content: space-between; }
+  .tonight-chart text { font-size: 15px; }
+}
+@media (max-width: 520px) {
+  .tonight { padding: 18px 14px; }
+  .tonight-head { padding-bottom: 15px; }
+  .tonight-moon { gap: 10px; }
+  .tonight-moon dd { font-size: 17px; }
+  .tonight-options button { grid-template-columns: 32px 1fr auto 14px; gap: 0 10px; }
+  .tonight-options button > span:nth-child(3) { grid-row: 2; grid-column: 2; font-size: 12px; }
+  .tonight-orb, .tonight-options time, .tonight-options svg { grid-row: span 2; }
+  .tonight-options strong { font-size: 14px; }
+  .tonight-actions .lg-btn { flex: 1 1 100%; min-width: 0; padding-inline: 10px; text-align: center; }
+  .tonight-detail h3 { font-size: 16px; }
+  .tonight-chart text { font-size: 17px; }
+}

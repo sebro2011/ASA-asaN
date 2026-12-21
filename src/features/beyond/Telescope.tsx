@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { Observer } from 'astronomy-engine';
+import { skyPosition, telescopePointing } from './tonight';
 import { altitude, figures, project, targets, type Target } from './sky';
 import { download, Field, Panel, Plot, Range, Stat } from './controls';
 
@@ -75,12 +77,17 @@ function Survey({ survey, url, target, fov }: { survey: string; url: string; tar
   );
 }
 
-function Plan({ target }: { target: Target }) {
-  const [lat, setLat] = useState(6.9271),
-    [lon, setLon] = useState(79.8612);
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 16));
+function Plan({ target, pointing }: { target: Target; pointing: ReturnType<typeof telescopePointing> }) {
+  const [lat, setLat] = useState(pointing?.city.latitude ?? 6.9271),
+    [lon, setLon] = useState(pointing?.city.longitude ?? 79.8612);
+  const [date, setDate] = useState(() => (pointing?.date ?? new Date()).toISOString().slice(0, 16));
   const time = Date.parse(date + 'Z');
-  const series = Array.from({ length: 97 }, (_, i) => altitude(target, lat, lon, time + i * 900000));
+  const moving = pointing?.target === target ? pointing.body : null;
+  const observer = new Observer(lat, lon, 0);
+  const series = Number.isFinite(time) ? Array.from({ length: 97 }, (_, i) => {
+    const at = time + i * 900000;
+    return moving ? skyPosition(moving, observer, at).altitude : altitude(target, lat, lon, at);
+  }) : [];
   const peak = Math.max(...series),
     at = time + series.indexOf(peak) * 900000;
   return (
@@ -110,12 +117,10 @@ function Plan({ target }: { target: Target }) {
             onClick={() =>
               download(
                 'observing-plan.csv',
-                'utc,ra_deg,dec_deg,lat_deg,east_lon_deg,alt_deg\n' +
+                (moving ? 'utc,body,lat_deg,east_lon_deg,alt_deg\n' : 'utc,ra_deg,dec_deg,lat_deg,east_lon_deg,alt_deg\n') +
                   series
                     .map((v, i) =>
-                      [new Date(time + i * 900000).toISOString(), target.ra, target.dec, lat, lon, v].join(
-                        ',',
-                      ),
+                      [new Date(time + i * 900000).toISOString(), ...(moving ? [moving] : [target.ra, target.dec]), lat, lon, v].join(','),
                     )
                     .join('\n'),
                 'text/csv',
@@ -129,7 +134,7 @@ function Plan({ target }: { target: Target }) {
         <p>Choose a valid UTC start.</p>
       )}
       <small>
-        Default site Colombo. Geometric altitude every 15 min. Check darkness, terrain and weather separately.
+        {moving ? 'Apparent altitude of ' + moving : 'Geometric altitude'} every 15 min. Check darkness, terrain and weather separately.
         Site stays on device.
       </small>
     </Panel>
@@ -137,7 +142,8 @@ function Plan({ target }: { target: Target }) {
 }
 
 export default function Telescope() {
-  const [target, point] = useState<Target>(targets[7]),
+  const [pointing] = useState(() => telescopePointing(window.location.search));
+  const [target, point] = useState<Target>(pointing?.target ?? targets[7]),
     [fov, zoom] = useState(42),
     [lines, overlay] = useState(true);
   const [survey, layer] = useState(''),
@@ -205,6 +211,12 @@ export default function Telescope() {
     <div className="bx-split">
       <div className="bx-stack">
         <Panel title={target.name}>
+          {pointing?.target === target && (
+            <p>
+              {pointing.city.name} · {pointing.date.toISOString().slice(0, 16).replace('T', ' ')} UTC.
+              The finder marks the predicted position. Survey images show the background sky.
+            </p>
+          )}
           <div className="bx-actions">
             {[
               ['', 'Finder chart'],
@@ -385,7 +397,7 @@ export default function Telescope() {
           </div>
           <Stat name="Right ascension">{(target.ra / 15).toFixed(5)} h</Stat>
         </Panel>
-        <Plan target={target} />
+        <Plan target={target} pointing={pointing} />
       </div>
     </div>
   );

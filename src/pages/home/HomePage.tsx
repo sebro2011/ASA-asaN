@@ -3,7 +3,7 @@
 /**
  * HomePage — the platform's front door.
  *
- * Section rhythm: hero → service state → operational overview → one Earth
+ * Section rhythm: hero → local sky → service state → operational overview → one Earth
  * observation → directory. Each section is separated by generous whitespace and
  * a hairline, never by a card inside a card.
  */
@@ -19,7 +19,9 @@ import HomeHero from './Hero';
 import SignalStrip from './SignalStrip';
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import { idleWindow } from '../../lib/idleWindow';
+import ErrorBoundary from '../../ui/ErrorBoundary';
 
+const TonightsSky = lazyWithRetry(() => import('./TonightsSky'));
 const MissionOverview = lazyWithRetry(() => import('./MissionOverview'));
 const EarthPreview = lazyWithRetry(() => import('./EarthPreview'));
 const Discovery = lazyWithRetry(() => import('./Discovery'));
@@ -70,6 +72,18 @@ export default function HomePage({
   return (
     <div className="pb-4">
       <HomeHero onNavigate={onNavigate} />
+
+      <div id="tonights-sky" className="mx-auto w-[90%] max-w-[1290px] scroll-mt-28">
+        <ErrorBoundary name="TonightsSky" fallbackRender={({ retry }) => (
+          <button type="button" className="lg-btn lg-surface" onClick={retry}>
+            {t('skyTonight')} · {t('retry')}
+          </button>
+        )}>
+          <Suspense fallback={<BelowFoldSkeleton />}>
+            {belowFoldReady ? <TonightsSky /> : <BelowFoldSkeleton />}
+          </Suspense>
+        </ErrorBoundary>
+      </div>
 
       <div className="relative z-10 mt-6">
         <SignalStrip apod={apod} iss={iss} neo={neo} earth={earth} />
