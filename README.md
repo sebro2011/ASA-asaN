@@ -1,4 +1,6 @@
-# COSMORA
+# COSMORA V4 — Beyond Exploration
+
+Open **Science Labs** at `/explore/labs` for Universe X, black holes, telescope surveys, NOVA Scientist and Mars. Choose **All labs** to reach the other experiments. [Development report](docs/v4/REPORT.md) · [Methods](docs/v4/SCIENCE.md) · [Deployment](docs/v4/DEPLOYMENT.md).
 
 Explore NASA imagery, the space station, planetary science and missions in English,
 සිංහල and தமிழ். Switch between Earth, the Moon and Mars on the home page.
@@ -70,7 +72,9 @@ transform TypeScript parameter properties.
 Every AI key is read server-side only. No key is ever sent to the browser, put in a
 URL, or written to a log; upstream bodies are scrubbed before they leave the server.
 
-## Verification status — read this before trusting a feature
+## Historical verification before V4
+
+See the [V4 test report](docs/v4/TESTS.md) for current results.
 
 | Claim | Status |
 | --- | --- |

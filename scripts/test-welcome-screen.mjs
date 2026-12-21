@@ -50,7 +50,7 @@ function memoryStorage(initial = {}) {
 
 test('version has a single source: the UI constant equals package.json', () => {
   assert.equal(APP_VERSION, pkg.version);
-  assert.equal(pkg.version, '0.1.0');
+  assert.equal(pkg.version, '4.0.0');
   assert.match(APP_VERSION, /^\d+\.\d+\.\d+$/);
 });
 

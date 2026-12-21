@@ -74,7 +74,7 @@ export function buildCsp({ isSecure }: SecurityHeaderOptions): string {
     "media-src 'self' blob: https:",
     // APOD video entries are YouTube watch URLs, rewritten to /embed/. Both hosts
     // stay explicit — never `frame-src https:`.
-    "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://vercel.live",
+    "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://aladin.cds.unistra.fr https://vercel.live",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

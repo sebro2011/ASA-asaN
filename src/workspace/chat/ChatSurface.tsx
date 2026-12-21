@@ -981,6 +981,9 @@ export default function ChatSurface() {
               <FlaskConical size={14} strokeWidth={1.9} aria-hidden="true" />
               <span className="nova-chat-mode__label">{t('hfModeInvestigate')}</span>
             </button>
+            <a className="nova-chat-mode" href="/explore/labs#nova" aria-label="NOVA Scientist" title="NOVA Scientist">
+              <Brain size={14} aria-hidden="true"/><span className="nova-chat-mode__label">Scientist</span>
+            </a>
             {!deviceOnly && <ThinkingMenu
               value={thinking}
               onChange={setThinking}

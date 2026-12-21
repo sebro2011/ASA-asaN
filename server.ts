@@ -7,6 +7,7 @@ import { decideCors, parseAllowHosts, platformHosts } from './server/cors.ts';
 import { createRateLimiter } from './server/requestRateLimit.ts';
 
 import { GoogleGenAI } from '@google/genai';
+import { observatory } from './server/observatory.ts';
 import { earthRouter } from './server/earthIntelligence.ts';
 import { spaceVideosRouter } from './server/spaceVideos.ts';
 import { communityVideosRouter } from './server/communityVideos.ts';
@@ -43,6 +44,7 @@ const __dirname = path.dirname(__filename);
 // Exported so serverless hosts (Vercel — see api/index.ts) can invoke the same
 // Express application that runs standalone via `npm run dev` / `npm start`.
 export const app = express();
+app.disable('x-powered-by');
 
 // Request correlation ID — accepts a strictly validated client X-Request-Id or
 // mints a compact server ID so logs and error responses can be correlated
@@ -51,44 +53,6 @@ app.use((req, res, next) => {
   const requestId = resolveRequestId(req.headers['x-request-id']);
   res.locals.requestId = requestId;
   res.setHeader('X-Request-Id', requestId);
-  next();
-});
-
-// A malformed or oversized body is a client mistake the API must describe in
-// JSON — Express would otherwise answer with its own HTML error page.
-app.use(express.json({ limit: '256kb' }));
-
-// Enable CORS for trusted origins only — see server/cors.ts for why an unknown
-// Origin is never answered with 403 (it used to break every Vercel preview).
-// CORS_ORIGINS is a comma-separated list of allowed origins (no trailing slashes).
-const isDev = process.env.NODE_ENV !== 'production';
-const corsAllowHosts = parseAllowHosts(process.env.CORS_ORIGINS);
-for (const platformHost of platformHosts(process.env)) corsAllowHosts.add(platformHost);
-
-app.use((req, res, next) => {
-  const decision = decideCors({
-    origin: req.headers.origin,
-    host: req.headers.host,
-    allowHosts: corsAllowHosts,
-    dev: isDev,
-  });
-
-  // A denied origin gets no grant: the browser blocks the read, we do not 403.
-  res.header('Vary', 'Origin');
-  if (decision.grant) {
-    res.header('Access-Control-Allow-Origin', decision.origin);
-    res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-    res.header(
-      'Access-Control-Allow-Headers',
-      'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Request-Id',
-    );
-    res.header('Access-Control-Expose-Headers', 'X-Request-Id');
-    res.header('Access-Control-Allow-Credentials', 'true');
-    res.header('Access-Control-Max-Age', '600');
-  }
-  if (req.method === 'OPTIONS') {
-    return res.sendStatus(decision.grant ? 200 : 204);
-  }
   next();
 });
 
@@ -111,6 +75,46 @@ app.use((req, res, next) => {
     res.header(name, value);
   }
   res.header('Permissions-Policy', buildPermissionsPolicy(req.path));
+  next();
+});
+
+// Read grants follow server/cors.ts. Untrusted browser writes are denied below.
+// CORS_ORIGINS is a comma-separated list of allowed origins (no trailing slashes).
+const isDev = process.env.NODE_ENV !== 'production';
+const corsAllowHosts = parseAllowHosts(process.env.CORS_ORIGINS);
+for (const platformHost of platformHosts(process.env)) corsAllowHosts.add(platformHost);
+
+app.use((req, res, next) => {
+  const decision = decideCors({
+    origin: req.headers.origin,
+    host: req.headers.host,
+    allowHosts: corsAllowHosts,
+    dev: isDev,
+  });
+
+  // CORS controls response reads. Reject untrusted browser writes separately,
+  // before parsing any body. Non-browser clients still need route credentials.
+  const unsafe = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+  if (isSecure && unsafe && /^\/api(?:\/|$)/i.test(req.path) && !decision.grant &&
+      (req.headers.origin || req.headers['sec-fetch-site'] === 'cross-site')) {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(403).json({code:'ORIGIN_DENIED', error:'Untrusted request origin.'});
+  }
+  res.header('Vary', 'Origin');
+  if (decision.grant) {
+    res.header('Access-Control-Allow-Origin', decision.origin);
+    res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.header(
+      'Access-Control-Allow-Headers',
+      'Origin, X-Requested-With, Content-Type, Accept, Authorization, X-Request-Id',
+    );
+    res.header('Access-Control-Expose-Headers', 'X-Request-Id');
+    res.header('Access-Control-Allow-Credentials', 'true');
+    res.header('Access-Control-Max-Age', '600');
+  }
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(decision.grant ? 200 : 204);
+  }
   next();
 });
 
@@ -153,13 +157,21 @@ const novaChatLimiter = rateLimit({
   message: 'Too many NOVA requests. Please wait a moment and try again.',
 });
 app.use((req, res, next) => {
-  if (NOVA_CHAT_PATHS.has(req.path)) {
+  if (NOVA_CHAT_PATHS.has(req.path.toLowerCase().replace(/\/$/, ''))) {
     return novaChatLimiter(req, res, next);
   }
   next();
 });
 
 // ====================================================
+app.use('/api/nasa-archive', rateLimit({windowMs:60_000,max:30,keyPrefix:'nasa-archive'}));
+app.use('/api/nova/diagnostics', rateLimit({windowMs:60_000,max:15,keyPrefix:'diagnostics'}));
+app.use('/api/observatory', rateLimit({windowMs:60_000,max:20,keyPrefix:'observatory'}));
+
+// A malformed or oversized body is a client mistake the API must describe in
+// JSON — Express would otherwise answer with its own HTML error page.
+app.use(express.json({ limit: '256kb' }));
+
 // Cache headers for API responses (performance).
 // ====================================================
 const CACHEABLE_GET = new Set([
@@ -411,6 +423,7 @@ app.get('/api/youtube/meta', async (req, res) => {
 // POWER proxy, GIBS observation-date domains + tile probes,
 // optional FIRMS hotspot proxy, grounded AI analyst.
 // ====================================================
+app.use('/api/observatory', observatory());
 app.use('/api/earth', earthRouter);
 app.use('/api/space-videos', spaceVideosRouter);
 app.use('/api/community', communityVideosRouter);

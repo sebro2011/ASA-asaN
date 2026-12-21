@@ -165,7 +165,7 @@ export function validateBodies(bodies: readonly BodyInput[]): void {
 }
 
 /** Kinetic, potential and total energy of a state, J. */
-export function energyOf(masses: Float64Array, r: Float64Array, v: Float64Array): { kinetic: number; potential: number; total: number } {
+export function energyOf(masses: Float64Array, r: Float64Array, v: Float64Array, gravity = G_SI): { kinetic: number; potential: number; total: number } {
   const n = masses.length;
   let kinetic = 0;
   let potential = 0;
@@ -178,7 +178,7 @@ export function energyOf(masses: Float64Array, r: Float64Array, v: Float64Array)
       const dx = r[3 * j] - r[3 * i];
       const dy = r[3 * j + 1] - r[3 * i + 1];
       const dz = r[3 * j + 2] - r[3 * i + 2];
-      potential -= (G_SI * masses[i] * masses[j]) / Math.sqrt(dx * dx + dy * dy + dz * dz);
+      potential -= (gravity * masses[i] * masses[j]) / Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
   }
   return { kinetic, potential, total: kinetic + potential };
@@ -228,6 +228,7 @@ function accelerations(
   t: number,
   threshold: number,
   tracker: PairTracker,
+  gravity: number,
 ): void {
   const n = masses.length;
   acc.fill(0);
@@ -265,8 +266,8 @@ function accelerations(
         tracker.closeApproaches.set(key, ev);
       }
       const invD3 = 1 / (d2 * d);
-      const fi = G_SI * masses[j] * invD3;
-      const fj = G_SI * masses[i] * invD3;
+      const fi = gravity * masses[j] * invD3;
+      const fj = gravity * masses[i] * invD3;
       acc[3 * i] += fi * dx;
       acc[3 * i + 1] += fi * dy;
       acc[3 * i + 2] += fi * dz;
@@ -277,17 +278,48 @@ function accelerations(
   }
 }
 
+/** First intersection along the linear Verlet drift. A swept test also catches
+ * a fast body crossing its neighbour between the two step endpoints. */
+function firstContact(r: Float64Array, v: Float64Array, radii: Float64Array, dt: number) {
+  let hit: { i: number; j: number; seconds: number } | undefined;
+  for (let i = 0; i < radii.length; i++) {
+    for (let j = i + 1; j < radii.length; j++) {
+      const radius = radii[i] + radii[j];
+      let a = 0, b = 0, c = -radius * radius;
+      for (let k = 0; k < 3; k++) {
+        const x = r[3*i+k] - r[3*j+k];
+        const u = v[3*i+k] - v[3*j+k];
+        a += u*u;
+        b += x*u;
+        c += x*x;
+      }
+      if (c <= 0) throw new RealityForkError('INVALID_INPUT', 'Bodies start in contact. Increase their separation.');
+      const disc = b*b - a*c;
+      if (b >= 0 || disc < 0) continue;
+      const seconds = c / (-b + Math.sqrt(disc));
+      if (seconds <= dt && (!hit || seconds < hit.seconds)) hit = {i, j, seconds};
+    }
+  }
+  return hit;
+}
+
 /**
  * Integrate an N-body system with velocity Verlet and record diagnostics.
  * Pure function: the input arrays are not mutated.
  */
-export function integrate(bodies: readonly BodyInput[], settingsInput: SimulationSettings): RunResult {
+export function integrate(bodies: readonly BodyInput[], settingsInput: SimulationSettings,
+  options: { gravityScale?: number; stopAtContact?: boolean } = {}): RunResult {
+  const scale = options.gravityScale ?? 1;
+  if (!(scale >= 0.01 && scale <= 10 && Number.isFinite(scale))) {
+    throw new RealityForkError('INVALID_INPUT', 'Choose gravity between 0.01 and 10 × G.');
+  }
+  const gravity = G_SI * scale;
   validateBodies(bodies);
   const settings = validateSimulation(settingsInput);
   const n = bodies.length;
   const steps = settings.steps;
   const dt = settings.effectiveTimeStep_s;
-  const stride = Math.max(1, Math.floor(steps / (settings.sampleCount - 1)));
+  const stride = Math.max(1, (options.stopAtContact ? Math.ceil : Math.floor)(steps / (settings.sampleCount - 1)));
 
   const ids = bodies.map((b) => b.id);
   const masses = new Float64Array(n);
@@ -327,7 +359,7 @@ export function integrate(bodies: readonly BodyInput[], settingsInput: Simulatio
   let l0: Vec3 = [0, 0, 0];
 
   const record = (step: number, t: number) => {
-    const e = energyOf(masses, r, v);
+    const e = energyOf(masses, r, v, gravity);
     const { linear, angular } = momentaOf(masses, r, v);
     if (step === 0) {
       e0 = e.total;
@@ -354,15 +386,32 @@ export function integrate(bodies: readonly BodyInput[], settingsInput: Simulatio
     out.aDrift.push(lMag0 > 0 ? dL / lMag0 : dL);
   };
 
-  accelerations(masses, radii, ids, r, acc, 0, settings.closeApproachThreshold_m, tracker);
+  accelerations(masses, radii, ids, r, acc, 0, settings.closeApproachThreshold_m, tracker, gravity);
   record(0, 0);
 
+  let completed = steps;
+  const previousAcc = options.stopAtContact ? new Float64Array(acc.length) : null;
   for (let step = 1; step <= steps; step += 1) {
     const t = step * dt;
     // Velocity Verlet: half kick, full drift, recompute, half kick.
     for (let k = 0; k < 3 * n; k += 1) v[k] += 0.5 * dt * acc[k];
+    const hit = options.stopAtContact && firstContact(r, v, radii, dt);
+    if (hit && previousAcc) {
+      previousAcc.set(acc);
+      const seconds = hit.seconds;
+      const contactTime = (step - 1) * dt + seconds;
+      for (let k = 0; k < 3 * n; k++) r[k] += seconds * v[k];
+      accelerations(masses, radii, ids, r, acc, contactTime, settings.closeApproachThreshold_m, tracker, gravity);
+      for (let k = 0; k < 3 * n; k++) v[k] += 0.5 * ((seconds - dt) * previousAcc[k] + seconds * acc[k]);
+      const a = ids[hit.i], b = ids[hit.j];
+      tracker.collisions.set(a + '|' + b, {a,b,firstTime_s: contactTime,
+        minSeparation_m: radii[hit.i] + radii[hit.j], stepsInside: 0});
+      record(step, contactTime);
+      completed = step;
+      break;
+    }
     for (let k = 0; k < 3 * n; k += 1) r[k] += dt * v[k];
-    accelerations(masses, radii, ids, r, acc, t, settings.closeApproachThreshold_m, tracker);
+    accelerations(masses, radii, ids, r, acc, t, settings.closeApproachThreshold_m, tracker, gravity);
     for (let k = 0; k < 3 * n; k += 1) v[k] += 0.5 * dt * acc[k];
     if (step % stride === 0 || step === steps) {
       record(step, step === steps ? settings.duration_s : t);
@@ -371,7 +420,7 @@ export function integrate(bodies: readonly BodyInput[], settingsInput: Simulatio
 
   // The final sample is always the last stored one; make sure it is present.
   const lastT = out.t[out.t.length - 1];
-  if (lastT !== settings.duration_s) {
+  if (lastT !== settings.duration_s && !(options.stopAtContact && tracker.collisions.size)) {
     // Only possible if stride skipped the final step; cannot happen with the rule above,
     // kept as a defensive invariant.
     throw new RealityForkError('INVALID_INPUT', 'Internal sampling invariant failed: final sample missing.');
@@ -388,7 +437,8 @@ export function integrate(bodies: readonly BodyInput[], settingsInput: Simulatio
   const warnings: string[] = [];
   const collisions = [...tracker.collisions.values()];
   const closeApproaches = [...tracker.closeApproaches.values()];
-  if (collisions.length > 0) warnings.push(`${collisions.length} contact event(s): bodies came closer than the sum of their radii.`);
+  if (options.stopAtContact && collisions.length) warnings.push('Stopped at estimated first surface contact. No fragmentation or merger model.');
+  else if (collisions.length > 0) warnings.push(`${collisions.length} contact event(s): bodies came closer than the sum of their radii.`);
   if (closeApproaches.length > 0) warnings.push(`${closeApproaches.length} close approach(es) below ${settings.closeApproachThreshold_m} m.`);
   if (settings.effectiveTimeStep_s !== settings.timeStep_s) {
     warnings.push(`Requested step ${settings.timeStep_s} s was adjusted to ${settings.effectiveTimeStep_s} s so the run ends exactly at the duration.`);
@@ -400,7 +450,7 @@ export function integrate(bodies: readonly BodyInput[], settingsInput: Simulatio
     integrator: settings.integrator,
     requestedTimeStep_s: settings.timeStep_s,
     effectiveTimeStep_s: settings.effectiveTimeStep_s,
-    steps,
+    steps: completed,
     sampleStride: stride,
     bodyIds: ids,
     t_s: out.t,

@@ -1,0 +1,25 @@
+# Security review
+
+Scope covers the checkout, generated server adapter, local production HTTP server, dependency graph, PWA policy, mocked failure paths and local browser tests. No production authentication, infrastructure assessment, remote database operations or penetration test took place.
+
+## Changes and checks
+
+| Finding | Treatment | Evidence |
+| --- | --- | --- |
+| CORS read policy alone did not reject foreign writes | Added a separate production check for cross-site API mutations lacking a grant. Bearer authentication remains authoritative. Known origins, trusted hosts, preflight and non-browser clients still use the existing policy. | Local foreign POST returned 403. Same-host malformed JSON returned 400. |
+| JSON processing preceded headers and limits | Security middleware runs first. Selected route limits and the mutation check now precede the 256 KiB parser. The Express fingerprint is disabled. | Malformed responses retained nosniff and CSP. Existing server checks rerun. |
+| Route spelling could diverge from NOVA's limiter | Match case and a trailing slash consistently with Express. Added per-instance limits for catalog and DOI combined (20/min), NASA archive (30/min) and Express diagnostics (15/min). | Local catalog test reached 429 and Retry-After. Legacy limiter tests cover bounds and expiry. |
+| New public queries could be expensive or unbounded | Fixed hosts, numeric coordinate bounds and fixed query shape, allowlisted name characters, a narrow DOI grammar, HTTPS without redirects, 9-second timeout, 256 KiB streamed limit, typed projection, bounded TTL stores and generic errors. | Invalid inputs, malformed rows, oversized bodies, service failure, response caching and DOI mismatch tested. |
+| Untrusted imported experiments and downloads | File limit 4 MiB. Reconstruct known fields, validate ranges, unique IDs, names, vectors and workload. Disregard saved results. CSV uses only numeric values, fixed classification strings and restricted identifiers. No HTML report rendering. | Input rejection, replay and CSV assertions plus browser downloads and malformed upload. |
+| Third-party embedding | Added only the CDS Aladin origin to frame-src in Express and Vercel policy. The frame is cross-origin, sandboxed with scripts and its own origin allowed, without top navigation, popups or geolocation. Survey requests use no-referrer. Production script policy remains unchanged. | Header parity checks, iframe URL check and fallback after blocked survey access. |
+| Provenance error in space weather | Manual and drifting simulation values live separately from observations. Returning to the feed restores the original values and timestamp. | jsdom switches a measured Kp of 2 to simulated 8 and back. |
+| Credential and storage safety | No added keys, dependencies, database policies or migrations. No service role enters the client. Explicit discussion drafts feed the existing user-controlled form. | npm audit and npm audit --omit=dev reported zero known advisories at execution. Build sentinel test and local SQL suites covered the existing safeguards. |
+
+## Data exposure and deployment boundaries
+
+- Orbit, base, graph, site coordinates and numeric analysis remain in browser memory. Downloads can contain custom names, measurements and location. Users control the destination and subsequent sharing. The PWA and browser can still cache images and previously visited static assets.
+- A search transmits the requested object or sky coordinates. The selected survey contacts CDS. DOI lookup sends the identifier to Crossref. MAST may consult external name resolvers. The server stores successful lookup results in bounded memory. Infrastructure access logs may record query strings. Avoid confidential identifiers. The new observatory API is NetworkOnly in Workbox.
+- Device questions use the existing local NOVA engine. Suggest experiment can send the first 500 characters of a question through the authenticated local-provider path. A model can choose only a known topic. The existing general chat and optional cloud providers have separate data policies. No provider credentials were supplied for this review.
+- Set NODE_ENV=production and configure TRUST_PROXY for the actual ingress. The pre-existing default assumes one trusted hop. Production origin grants are host-based. Enforce HTTPS and control the forwarded Host header at the edge. CORS does not authenticate clients. Cookie-authenticated mutations would also need explicit anti-CSRF tokens and SameSite controls if introduced.
+- Per-instance quotas and caches do not coordinate between serverless workers. Existing separate serverless functions, upstream provider quotas and the broad legacy HTTPS connect/img directives merit a hosting review. Keep server-only secrets in the host secret manager, never in VITE_ variables. Test Vercel rewrites and origin policy in an authorized staging environment before releasing.
+- Crossref verification checks identity of a record. External provider accuracy, freshness, licensing and research conclusions still need independent review. Packages can acquire new advisories after a clean scan.

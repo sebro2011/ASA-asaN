@@ -26,9 +26,12 @@ export function SolarWeather({ initialKp = 3.5, className = '', lang = 'en' }) {
   // `initialKp` is the pre-fetch placeholder, so the panel starts in `loading` and
   // never claims a feed it has not received. Feed state is one of:
   //   loading | live | stale | sample
-  const [kpIndex, setKpIndex] = useState(initialKp);
-  const [solarWindSpeed, setSolarWindSpeed] = useState(null);
+  const [observedKp, setObservedKp] = useState(initialKp);
+  const [observedWind, setObservedWind] = useState(null);
   const [observedAt, setObservedAt] = useState(null);
+  const [sandbox, setSandbox] = useState(null);
+  const kpIndex = sandbox ? sandbox.kp : observedKp;
+  const solarWindSpeed = sandbox ? sandbox.wind : observedWind;
   const [isLiveSimulating, setIsLiveSimulating] = useState(false);
   const [feedSource, setFeedSource] = useState('loading');
 
@@ -39,8 +42,8 @@ export function SolarWeather({ initialKp = 3.5, className = '', lang = 'en' }) {
       try {
         const sw = await fetchSpaceWeather();
         if (!mounted || !sw) return;
-        if (typeof sw.kpIndex === 'number') setKpIndex(sw.kpIndex);
-        setSolarWindSpeed(typeof sw.solarWindSpeedKmS === 'number' ? sw.solarWindSpeedKmS : null);
+        if (typeof sw.kpIndex === 'number') setObservedKp(sw.kpIndex);
+        setObservedWind(typeof sw.solarWindSpeedKmS === 'number' ? sw.solarWindSpeedKmS : null);
         setObservedAt(sw.observedAt || null);
         if (sw._isSample) setFeedSource('sample');
         else if (sw.stale) setFeedSource('stale');
@@ -57,13 +60,10 @@ export function SolarWeather({ initialKp = 3.5, className = '', lang = 'en' }) {
   useEffect(() => {
     if (!isLiveSimulating) return;
     const interval = setInterval(() => {
-      setKpIndex(prev => {
-        const delta = (Math.random() - 0.5) * 0.4;
-        return parseFloat(Math.max(1, Math.min(9, prev + delta)).toFixed(1));
-      });
-      setSolarWindSpeed((prev) =>
-        typeof prev === 'number' ? Math.round(prev + (Math.random() - 0.5) * 8) : null,
-      );
+      setSandbox(prev => prev && ({
+        kp: Number(Math.max(1, Math.min(9, prev.kp + (Math.random() - 0.5) * 0.4)).toFixed(1)),
+        wind: typeof prev.wind === 'number' ? Math.round(prev.wind + (Math.random() - 0.5) * 8) : null
+      }));
     }, 45000);
     return () => clearInterval(interval);
   }, [isLiveSimulating]);
@@ -123,7 +123,7 @@ export function SolarWeather({ initialKp = 3.5, className = '', lang = 'en' }) {
 
   const weather = getSpaceWeatherStatus(kpIndex);
   const StatusIcon = weather.icon;
-  const simulating = isLiveSimulating;
+  const simulating = sandbox !== null;
   const feedLabel = simulating
     ? 'Simulated values (user-controlled)'
     : feedSource === 'live'
@@ -165,7 +165,10 @@ export function SolarWeather({ initialKp = 3.5, className = '', lang = 'en' }) {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setIsLiveSimulating(!isLiveSimulating)}
+            onClick={() => {
+              setSandbox(simulating ? null : { kp: observedKp, wind: observedWind });
+              setIsLiveSimulating(!simulating);
+            }}
             className={`px-3 py-1.5 rounded-[10px] text-xs font-mono font-bold transition cursor-pointer flex items-center gap-1.5 ${
               isLiveSimulating 
                 ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-400/50 shadow-sm shadow-cyan-500/30' 
@@ -173,7 +176,7 @@ export function SolarWeather({ initialKp = 3.5, className = '', lang = 'en' }) {
             }`}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLiveSimulating ? 'animate-spin text-cyan-400' : ''}`} />
-            <span>{isLiveSimulating ? 'Simulating' : 'Simulate'}</span>
+            <span>{simulating ? 'Return to feed' : 'Simulate'}</span>
           </button>
 
           <div className={`px-3 py-1.5 rounded-full text-xs font-mono font-bold flex items-center gap-1.5 shadow-md ${weather.badgeColor}`}>
@@ -275,6 +278,7 @@ export function SolarWeather({ initialKp = 3.5, className = '', lang = 'en' }) {
         <div className="flex items-center gap-3 w-full sm:w-64">
           <span className="text-[10px] text-ink-4">1.0</span>
           <input
+            aria-label="Simulated Kp index"
             type="range"
             min="1.0"
             max="9.0"
@@ -283,8 +287,7 @@ export function SolarWeather({ initialKp = 3.5, className = '', lang = 'en' }) {
             onChange={(e) => {
               const val = parseFloat(e.target.value);
               setIsLiveSimulating(false);
-              setKpIndex(val);
-              setSolarWindSpeed(null);
+              setSandbox({kp: val, wind: null});
             }}
             className="w-full accent-cyan-400 cursor-pointer h-1.5 bg-surface-2 rounded-[8px]"
           />

@@ -142,6 +142,13 @@ export default defineConfig(({ mode }) => {
             'assets/GuardianSurfaceRoute-*.js',
             'assets/MissionsTimeline-*.js',
             'assets/SpaceShortsPage-*.js',
+            // Companion assets follow their already-on-demand routes.
+            'assets/SpaceShortsPage-*.css',
+            'assets/exoplanet.worker-*.js',
+            'assets/ColonyScene-*.js',
+            'assets/OrbitControls-*.js',
+            'assets/ResearchCommunity-*.js',
+            'assets/vendor-leaflet-*.css',
             'assets/ISSTrackerRoute-*.js',
             'assets/RocketLaunchSimulator-*.js',
             'assets/AsteroidRadar-*.js',
@@ -183,6 +190,7 @@ export default defineConfig(({ mode }) => {
                 url.pathname.startsWith('/api/community/') ||
                 url.pathname.startsWith('/api/guardian/') ||
                 url.pathname.startsWith('/api/forge/') ||
+                url.pathname.startsWith('/api/observatory/') ||
                 url.pathname.startsWith('/api/youtube/'),
               handler: 'NetworkOnly'
             },
@@ -193,7 +201,7 @@ export default defineConfig(({ mode }) => {
               urlPattern: ({ url, request }) =>
                 url.origin === self.location.origin &&
                 url.pathname.startsWith('/assets/') &&
-                (request.destination === 'script' || request.destination === 'style'),
+                (request.destination === 'script' || request.destination === 'worker' || request.destination === 'style'),
               handler: 'CacheFirst',
               options: {
                 cacheName: 'cosmora-ondemand-assets',
