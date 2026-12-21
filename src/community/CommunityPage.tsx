@@ -21,7 +21,7 @@ type QueueItem = { id: string; kind: string; body: string; created_at: string };
 const field = 'w-full rounded-xl border border-white/15 bg-black/25 px-4 py-3 text-sm text-ink placeholder:text-ink-4 focus:outline-none focus:ring-2 focus:ring-sky-400';
 const button = 'rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm text-ink hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 disabled:opacity-50';
 
-export default function CommunityPage({ lang }: { lang: SupportedLanguage }) {
+export default function CommunityPage({ lang, initialDraft = '' }: { lang: SupportedLanguage; initialDraft?: string }) {
   const t = copy[lang] || copy.en;
   const auth = useAuth();
   const [client, setClient] = useState<SupabaseClient | null>(null);
@@ -34,7 +34,7 @@ export default function CommunityPage({ lang }: { lang: SupportedLanguage }) {
   const [unavailable, setUnavailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [body, setBody] = useState('');
+  const [body, setBody] = useState(() => initialDraft.slice(0, 2000));
   const [search, setSearch] = useState('');
   const [feedScope, setFeedScope] = useState<CommunityFeedScope>('all');
   const [feedSort, setFeedSort] = useState<CommunityFeedSort>('latest');

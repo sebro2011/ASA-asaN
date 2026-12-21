@@ -155,3 +155,14 @@ These describe the tree as it was and were moved here from the repository root
 - [`PHASE7_FINAL_REPORT.md`](PHASE7_FINAL_REPORT.md)
 
 - [Community platform foundation progress (not release-ready)](community-platform-progress.md)
+
+## COSMORA V4 · Beyond Exploration
+
+- [Baseline audit and roadmap](v4/AUDIT.md)
+- [Architecture and feature map](v4/ARCHITECTURE.md)
+- [Scientific methods](v4/SCIENCE.md)
+- [Security review](v4/SECURITY.md)
+- [Performance measurements](v4/PERFORMANCE.md)
+- [Validation and test results](v4/TESTS.md)
+- [Deployment guide](v4/DEPLOYMENT.md)
+- [V4 development report and known limitations](v4/REPORT.md)

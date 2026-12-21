@@ -12,7 +12,7 @@
  *
  * The rule now: echo the origin back only when it is same-host or explicitly
  * allowed; otherwise send no CORS grant at all and let the browser refuse the
- * *read*. The request is never rejected for its `Origin`.
+ * *read*. Production API mutations have an independent origin guard.
  */
 
 export interface CorsInput {

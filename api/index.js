@@ -101,6 +101,178 @@ function createRateLimiter(options, now = Date.now) {
 // server.ts
 import { GoogleGenAI as GoogleGenAI4 } from "@google/genai";
 
+// server/observatory.ts
+import { Router } from "express";
+
+// server/ttlCache.ts
+function createTtlCache(options) {
+  const { ttlMs, maxEntries = 100 } = options;
+  const now = options.now || Date.now;
+  const entries = /* @__PURE__ */ new Map();
+  return {
+    ttlMs,
+    maxEntries,
+    get(key2) {
+      const entry = entries.get(key2);
+      if (!entry) return null;
+      const ageMs = now() - entry.storedAt;
+      if (ageMs >= ttlMs) {
+        entries.delete(key2);
+        return null;
+      }
+      return {
+        value: entry.value,
+        storedAt: entry.storedAt,
+        ageMs: Math.max(0, ageMs),
+        remainingMs: Math.max(0, ttlMs - ageMs)
+      };
+    },
+    set(key2, value, storedAt) {
+      if (entries.has(key2)) entries.delete(key2);
+      const stampedAt = storedAt ?? now();
+      entries.set(key2, { value, storedAt: stampedAt });
+      while (entries.size > maxEntries) {
+        const oldest = entries.keys().next().value;
+        if (oldest === void 0) break;
+        entries.delete(oldest);
+      }
+      return stampedAt;
+    },
+    delete(key2) {
+      entries.delete(key2);
+    },
+    clear() {
+      entries.clear();
+    },
+    get size() {
+      return entries.size;
+    }
+  };
+}
+function maxAgeSeconds(remainingMs) {
+  return Math.max(0, Math.floor(remainingMs / 1e3));
+}
+
+// server/observatory.ts
+async function boundedJson(url, request = fetch) {
+  const response = await request(url, {
+    signal: AbortSignal.timeout(9e3),
+    redirect: "error",
+    headers: { Accept: "application/json" }
+  });
+  if (!response.ok || !response.body) throw Error("Upstream unavailable");
+  const reader = response.body.getReader(), decoder = new TextDecoder();
+  let size = 0, text2 = "";
+  try {
+    for (; ; ) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > 256 * 1024) throw Error("Response exceeds budget");
+      text2 += decoder.decode(value, { stream: true });
+    }
+    return JSON.parse(text2 + decoder.decode());
+  } finally {
+    await reader.cancel().catch(() => {
+    });
+  }
+}
+function angle(x, min, max) {
+  return typeof x === "string" && /^-?\d{1,3}(?:\.\d{1,12})?$/.test(x) && +x >= min && +x <= max ? Number(x).toFixed(7) : null;
+}
+function catalogUrl(query) {
+  const gaia = query.source === "gaia", name = query.name;
+  const ra = angle(query.ra, 0, 360), dec = angle(query.dec, -90, 90);
+  if (gaia ? !ra || !dec : query.source !== "mast" || typeof name !== "string" || !/^[A-Za-z0-9][A-Za-z0-9 +.\-]{0,63}$/.test(name))
+    return null;
+  if (!gaia) {
+    const url2 = new URL("https://mast.stsci.edu/api/v0/invoke");
+    url2.searchParams.set(
+      "request",
+      JSON.stringify({
+        service: "Mast.Name.Lookup",
+        params: { input: name, format: "json" },
+        format: "json"
+      })
+    );
+    return url2;
+  }
+  const url = new URL("https://gea.esac.esa.int/tap-server/tap/sync");
+  const adql = "SELECT TOP 30 designation,ra,dec,phot_g_mean_mag FROM gaiadr3.gaia_source WHERE 1=CONTAINS(POINT('ICRS',ra,dec),CIRCLE('ICRS'," + ra + "," + dec + ",0.1)) ORDER BY phot_g_mean_mag ASC";
+  url.search = new URLSearchParams({
+    REQUEST: "doQuery",
+    LANG: "ADQL",
+    FORMAT: "json",
+    QUERY: adql
+  }).toString();
+  return url;
+}
+function catalogRows(value, gaia) {
+  if (!gaia && value && typeof value === "object" && "resolvedCoordinate" in value && Array.isArray(value.resolvedCoordinate)) {
+    value = {
+      data: value.resolvedCoordinate.slice(0, 1).map((t) => [t.canonicalName, t.ra, t.decl, t.objectType])
+    };
+  }
+  if (!value || typeof value !== "object" || !("data" in value) || !Array.isArray(value.data))
+    throw Error("Invalid catalog");
+  const rows = value.data.slice(0, 30).map((row) => {
+    if (!Array.isArray(row)) throw Error("Invalid row");
+    const [name, ra, dec, attr] = row;
+    if (typeof name !== "string" || !name.trim() || name.length > 100 || typeof ra !== "number" || typeof dec !== "number" || !(ra >= 0 && ra <= 360 && dec >= -90 && dec <= 90))
+      throw Error("Invalid coordinates");
+    return {
+      name,
+      ra,
+      dec,
+      magnitude: gaia && typeof attr === "number" && Number.isFinite(attr) ? attr : null,
+      type: !gaia && typeof attr === "string" ? attr.slice(0, 30) : null
+    };
+  });
+  return { rows, fetchedAt: (/* @__PURE__ */ new Date()).toISOString() };
+}
+function observatory(request = fetch) {
+  const router = Router();
+  const cache4 = createTtlCache({ ttlMs: 36e5, maxEntries: 96 });
+  router.get("/catalog", async (req, res) => {
+    const url = catalogUrl(req.query);
+    if (!url) return res.status(400).json({ error: "Use a catalog name or valid sky coordinates." });
+    try {
+      const previous = cache4.get(url.href);
+      if (previous) return res.json(previous.value);
+      const data = catalogRows(await boundedJson(url, request), req.query.source === "gaia");
+      cache4.set(url.href, data);
+      return res.json(data);
+    } catch {
+      return res.status(502).json({ error: "Catalog unavailable. Try again later." });
+    }
+  });
+  const records = createTtlCache({ ttlMs: 864e5, maxEntries: 96 });
+  router.get("/doi", async (req, res) => {
+    const doi = req.query.id;
+    if (typeof doi !== "string" || !/^10\.\d{4,9}\/[a-zA-Z0-9][a-zA-Z0-9._()/:;-]{0,149}$/.test(doi))
+      return res.status(400).json({ error: "Invalid DOI" });
+    const key2 = doi.toLowerCase();
+    const hit = records.get(key2);
+    if (hit) return res.json(hit.value);
+    try {
+      const raw = await boundedJson(
+        new URL("https://api.crossref.org/works/" + encodeURIComponent(key2)),
+        request
+      );
+      const record = raw?.message;
+      const title = record?.title?.[0];
+      if (record?.DOI?.toLowerCase() !== key2 || !Array.isArray(record.title) || typeof title !== "string" || !title.trim())
+        throw Error();
+      const entry = { doi: key2, title: title.slice(0, 400) };
+      records.set(key2, entry);
+      return res.json(entry);
+    } catch {
+      return res.status(502).json({ error: "Metadata unavailable" });
+    }
+  });
+  return router;
+}
+
 // server/earthIntelligence.ts
 import express from "express";
 
@@ -3384,7 +3556,7 @@ earthRouter.get("/knmi/index", rateLimit("knmi-index", 6, 6e4), async (req, res)
 });
 
 // server/spaceVideos.ts
-import { Router } from "express";
+import { Router as Router2 } from "express";
 
 // server/channelIds.ts
 var NASA_MAIN_CHANNEL = "UCLA_DiR1FfKNvjuUpBHmylQ";
@@ -3819,7 +3991,7 @@ async function searchYouTube(mode, category, query, token, key2, scope) {
   return { items, nextPageToken, source: "youtube" };
 }
 function createSpaceVideosRouter() {
-  const router = Router();
+  const router = Router2();
   const cache4 = /* @__PURE__ */ new Map();
   const inflight = /* @__PURE__ */ new Map();
   const rates = /* @__PURE__ */ new Map();
@@ -3897,7 +4069,7 @@ function createSpaceVideosRouter() {
 var spaceVideosRouter = createSpaceVideosRouter();
 
 // server/communityVideos.ts
-import { Router as Router2 } from "express";
+import { Router as Router3 } from "express";
 import { createClient } from "@supabase/supabase-js";
 
 // src/features/space-shorts/youtubeUrl.ts
@@ -4072,7 +4244,7 @@ function validText(value, min, max, multiline = false) {
   return typeof value === "string" && value === value.trim() && value.length >= min && value.length <= max && !(multiline ? /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u : /[\u0000-\u001f\u007f]/u).test(value);
 }
 function createCommunityRouter(options = {}) {
-  const router = Router2();
+  const router = Router3();
   const runtime = options.runtime || runtimeFromEnvironment;
   const verifyVideo = options.verifyVideo || verifyCommunityYouTube;
   const rates = /* @__PURE__ */ new Map();
@@ -8991,55 +9163,6 @@ async function fetchScienceApod(date, fetchImpl = globalThis.fetch) {
   }
 }
 
-// server/ttlCache.ts
-function createTtlCache(options) {
-  const { ttlMs, maxEntries = 100 } = options;
-  const now = options.now || Date.now;
-  const entries = /* @__PURE__ */ new Map();
-  return {
-    ttlMs,
-    maxEntries,
-    get(key2) {
-      const entry = entries.get(key2);
-      if (!entry) return null;
-      const ageMs = now() - entry.storedAt;
-      if (ageMs >= ttlMs) {
-        entries.delete(key2);
-        return null;
-      }
-      return {
-        value: entry.value,
-        storedAt: entry.storedAt,
-        ageMs: Math.max(0, ageMs),
-        remainingMs: Math.max(0, ttlMs - ageMs)
-      };
-    },
-    set(key2, value, storedAt) {
-      if (entries.has(key2)) entries.delete(key2);
-      const stampedAt = storedAt ?? now();
-      entries.set(key2, { value, storedAt: stampedAt });
-      while (entries.size > maxEntries) {
-        const oldest = entries.keys().next().value;
-        if (oldest === void 0) break;
-        entries.delete(oldest);
-      }
-      return stampedAt;
-    },
-    delete(key2) {
-      entries.delete(key2);
-    },
-    clear() {
-      entries.clear();
-    },
-    get size() {
-      return entries.size;
-    }
-  };
-}
-function maxAgeSeconds(remainingMs) {
-  return Math.max(0, Math.floor(remainingMs / 1e3));
-}
-
 // server/nasaRoutes.ts
 var API_KEY_PATTERN = /api_key=[^&"'\s\\]+/gi;
 function redactApiKeys(payload) {
@@ -10191,7 +10314,7 @@ function createMarsPhotosRouter({ fetchImpl = globalThis.fetch, getKey = () => p
 }
 
 // server/workspaceConfig.ts
-import { Router as Router3 } from "express";
+import { Router as Router4 } from "express";
 
 // server/workspaceCloudConfig.ts
 function isPublishableKey2(key2) {
@@ -10226,7 +10349,7 @@ function readWorkspaceCloudConfig(env = process.env) {
 }
 
 // server/workspaceConfig.ts
-var workspaceConfigRouter = Router3();
+var workspaceConfigRouter = Router4();
 workspaceConfigRouter.get("/config", (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.json(readWorkspaceCloudConfig());
@@ -10303,7 +10426,7 @@ function createWorkspaceChatAuthenticator(dependencies = {}) {
 var authenticateWorkspaceChat = createWorkspaceChatAuthenticator();
 
 // server/spaceNews.ts
-import { Router as Router4 } from "express";
+import { Router as Router5 } from "express";
 
 // server/guardian/security.ts
 import { createHash as createHash3, timingSafeEqual } from "node:crypto";
@@ -10910,7 +11033,7 @@ async function pruneSnapshots(now) {
   }
 }
 function createSpaceNewsRouter() {
-  const router = Router4();
+  const router = Router5();
   const cache4 = /* @__PURE__ */ new Map();
   const buckets = /* @__PURE__ */ new Map();
   const readCache = (cacheKey2, now) => {
@@ -19469,7 +19592,7 @@ function createLifeRouter({
 }
 
 // server/guardian/routes.ts
-import { Router as Router5 } from "express";
+import { Router as Router6 } from "express";
 
 // server/guardian/store.ts
 var MEMORY_CAPS = {
@@ -21213,7 +21336,7 @@ function failure(res, status, code, message) {
   res.status(status).json({ ok: false, code, error: message });
 }
 function createGuardianRouter(runtime) {
-  const router = Router5();
+  const router = Router6();
   const { store, monitor, recovery, env, now } = runtime;
   router.use((_req, res, next) => {
     res.setHeader("Cache-Control", "no-store");
@@ -21538,7 +21661,7 @@ function buildCsp({ isSecure: isSecure2 }) {
     "media-src 'self' blob: https:",
     // APOD video entries are YouTube watch URLs, rewritten to /embed/. Both hosts
     // stay explicit — never `frame-src https:`.
-    "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://vercel.live",
+    "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://aladin.cds.unistra.fr https://vercel.live",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'"
@@ -21789,7 +21912,7 @@ function createLogger(scope, options = {}) {
 var package_default = {
   name: "asa-asan",
   private: true,
-  version: "0.1.0",
+  version: "4.0.0",
   description: "COSMORA / ASA-ASAN \u2014 NASA space-exploration platform with a local-first AI workspace",
   license: "UNLICENSED",
   type: "module",
@@ -21808,7 +21931,9 @@ var package_default = {
     lint: "tsc --noEmit",
     preview: "vite preview",
     start: "tsx server.ts",
-    test: "npm run lint && npm run test:3d-foundation && npm run test:hero-earth && npm run test:lab-3d && npm run test:spacecraft-ar && npm run test:exoplanet-final3d && npm run test:phase4-webgl-perf && npm run test:phase4-2-remediation && npm run test:phase5 && npm run test:phase6 && npm run test:phase7 && npm run test:phase7-1 && npm run test:phase8a && npm run test:phase8b && npm run test:phase8c && npm run test:phase8d && npm run test:phase8e && npm run test:stats && npm run test:method-consistency && npm run test:api-routes && npm run test:apod && npm run test:earth && npm run test:earth-v2 && npm run test:earth-space-apps && npm run test:nova-chat && npm run test:nova-local-inference && npm run test:nova-diagnostics && npm run test:nova-resilience && npm run test:nova-routes && npm run test:home-cards && npm run test:earth-rate-memory && npm run test:hygiene && npm run test:docs-links && npm run test:any-budget && npm run test:security-headers && npm run test:process-guards && npm run test:space-videos && npm run test:cosmovision && npm run test:resilience && npm run test:charts && npm run test:brand && npm run test:design && npm run test:space-news && npm run test:community && npm run test:ai-viewer && npm run test:welcome && npm run test:earth-server && npm run test:earth-analyst && npm run test:earth-analyst-ui && npm run test:space-build-security && npm run test:security-performance && npm run test:workspace && npm run test:nasa && npm run test:orbital-tracker && npm run test:a11y && npm run test:contrast && npm run test:focus-trap && npm run test:rate-limit && npm run test:guardian && npm run test:forge && npm run test:reality-fork && npm run test:lazy-retry",
+    "test:v4": "node --import tsx --test --test-force-exit scripts/test-v4.mjs",
+    "test:v4:browser": "node scripts/e2e/v4.mjs",
+    test: "npm run lint && npm run test:v4 && npm run test:3d-foundation && npm run test:hero-earth && npm run test:lab-3d && npm run test:spacecraft-ar && npm run test:exoplanet-final3d && npm run test:phase4-webgl-perf && npm run test:phase4-2-remediation && npm run test:phase5 && npm run test:phase6 && npm run test:phase7 && npm run test:phase7-1 && npm run test:phase8a && npm run test:phase8b && npm run test:phase8c && npm run test:phase8d && npm run test:phase8e && npm run test:stats && npm run test:method-consistency && npm run test:api-routes && npm run test:apod && npm run test:earth && npm run test:earth-v2 && npm run test:earth-space-apps && npm run test:nova-chat && npm run test:nova-local-inference && npm run test:nova-diagnostics && npm run test:nova-resilience && npm run test:nova-routes && npm run test:home-cards && npm run test:earth-rate-memory && npm run test:hygiene && npm run test:docs-links && npm run test:any-budget && npm run test:security-headers && npm run test:process-guards && npm run test:space-videos && npm run test:cosmovision && npm run test:resilience && npm run test:charts && npm run test:brand && npm run test:design && npm run test:space-news && npm run test:community && npm run test:ai-viewer && npm run test:welcome && npm run test:earth-server && npm run test:earth-analyst && npm run test:earth-analyst-ui && npm run test:space-build-security && npm run test:security-performance && npm run test:workspace && npm run test:nasa && npm run test:orbital-tracker && npm run test:a11y && npm run test:contrast && npm run test:focus-trap && npm run test:rate-limit && npm run test:guardian && npm run test:forge && npm run test:reality-fork && npm run test:lazy-retry",
     "test:e2e": "node scripts/e2e/run-browser-qa.mjs",
     "test:phase8a": "node --import tsx --test --test-force-exit scripts/test-phase8a-security-e2e.mjs",
     "test:phase8b": "node --import tsx --test --test-force-exit scripts/test-phase8b-pwa.mjs",
@@ -21973,13 +22098,24 @@ process.on("unhandledRejection", processGuards.onUnhandledRejection);
 var __filename = fileURLToPath(import.meta.url);
 var __dirname = path.dirname(__filename);
 var app = express5();
+app.disable("x-powered-by");
 app.use((req, res, next) => {
   const requestId = resolveRequestId(req.headers["x-request-id"]);
   res.locals.requestId = requestId;
   res.setHeader("X-Request-Id", requestId);
   next();
 });
-app.use(express5.json({ limit: "256kb" }));
+var isSecure = process.env.NODE_ENV === "production";
+var trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
+if (trustProxy.warning) console.warn(`[Startup] ${trustProxy.warning}`);
+if (trustProxy.value !== false) app.set("trust proxy", trustProxy.value);
+app.use((req, res, next) => {
+  for (const [name, value] of Object.entries(securityHeaders({ isSecure }))) {
+    res.header(name, value);
+  }
+  res.header("Permissions-Policy", buildPermissionsPolicy(req.path));
+  next();
+});
 var isDev = process.env.NODE_ENV !== "production";
 var corsAllowHosts = parseAllowHosts(process.env.CORS_ORIGINS);
 for (const platformHost of platformHosts(process.env)) corsAllowHosts.add(platformHost);
@@ -21990,6 +22126,11 @@ app.use((req, res, next) => {
     allowHosts: corsAllowHosts,
     dev: isDev
   });
+  const unsafe = !["GET", "HEAD", "OPTIONS"].includes(req.method);
+  if (isSecure && unsafe && /^\/api(?:\/|$)/i.test(req.path) && !decision.grant && (req.headers.origin || req.headers["sec-fetch-site"] === "cross-site")) {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(403).json({ code: "ORIGIN_DENIED", error: "Untrusted request origin." });
+  }
   res.header("Vary", "Origin");
   if (decision.grant) {
     res.header("Access-Control-Allow-Origin", decision.origin);
@@ -22005,17 +22146,6 @@ app.use((req, res, next) => {
   if (req.method === "OPTIONS") {
     return res.sendStatus(decision.grant ? 200 : 204);
   }
-  next();
-});
-var isSecure = process.env.NODE_ENV === "production";
-var trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
-if (trustProxy.warning) console.warn(`[Startup] ${trustProxy.warning}`);
-if (trustProxy.value !== false) app.set("trust proxy", trustProxy.value);
-app.use((req, res, next) => {
-  for (const [name, value] of Object.entries(securityHeaders({ isSecure }))) {
-    res.header(name, value);
-  }
-  res.header("Permissions-Policy", buildPermissionsPolicy(req.path));
   next();
 });
 var rateLimit3 = createRateLimiter;
@@ -22035,11 +22165,15 @@ var novaChatLimiter = rateLimit3({
   message: "Too many NOVA requests. Please wait a moment and try again."
 });
 app.use((req, res, next) => {
-  if (NOVA_CHAT_PATHS.has(req.path)) {
+  if (NOVA_CHAT_PATHS.has(req.path.toLowerCase().replace(/\/$/, ""))) {
     return novaChatLimiter(req, res, next);
   }
   next();
 });
+app.use("/api/nasa-archive", rateLimit3({ windowMs: 6e4, max: 30, keyPrefix: "nasa-archive" }));
+app.use("/api/nova/diagnostics", rateLimit3({ windowMs: 6e4, max: 15, keyPrefix: "diagnostics" }));
+app.use("/api/observatory", rateLimit3({ windowMs: 6e4, max: 20, keyPrefix: "observatory" }));
+app.use(express5.json({ limit: "256kb" }));
 var CACHEABLE_GET = /* @__PURE__ */ new Set([
   "/api/health",
   "/api/nova/config"
@@ -22249,6 +22383,7 @@ app.get("/api/youtube/meta", async (req, res) => {
     res.status(502).json({ videoId, error: "youtube-unavailable", code: "YOUTUBE_UNAVAILABLE" });
   }
 });
+app.use("/api/observatory", observatory());
 app.use("/api/earth", earthRouter);
 app.use("/api/space-videos", spaceVideosRouter);
 app.use("/api/community", communityVideosRouter);

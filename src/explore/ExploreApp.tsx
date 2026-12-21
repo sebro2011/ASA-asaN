@@ -44,6 +44,7 @@ const EPICViewer = lazyWithRetry(() => import('../components/EPICViewer.jsx'));
 const MissionsTimeline = lazyWithRetry(() =>
   import('../components/MissionsTimeline').then((m) => ({ default: m.MissionsTimeline }))
 );
+const ScienceLabs = lazyWithRetry(() => import('../features/beyond/ScienceLabs'));
 const CommunityPage = lazyWithRetry(() => import('../community/CommunityPage'));
 const MarsRoverPhotos = lazyWithRetry(() => import('../components/MarsRoverPhotos'));
 const MarsArchiveExplorer = lazyWithRetry(() => import('../components/MarsArchiveExplorer'));
@@ -276,6 +277,7 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
   /* ------------------------------------------------------ page metadata */
 
   const meta: Record<TabKey, TabMeta> = {
+    labs: { eyebrow: 'COSMORA V4', title: 'Beyond Exploration', description: '' },
     home: { eyebrow: '', title: '', description: '' },
     community: { eyebrow: '', title: ({ en: 'Space Community', si: 'අභ්‍යවකාශ ප්‍රජාව', ta: 'விண்வெளி சமூகம்' }[lang] || 'Space Community'), description: ({ en: 'Share discoveries and learn together.', si: 'සොයාගැනීම් බෙදාගෙන එකට ඉගෙන ගනිමු.', ta: 'கண்டுபிடிப்புகளைப் பகிர்ந்து ஒன்றாகக் கற்போம்.' }[lang] || 'Share discoveries and learn together.') },
     'space-shorts': {
@@ -481,16 +483,16 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
                 );
               })()}
 
-              <PageHeader
+              {activeTab !== 'labs' && <PageHeader
                 eyebrow={meta[activeTab].eyebrow}
                 title={meta[activeTab].title}
                 description={meta[activeTab].description}
                 actions={meta[activeTab].actions}
                 meta={meta[activeTab].meta}
                 icon={NAV_ENTRIES.find((entry) => entry.id === activeTab)?.icon}
-              />
+              />}
 
-              <div className="mt-7 sm:mt-8">
+              <div className={activeTab === 'labs' ? '' : 'mt-7 sm:mt-8'}>
                 <ErrorBoundary
                   key={`${activeTab}-${destinationRetry}`}
                   resetKey={destinationRetry}
@@ -520,6 +522,7 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
                   }
                 >
                 <Suspense fallback={<DestinationSkeleton />}>
+                {activeTab === 'labs' && <ScienceLabs lang={lang} />}
                 {activeTab === 'community' && <CommunityPage lang={lang} />}
                 {activeTab === 'space-shorts' && <SpaceShortsPage />}
 

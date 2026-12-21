@@ -140,3 +140,23 @@ test('a live observation is the only state that claims a measured feed', async (
   assert.match(ui.text(), /NOAA SWPC · measured/);
   assert.match(ui.text(), /observed 12:00 UTC/);
 });
+
+test('manual Kp testing keeps the measured feed intact and visibly separate', async () => {
+  const ui = await renderPanel(() => json({
+    success: true, source: 'NOAA SWPC', stale: false,
+    data: {kpIndex: 2, observedAt: '2026-11-12T12:00:00.000Z', solarWindSpeedKmS: 405},
+  }));
+  assert.equal(ui.feed(), 'live');
+  const slider = ui.container.querySelector('input[type="range"]');
+  await ui.act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(slider,'8');
+    slider.dispatchEvent(new window.Event('input',{bubbles:true}));
+  });
+  assert.equal(ui.feed(),'simulated');
+  assert.match(ui.text(),/8\.0/);
+  await ui.act(async () => ui.container.querySelector('button').click());
+  assert.equal(ui.feed(),'live');
+  assert.match(ui.text(),/2\.0/);
+  assert.match(ui.text(),/405 km\/s/);
+  await ui.act(async () => ui.root.unmount());
+});

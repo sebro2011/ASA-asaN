@@ -10,6 +10,7 @@
 import {
   Activity,
   Aperture,
+  Atom,
   BrainCircuit,
   Compass,
   Flame,
@@ -27,6 +28,7 @@ import type { SupportedLanguage } from '../i18n/translations';
 
 export type TabId =
   | 'home'
+  | 'labs'
   | 'apod'
   | 'space-shorts'
   | 'community'
@@ -51,6 +53,11 @@ export interface NavEntry {
 }
 
 export const NAV_ENTRIES: NavEntry[] = [
+  {
+    id: 'labs', icon: Atom, group: 'explore',
+    labels: { en: 'Science Labs', si: 'විද්‍යාගාර', ta: 'அறிவியல் ஆய்வகங்கள்' },
+    hint: { en: 'Universe X, telescope, Mars & NOVA', si: 'Universe X, දුරේක්ෂය, අඟහරු සහ NOVA', ta: 'Universe X, தொலைநோக்கி, செவ்வாய் மற்றும் NOVA' }
+  },
   {
     id: 'community', icon: UsersRound, group: 'explore',
     labels: { en: 'Community', si: 'ප්‍රජාව', ta: 'சமூகம்' },

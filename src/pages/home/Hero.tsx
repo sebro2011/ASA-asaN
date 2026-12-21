@@ -19,7 +19,7 @@ const worlds = [
 ] as const;
 
 export default function HomeHero({ onNavigate }: { onNavigate: (tab: TabId) => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [index, setIndex] = useState(0);
   const [rotate, setRotate] = useState(false);
   const { supportsWebGL, isOptimizedModeActive, qualityProfile } = useDevicePerformance();
@@ -41,13 +41,16 @@ export default function HomeHero({ onNavigate }: { onNavigate: (tab: TabId) => v
     <section className="cosmora-hero worlds" data-world={world.id} aria-labelledby="hero-title">
       <div className="worlds__stage">
         <div className="world-copy">
-          <div className="world-copy__kicker"><i />{t('heroEyebrow')}</div>
+          <div className="world-copy__kicker"><i />COSMORA V4 · Beyond Exploration</div>
           <div aria-live="polite">
             <h1 id="hero-title">{t(world.title)}{' '}<span className="cosmora-horizon">{t(world.accent)}</span></h1>
             <p>{t(world.body)}</p>
           </div>
           <div className="world-copy__actions">
-            <button type="button" className="lg-btn lg-btn--primary cosmora-primary" onClick={() => onNavigate(world.destination)}>
+            <button type="button" className="lg-btn lg-btn--primary cosmora-primary" onClick={() => onNavigate('labs')}>
+              <Orbit size={18}/>{i18n.language === 'si' ? 'විද්‍යාගාර' : i18n.language === 'ta' ? 'ஆய்வகங்கள்' : 'Science Labs'}
+            </button>
+            <button type="button" className="lg-btn lg-surface" onClick={() => onNavigate(world.destination)}>
               {t(world.cta)} <ArrowUpRight size={17} />
             </button>
             <button type="button" className="lg-btn lg-surface" onClick={() => ask(t(`orb_${world.id}Prompt`))}>
