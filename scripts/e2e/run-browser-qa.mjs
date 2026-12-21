@@ -155,7 +155,7 @@ async function checkWelcome(page, port, width) {
     await page.reload({ waitUntil: 'domcontentloaded' });
     const dialog = page.locator('.welcome-screen[role="dialog"]');
     await dialog.waitFor({ state: 'visible' });
-    const begin = dialog.locator('#welcome-begin');
+    const begin = dialog.getByRole('button', { name: /Enter Cosmora/i });
     await begin.waitFor({ state: 'visible' });
     const layout = await dialog.evaluate((element) => ({
       overflow: element.scrollWidth - element.clientWidth,
@@ -165,24 +165,8 @@ async function checkWelcome(page, port, width) {
     if (await dialog.locator('.welcome-screen__skip').count()) throw new Error('Skip button must not be shown');
     await dialog.locator('input[type="checkbox"]').check();
     await begin.scrollIntoViewIfNeeded();
-    const rect = await begin.boundingBox();
-    if (!rect) throw new Error('Swipe control is not visible');
-    const start = { x: rect.x + 32, y: rect.y + rect.height / 2 };
-    // A mouse drag covers desktop; CDP touch events cover actual mobile pointer
-    // capture and touch-action rather than dispatching synthetic DOM events.
-    if (width === 320) {
-      const cdp = await page.context().newCDPSession(page);
-      try {
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: rect.x + rect.width - 32, y: start.y }] });
-        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      } finally { await cdp.detach(); }
-    } else {
-      await page.mouse.move(start.x, start.y);
-      await page.mouse.down();
-      await page.mouse.move(rect.x + rect.width - 32, start.y, { steps: 12 });
-      await page.mouse.up();
-    }
+    if (await dialog.locator('.welcome-screen__actions button').count() !== 1) throw new Error('Welcome screen should have one primary entry action');
+    await begin.click();
     await dialog.waitFor({ state: 'hidden' });
     if (!(await page.evaluate(() => JSON.parse(localStorage.getItem('nasa_welcome_preference_v1') || '{}').showOnStartup))) throw new Error('Welcome opt-in was not saved');
     await page.reload({ waitUntil: 'domcontentloaded' });

@@ -1,7 +1,8 @@
 /**
  * Phase 8C verification suite — HIST-1 (ExploreApp post-commit focus),
  * HIST-2 (Sparkline localization), HIST-3 (Breadcrumb localization),
- * HIST-4 (residual si/ta translations + full parity), and P72-4 (ChartFrame
+ * HIST-4 (residual si/ta translations + full parity), NAV-1 (localized Explore
+ * footer copy), and P72-4 (ChartFrame
  * narrow-screen / 400% zoom reflow protection).
  *
  * Run: node --import tsx --test --test-force-exit scripts/test-phase8c-a11y-i18n.mjs
@@ -37,6 +38,7 @@ const { taTranslation } = await import('../src/i18n/ta/index.ts');
 const { Sparkline } = await import('../src/pages/home/Sparkline.tsx');
 const { default: TopBar } = await import('../src/app/TopBar.tsx');
 const { ChartFrame } = await import('../src/ui/ChartFrame.tsx');
+const { default: AppFooter } = await import('../src/ui/AppFooter.tsx');
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -150,6 +152,42 @@ test('HIST-4: wsFieldSeeing (si/ta) and sfUrl (ta) are natively translated with 
   const taKeys = Object.keys(taTranslation).sort();
   assert.deepEqual(siKeys, enKeys, 'si dictionary key parity with en');
   assert.deepEqual(taKeys, enKeys, 'ta dictionary key parity with en');
+});
+
+test('NAV-1: Explore footer interface copy is localized in English, Sinhala and Tamil', async () => {
+  const cases = [
+    ['en', 'An independent, trilingual interface', 'Data sources', 'Export as single-file HTML'],
+    ['si', 'ප්‍රසිද්ධියේ ලබාගත හැකි NASA විද්‍යා දත්ත', 'දත්ත මූලාශ්‍ර', 'තනි HTML ගොනුවක් ලෙස නිර්යාත කරන්න'],
+    ['ta', 'பொதுவில் கிடைக்கும் NASA அறிவியல் தரவுகளுக்கான', 'தரவு மூலங்கள்', 'ஒற்றை HTML கோப்பாக ஏற்றுமதி செய்க'],
+  ];
+
+  for (const [language, disclaimer, sources, exportLabel] of cases) {
+    await act(async () => {
+      await i18n.changeLanguage(language);
+    });
+    const html = await renderHtml(
+      React.createElement(AppFooter, {
+        lang: language,
+        onTabChange: () => {},
+        onOpenExport: () => {},
+      }),
+    );
+    assert.ok(html.includes(disclaimer), `footer disclaimer is translated in ${language}`);
+    assert.ok(html.includes(sources), `footer sources heading is translated in ${language}`);
+    assert.ok(html.includes(exportLabel), `footer export action is translated in ${language}`);
+  }
+});
+
+test('NEWS-1: NASA news interface copy has native Sinhala and Tamil strings', () => {
+  const source = readFileSync('src/components/NasaNewsFeed.jsx', 'utf8');
+  assert.match(source, /t\('newsTitle'\)/);
+  assert.match(source, /t\('newsSearchPlaceholder'\)/);
+  assert.match(source, /t\(newsItems\.length === 0 \? 'newsNoItems' : 'newsNoMatches'\)/);
+  assert.doesNotMatch(source, /Space News & Cosmic Discoveries|Loading space news\.\.\.|Bookmark Article/);
+  assert.match(siTranslation.newsTitle, /[\u0D80-\u0DFF]/);
+  assert.match(taTranslation.newsTitle, /[\u0B80-\u0BFF]/);
+  assert.match(siTranslation.newsReadRelease, /[\u0D80-\u0DFF]/);
+  assert.match(taTranslation.newsReadRelease, /[\u0B80-\u0BFF]/);
 });
 
 test('P72-4: ChartFrame protects narrow 320px/400% zoom viewports from horizontal page overflow', async () => {

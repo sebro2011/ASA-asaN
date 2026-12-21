@@ -40,7 +40,7 @@ import { fetchPowerDataset, parameterMeta, POWER_PARAMETERS } from '../../lib/ea
 import { powerMatchesArea } from '../../lib/earth/guide';
 import { compareLocations, multiLocationCsv } from '../../lib/earth/climateEngine';
 import { downloadTextFile, type ComparisonPowerEntry } from '../../lib/earth/context';
-import { SRI_LANKA_PLACES, WORLD_PLACES } from '../../lib/earth/geocode';
+import { searchPlaces, SRI_LANKA_PLACES, WORLD_PLACES, type PlaceResult } from '../../lib/earth/geocode';
 import type { PowerDataset, Sourced } from '../../lib/earth/types';
 import type { StudyArea } from './TrendDetective';
 
@@ -106,6 +106,15 @@ const PRESET_GROUPS: Array<{ id: string; labelKey: string; targets: CompareTarge
       { id: 'amazon', label: 'Amazon Basin', latitude: -3.4653, longitude: -62.2159 },
       { id: 'kalimantan', label: 'Central Kalimantan', latitude: -1.6815, longitude: 113.3824 }
     ]
+  },
+  {
+    id: 'global-climates',
+    labelKey: 'earthCompareWorldPreset',
+    targets: [
+      { id: 'london', label: 'London', latitude: 51.5072, longitude: -0.1276 },
+      { id: 'nairobi', label: 'Nairobi', latitude: -1.2921, longitude: 36.8219 },
+      { id: 'singapore', label: 'Singapore', latitude: 1.3521, longitude: 103.8198 }
+    ]
   }
 ];
 
@@ -162,6 +171,10 @@ export default function LocationComparison({
   const [paramCode, setParamCode] = useState<string>('T2M');
   const [rangeKey, setRangeKey] = useState<(typeof RANGE_OPTIONS)[number]['value']>('20y');
   const [selectedAddPlace, setSelectedAddPlace] = useState<string>(ALL_ADDABLE_PLACES[4]?.name || 'Jaffna');
+  const [globalPlaceQuery, setGlobalPlaceQuery] = useState('');
+  const [globalPlaceResults, setGlobalPlaceResults] = useState<PlaceResult[]>([]);
+  const [globalPlaceBusy, setGlobalPlaceBusy] = useState(false);
+  const [globalPlaceNotice, setGlobalPlaceNotice] = useState<string | null>(null);
   const [customName, setCustomName] = useState('');
   const [customLat, setCustomLat] = useState('');
   const [customLon, setCustomLon] = useState('');
@@ -309,6 +322,47 @@ export default function LocationComparison({
         longitude: found.longitude
       }
     ]);
+  };
+
+  const findGlobalPlaces = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const query = globalPlaceQuery.trim();
+    if (!query) return;
+    setGlobalPlaceBusy(true);
+    setGlobalPlaceNotice(null);
+    setGlobalPlaceResults([]);
+    try {
+      const outcome = await searchPlaces(query);
+      setGlobalPlaceResults(outcome.results);
+      setGlobalPlaceNotice(outcome.results.length ? outcome.notice || null : t('earthCompareSearchNoResults'));
+    } catch (error) {
+      if ((error as Error)?.name !== 'AbortError') setGlobalPlaceNotice(t('earthSearchLocalOnly'));
+    } finally {
+      setGlobalPlaceBusy(false);
+    }
+  };
+
+  const addGlobalPlace = (place: PlaceResult) => {
+    if (allTargets.length >= 4) return;
+    const duplicate = allTargets.some((target) =>
+      Math.abs(target.latitude - place.latitude) < 0.02 && Math.abs(target.longitude - place.longitude) < 0.02
+    );
+    if (duplicate) {
+      setGlobalPlaceNotice(t('earthCompareDuplicateLocation'));
+      return;
+    }
+    setSecondaryTargets((prev) => [
+      ...prev.slice(0, 2),
+      {
+        id: `global-${place.latitude.toFixed(3)}-${place.longitude.toFixed(3)}-${Date.now()}`,
+        label: place.label,
+        latitude: place.latitude,
+        longitude: place.longitude
+      }
+    ]);
+    setGlobalPlaceResults([]);
+    setGlobalPlaceQuery('');
+    setGlobalPlaceNotice(null);
   };
 
   const addCustomTarget = () => {
@@ -472,6 +526,44 @@ export default function LocationComparison({
               </div>
             </div>
             {inputErr ? <p id={customCoordsErrId} className="text-[10.5px] text-caution" role="alert">{inputErr}</p> : null}
+
+            <form className="grid gap-2 border-t border-line/60 pt-2.5" onSubmit={findGlobalPlaces}>
+              <label htmlFor="earth-compare-global-place" className="text-[10.5px] text-ink-3">
+                {t('earthCompareSearchWorld')}
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="earth-compare-global-place"
+                  type="search"
+                  value={globalPlaceQuery}
+                  onChange={(event) => setGlobalPlaceQuery(event.target.value)}
+                  placeholder={t('earthCompareSearchPlaceholder')}
+                  disabled={allTargets.length >= 4 || globalPlaceBusy}
+                  className="h-8 min-w-0 flex-1 rounded-[7px] border border-line bg-void/70 px-2 text-xs text-ink placeholder:text-ink-4"
+                />
+                <Button type="submit" variant="secondary" size="sm" disabled={allTargets.length >= 4 || globalPlaceBusy || !globalPlaceQuery.trim()} icon={Plus}>
+                  {globalPlaceBusy ? t('earthCompareSearching') : t('earthCompareSearchAction')}
+                </Button>
+              </div>
+            </form>
+            {globalPlaceNotice ? <p className="text-[10.5px] text-ink-3" role="status">{globalPlaceNotice}</p> : null}
+            {globalPlaceResults.length ? (
+              <ul className="grid gap-1.5" aria-label={t('earthCompareSearchWorld')}>
+                {globalPlaceResults.map((place) => (
+                  <li key={`${place.label}-${place.latitude}-${place.longitude}`}>
+                    <button
+                      type="button"
+                      onClick={() => addGlobalPlace(place)}
+                      disabled={allTargets.length >= 4}
+                      className="w-full rounded-[7px] border border-line/70 bg-void/45 px-2.5 py-2 text-left transition hover:border-atmo/45 disabled:opacity-50"
+                    >
+                      <span className="block text-[11px] text-ink">{place.label}</span>
+                      <span className="block font-mono text-[9.5px] text-ink-4">{place.attribution}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
         </div>
 

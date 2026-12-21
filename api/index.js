@@ -12445,7 +12445,25 @@ var WORLD_PLACES = [
   { name: "Cape Town", latitude: -33.9249, longitude: 18.4241, region: "South Africa", bounds: [-34.36, 18.3, -33.5, 19] },
   { name: "Central Kalimantan (Palangkaraya)", latitude: -2.208, longitude: 113.916, region: "Indonesia", bounds: [-4, 111, 0, 117], tags: ["peatland", "fire"] },
   { name: "Sydney", latitude: -33.8688, longitude: 151.2093, region: "Australia", bounds: [-34.2, 150.5, -33.4, 151.7] },
-  { name: "Los Angeles", latitude: 34.0522, longitude: -118.2437, region: "United States", bounds: [33.6, -119, 34.5, -117.5], tags: ["fire"] }
+  { name: "Los Angeles", latitude: 34.0522, longitude: -118.2437, region: "United States", bounds: [33.6, -119, 34.5, -117.5], tags: ["fire"] },
+  { name: "Tokyo", latitude: 35.6762, longitude: 139.6503, region: "Japan", bounds: [35.5, 139.5, 35.82, 139.92] },
+  { name: "Delhi", latitude: 28.6139, longitude: 77.209, region: "India", bounds: [28.4, 76.8, 28.9, 77.4] },
+  { name: "Singapore", latitude: 1.3521, longitude: 103.8198, region: "Singapore", bounds: [1.16, 103.6, 1.48, 104] },
+  { name: "Beijing", latitude: 39.9042, longitude: 116.4074, region: "China", bounds: [39.6, 115.9, 40.2, 116.8] },
+  { name: "Seoul", latitude: 37.5665, longitude: 126.978, region: "South Korea", bounds: [37.4, 126.7, 37.75, 127.2] },
+  { name: "Bangkok", latitude: 13.7563, longitude: 100.5018, region: "Thailand", bounds: [13.5, 100.3, 14, 100.9] },
+  { name: "Jakarta", latitude: -6.2088, longitude: 106.8456, region: "Indonesia", bounds: [-6.4, 106.6, -6, 107] },
+  { name: "Dubai", latitude: 25.2048, longitude: 55.2708, region: "United Arab Emirates", bounds: [24.9, 55, 25.4, 55.6] },
+  { name: "Cairo", latitude: 30.0444, longitude: 31.2357, region: "Egypt", bounds: [29.8, 31, 30.3, 31.6] },
+  { name: "Addis Ababa", latitude: 8.9806, longitude: 38.7578, region: "Ethiopia", bounds: [8.8, 38.6, 9.1, 38.9] },
+  { name: "Lagos", latitude: 6.5244, longitude: 3.3792, region: "Nigeria", bounds: [6.3, 3.1, 6.8, 3.7] },
+  { name: "Johannesburg", latitude: -26.2041, longitude: 28.0473, region: "South Africa", bounds: [-26.4, 27.8, -26, 28.3] },
+  { name: "Paris", latitude: 48.8566, longitude: 2.3522, region: "France", bounds: [48.7, 2.2, 48.95, 2.5] },
+  { name: "Moscow", latitude: 55.7558, longitude: 37.6173, region: "Russia", bounds: [55.5, 37.3, 56, 37.9] },
+  { name: "Reykjavik", latitude: 64.1466, longitude: -21.9426, region: "Iceland", bounds: [64, -22.1, 64.25, -21.7] },
+  { name: "Mexico City", latitude: 19.4326, longitude: -99.1332, region: "Mexico", bounds: [19.2, -99.4, 19.6, -98.9] },
+  { name: "Buenos Aires", latitude: -34.6037, longitude: -58.3816, region: "Argentina", bounds: [-34.8, -58.6, -34.4, -58.2] },
+  { name: "Wellington", latitude: -41.2866, longitude: 174.7756, region: "New Zealand", bounds: [-41.4, 174.7, -41.2, 174.9] }
 ];
 var GAZETTEER = [...SRI_LANKA_PLACES, ...WORLD_PLACES];
 
