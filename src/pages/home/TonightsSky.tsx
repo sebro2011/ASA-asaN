@@ -47,7 +47,7 @@ function AltitudeChart({ target }: { target: SkyTarget }) {
       </defs>
       {[0, 30, 60, 90].map(degrees => (
         <g key={degrees}>
-          <text x="27" y={y(degrees) + 4} textAnchor="end">{degrees}°</text>
+          <text x="32" y={y(degrees) + 4} textAnchor="end">{degrees}°</text>
           <path d={'M36 ' + y(degrees) + 'h426'} stroke="#bfd4ff40" strokeDasharray={degrees ? '3 5' : undefined} />
         </g>
       ))}
