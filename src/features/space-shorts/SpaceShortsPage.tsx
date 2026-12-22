@@ -10,6 +10,7 @@ import { CommunityActions, ReportButton, useCommunity } from './CommunityTools';
 import type { SpaceVideo, SpaceVideoCategory, SpaceVideoResponse } from './types';
 import { withRetry } from '../../lib/retry';
 import { FEED_REQUEST_TIMEOUT_MS, FEED_RETRY } from './feedPolicy';
+import { newestFirst } from './newestFirst';
 import './spaceShorts.css';
 import './cosmovisionPlayer.css';
 
@@ -375,7 +376,9 @@ export default function SpaceShortsPage() {
     event.preventDefault(); chooseTab(tabs[next].id); document.getElementById(`ss-tab-${tabs[next].id}`)?.focus();
   };
   const submitSearch = (event: React.FormEvent) => { event.preventDefault(); setSelected(null); setQuery(draft.trim()); };
-  const items = data?.items || [];
+  // All mixes two separately paged feeds, so it is re-sorted after every page.
+  // Other tabs keep the server's order (Community has its own newest/oldest choice).
+  const items = tab === 'all' ? newestFirst(data?.items || []) : data?.items || [];
   const heading = tab === 'shorts' ? 'ssFeedCaption' : tab === 'nasa' ? 'sfNasaHeading' : tab === 'community' ? 'sfCommunityHeading' : 'ssBrowseCaption';
   const related = selected ? items.filter((item) => item.id !== selected.id).slice(0, 3) : [];
   const scrollToShort = () => {

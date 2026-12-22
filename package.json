@@ -80,7 +80,7 @@
     "test:space-build-security": "node --test scripts/test-space-build-security.mjs",
     "test:space-news": "node --import tsx --test --test-force-exit scripts/test-space-news.mjs",
     "test:space-videos": "node --import tsx --test scripts/test-space-videos.mjs",
-    "test:cosmovision": "node --import tsx --test --test-force-exit scripts/test-cosmovision-player.mjs",
+    "test:cosmovision": "node --import tsx --test --test-force-exit scripts/test-cosmovision-player.mjs scripts/test-cosmovision-order.mjs",
     "test:resilience": "node --import tsx --test --test-force-exit scripts/test-home-resilience.mjs",
     "test:charts": "node --import tsx --test --test-force-exit scripts/test-chart-contracts.mjs",
     "test:design": "node --import tsx --test --test-force-exit scripts/test-design-tokens.mjs && node --import tsx --test --test-force-exit scripts/test-liquid-glass.mjs && node --import tsx --test --test-force-exit scripts/test-phase3-ui.mjs",
