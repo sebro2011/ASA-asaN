@@ -75,7 +75,7 @@ export interface ResearchRegion {
   latitude: number | null;
   longitude: number | null;
   /** Where the coordinates came from (gazetteer / global default / none). */
-  source: 'gazetteer' | 'global' | 'none';
+  source: 'gazetteer' | 'global' | 'none' | 'user';
   /** Bounding box `[south, west, north, east]` when available. */
   bounds?: [number, number, number, number];
 }
@@ -243,7 +243,7 @@ export interface AnalysisResult {
    * Present only where a paired test ran, so the scatter view plots the same
    * numbers the statistic used instead of re-pairing in the browser.
    */
-  pairs?: Array<{ x: number; y: number }>;
+  pairs?: Array<{ x: number; y: number; time?: string; responseTime?: string }>;
   /** True when the method could not be applied to the retrieved data. */
   skipped: boolean;
   skipReason?: string;
@@ -404,6 +404,7 @@ export interface SourceReport {
 }
 
 export interface Investigation {
+  design?: import('./study').Design;
   version: typeof FORGE_MODEL_VERSION;
   id: string;
   question: string;

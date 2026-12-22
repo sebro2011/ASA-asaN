@@ -14,7 +14,8 @@
  */
 
 import { useMemo, useState } from 'react';
-import { buildResearchContext, type ResearchContext } from '../../../lib/forge/research/context';
+import { useTranslation } from 'react-i18next';
+import { assistantContext, type ResearchContext } from '../../../lib/forge/research/context';
 import type { ResearchProject } from '../../../lib/forge/research/project';
 import { Badge, Empty, Labeled, TextArea } from './controls';
 
@@ -64,20 +65,22 @@ export function AssistantPanel({
   selectedHypothesisId: string | null;
   t: Translate;
 }) {
+  const {i18n}=useTranslation();
+  const lang=i18n.language.slice(0,2);
   const [question, setQuestion] = useState('');
   const [state, setState] = useState<AssistantResponse | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const context = useMemo<ResearchContext>(
-    () => buildResearchContext(project, { selectedHypothesisId }),
+    () => assistantContext(project,selectedHypothesisId),
     [project, selectedHypothesisId],
   );
 
   const ask = async () => {
     const text = question.trim();
     if (text.length < 4) {
-      setError('Ask a complete question (at least a few words).');
+      setError(t('hfErrorInvalid'));
       return;
     }
     setBusy(true);
@@ -86,17 +89,17 @@ export function AssistantPanel({
       const response = await fetch('/api/forge/assistant', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ question: text, context, language: project.language }),
+        body: JSON.stringify({ question: text, context, language: lang }),
       });
       const payload = (await response.json()) as AssistantResponse;
       if (!response.ok || !payload.ok) {
-        setError(payload.error ?? 'The assistant could not answer. Nothing was changed.');
+        setError(lang==='en'&&payload.code==='INVALID_CONTEXT'?'The project context was rejected.':t('hfErrorGeneric'));
         setState(null);
         return;
       }
       setState(payload);
     } catch {
-      setError('The workspace server could not be reached, so the question was not answered.');
+      setError(t('hfErrorNetwork'));
       setState(null);
     } finally {
       setBusy(false);
@@ -123,7 +126,7 @@ export function AssistantPanel({
             {state.mode === 'remote' ? t('frRemoteMode') : t('frLocalMode')}
           </Badge>
         ) : null}
-        {state?.providerLabel ? <span className="fr-muted">{state.providerLabel}</span> : null}
+        {state?.providerLabel && state.mode==='remote' ? <span className="fr-muted">{state.providerLabel}</span> : null}
       </div>
 
       {error ? (
@@ -155,14 +158,14 @@ export function AssistantPanel({
               {t('frNextStep')}: {state.answer.nextStep}
             </p>
           ) : null}
-          {state.noticeCode ? <p className="fr-hint">{NOTICE_TEXT[state.noticeCode] ?? state.noticeCode}</p> : null}
+          {lang==='en' && state.noticeCode ? <p className="fr-hint">{NOTICE_TEXT[state.noticeCode] ?? state.noticeCode}</p> : null}
         </section>
       ) : null}
 
       {state && state.mode === 'local' && state.brief ? (
         <section className="fr-block">
-          {state.noticeCode ? <p className="fr-hint">{NOTICE_TEXT[state.noticeCode] ?? state.noticeCode}</p> : null}
-          <p className="fr-answer">{state.brief.summary}</p>
+          {lang==='en' && state.noticeCode ? <p className="fr-hint">{NOTICE_TEXT[state.noticeCode] ?? state.noticeCode}</p> : null}
+          {lang==='en'?<><p className="fr-answer">{state.brief.summary}</p>
           {state.brief.sections.map((section) => (
             <div key={section.title} className="fr-brief">
               <h4>{section.title}</h4>
@@ -173,12 +176,19 @@ export function AssistantPanel({
               </ul>
             </div>
           ))}
+          <p className="fr-hint">{state.brief.caveat}</p></>:<>
+            <h4>{context.title}</h4>
+            <p>{t('frHypotheses')} · {context.hypotheses.length} · {t('frEvidence')} · {context.evidence.length}</p>
+            {context.hypotheses.map(h=><p key={h.id}>{h.statement}</p>)}
+            {!context.evidence.length&&<p>{t('frNoEvidence')}</p>}
+            {context.evidence.map(e=><p key={e.id}>{e.title}</p>)}
+            {!context.datasets.length&&<p>{t('frNoDatasets')}</p>}
+          </>}
           {state.brief.citations.length > 0 ? (
             <p className="fr-muted">
               {t('frCitations')}: {state.brief.citations.join(', ')}
             </p>
           ) : null}
-          <p className="fr-hint">{state.brief.caveat}</p>
           {state.rejectedCode ? (
             <p className="fr-muted">
               {t('frRejected')} — <span className="fr-mono">{state.rejectedCode}</span>

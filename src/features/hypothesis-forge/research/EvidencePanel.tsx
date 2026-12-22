@@ -88,7 +88,7 @@ export function EvidencePanel({
 
   const save = () => {
     if (!draft.title.trim()) {
-      setFeedback('A record needs at least a title. Nothing was saved.');
+      setFeedback(t('hfTitleRequired'));
       return;
     }
     const base: Omit<EvidenceRecord, 'verification' | 'verificationNote'> = {
@@ -112,7 +112,7 @@ export function EvidencePanel({
         .split('\n')
         .map((line) => line.trim())
         .filter(Boolean),
-      citation: [draft.authors.trim() || 'Authors not recorded', draft.title.trim(), draft.publisher.trim()]
+      citation: [draft.authors.trim() || t('hfNoAuthor'), draft.title.trim(), draft.publisher.trim()]
         .filter(Boolean)
         .join('. '),
       sourceType: draft.sourceType,
@@ -122,7 +122,7 @@ export function EvidencePanel({
       origin: 'user',
       accessNote:
         draft.fullText === 'full'
-          ? 'Read in full by the researcher. The Forge has not independently checked the text.'
+          ? t('hfReadFull')
           : `Available as ${draft.fullText.replace('-', ' ')} only.`,
     };
     const validation = validateEvidenceRecord({ ...base, verification: 'unverified', verificationNote: '' });
@@ -198,7 +198,7 @@ export function EvidencePanel({
           <TextArea
             rows={2}
             value={draft.limitations}
-            placeholder="One per line"
+            placeholder={t('hfOneLine')}
             onChange={(limitations) => setDraft((current) => ({ ...current, limitations }))}
           />
         </Labeled>
@@ -290,7 +290,7 @@ export function EvidencePanel({
               return (
                 <li key={hypothesis.id}>
                   <strong>H{index + 1}</strong> {balance.statement}
-                  {balance.indeterminate ? <Badge tone="warn">indeterminate</Badge> : null}
+                  {balance.indeterminate ? <Badge tone="warn">{t('hfIndeterminate')}</Badge> : null}
                 </li>
               );
             })}

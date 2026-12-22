@@ -4,6 +4,7 @@
  * Mounted at `/api/forge` (see server.ts). Endpoints:
  *   GET  /api/forge/catalogue    dataset registry + capability flags (no secrets)
  *   POST /api/forge/interpret    question → structured request, hypotheses, plan
+ *   POST /api/forge/passport.pdf  render validated text blocks with embedded fonts
  *   POST /api/forge/investigate  full pipeline: retrieve → analyse → evidence → passport input
  *   POST /api/forge/assistant    contextual research assistant for one project
  *
@@ -12,13 +13,14 @@
  * request body (the global Express JSON limit).
  */
 
+import { renderPassport, validBlocks } from './forge/pdf';
+import { randomUUID } from 'node:crypto';
+import { parseDesign, prepare } from '../src/lib/forge/study';
+import { evaluateStudy } from '../src/lib/forge/studyAnalysis';
+import { retrieveDatasets } from './forge/connectors';
+import { nasaKeyMode } from './forge/investigate';
 import express, { type Request, type Response } from 'express';
-import {
-  cataloguePayload,
-  interpretQuestion,
-  investigate,
-  validateQuestion,
-} from './forge/investigate';
+import { cataloguePayload, interpretQuestion, investigate, validateQuestion } from './forge/investigate';
 import type { FetchLike } from './forge/connectors';
 import {
   runProjectAssistant,
@@ -140,12 +142,33 @@ export function createForgeRouter(deps: ForgeRouterDeps = {}) {
       });
     }
     try {
+      if (req.body.design !== undefined) {
+        const design = parseDesign(req.body.design);
+        if (!design || design.question !== req.body.question)
+          return res.status(400).json({ ok: false, code: 'INVALID_REQUEST' });
+        const now = deps.now?.() ?? new Date();
+        const language = req.body.language === 'si' || req.body.language === 'ta' ? req.body.language : 'en';
+        const { request, plan, block } = prepare(design, language, now, nasaKeyMode(nasaKey()));
+        if (block) return res.status(400).json({ ok: false, code: 'INVALID_REQUEST', block });
+        const datasets = await retrieveDatasets(request, plan, {
+          fetchImpl: deps.fetchImpl,
+          now: deps.now,
+          nasaKey: nasaKey(),
+          timeoutMs: deps.timeoutMs,
+          cache: deps.cache,
+        });
+        return res.json({
+          ok: true,
+          investigation: evaluateStudy(design, request, plan, datasets, now.toISOString(), 'INV-' + randomUUID()),
+        });
+      }
       const investigation = await investigate({
         question: String(req.body.question),
         language: req.body?.language,
         context: req.body?.context,
         hypothesisId: req.body?.hypothesisId,
         dependencies: {
+          investigationId: 'INV-' + randomUUID(),
           fetchImpl: deps.fetchImpl,
           now: deps.now,
           nasaKey: nasaKey(),
@@ -154,13 +177,21 @@ export function createForgeRouter(deps: ForgeRouterDeps = {}) {
         },
       });
       return res.json({ ok: true, investigation });
-    } catch (error) {
-      // The message may mention a URL, but connectors sanitise key parameters.
-      const message =
-        error instanceof Error && error.name === 'NormalisationError'
-          ? error.message
-          : 'The investigation could not be completed. Partial sources are never replaced with simulated values.';
-      return res.status(502).json({ ok: false, code: 'SOURCE_UNAVAILABLE', error: message });
+    } catch {
+      // Do not echo upstream text, URLs or normalization exceptions.
+      return res.status(502).json({ ok: false, code: 'SOURCE_UNAVAILABLE' });
+    }
+  });
+
+  router.post('/passport.pdf', rateLimit('forge-pdf', 8, 60_000), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    try {
+      if (!validBlocks(req.body?.blocks)) return res.status(400).json({ ok: false, code: 'INVALID_REPORT' });
+      const bytes = await renderPassport(req.body.blocks);
+      return res.attachment('NOVA-Evidence-Passport.pdf').type('application/pdf').send(Buffer.from(bytes));
+    } catch {
+      return res.status(500).json({ ok: false, code: 'PDF_FAILED' });
     }
   });
 
@@ -211,7 +242,8 @@ export function createForgeRouter(deps: ForgeRouterDeps = {}) {
       return res.status(502).json({
         ok: false,
         code: 'ASSISTANT_UNAVAILABLE',
-        error: 'The research assistant could not answer. Your project data was not sent anywhere it could be modified.',
+        error:
+          'The research assistant could not answer. Your project data was not sent anywhere it could be modified.',
       });
     }
   });

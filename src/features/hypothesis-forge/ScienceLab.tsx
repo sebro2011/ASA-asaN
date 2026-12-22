@@ -73,11 +73,11 @@ function Audit({ result }: { result: ComputationResult<unknown> }) {
       <summary>{t('hfLabRepro')}</summary>
       <dl className="forge-lab__meta">
         <div>
-          <dt>Method</dt>
+          <dt>{t('hfMethod')}</dt>
           <dd>{record.method}</dd>
         </div>
         <div>
-          <dt>Formula</dt>
+          <dt>{t('hfLabFormula')}</dt>
           <dd className="forge-mono">{record.formula}</dd>
         </div>
         <div>
@@ -89,7 +89,7 @@ function Audit({ result }: { result: ComputationResult<unknown> }) {
           <dd>{record.sampleSize}</dd>
         </div>
         <div>
-          <dt>Inputs</dt>
+          <dt>{t('hfMeasurements')}</dt>
           <dd className="forge-mono">
             {record.inputs.map((input) => `${input.name} (${input.unit}) · n=${input.count} · #${input.hash}`).join(' ; ') || '—'}
           </dd>
@@ -105,7 +105,7 @@ function Audit({ result }: { result: ComputationResult<unknown> }) {
           </dd>
         </div>
         <div>
-          <dt>Missing values</dt>
+          <dt>{t('hfLabMissingValues')}</dt>
           <dd>{record.missingValuePolicy}</dd>
         </div>
       </dl>
@@ -351,7 +351,7 @@ export function ScienceLab({ seriesList }: { seriesList: NormalizedSeries[] }) {
             <div>
               <dt>{t('hfLabMissingValues')}</dt>
               <dd>
-                {active.missing.count} / {active.missing.count + active.observations.length} ({active.missing.method})
+                {active.missing.count} / {active.observations.length} ({active.missing.method})
               </dd>
             </div>
           </dl>
@@ -365,9 +365,9 @@ export function ScienceLab({ seriesList }: { seriesList: NormalizedSeries[] }) {
         <div className="forge-lab__panel" role="tabpanel">
           <dl className="forge-lab__grid">
             <div>
-              <dt>Trend slope</dt>
+              <dt>{t('hfLabTrendSlope')}</dt>
               <dd className="forge-mono">
-                {number(regression.value.slope)} {active.unit} per sample
+                {number(regression.value.slope)} {active.unit} {t('hfPerSample')}
               </dd>
             </div>
             <div>
@@ -456,7 +456,7 @@ export function ScienceLab({ seriesList }: { seriesList: NormalizedSeries[] }) {
                   <dd>{number(bayes.update.value.weightOnData, 3)}</dd>
                 </div>
                 <div>
-                  <dt>Prior</dt>
+                  <dt>{t('hfPrior')}</dt>
                   <dd className="forge-mono">
                     N({number(bayes.update.value.priorMean)}, {number(bayes.update.value.priorSd)}²)
                   </dd>
@@ -466,10 +466,10 @@ export function ScienceLab({ seriesList }: { seriesList: NormalizedSeries[] }) {
                 <caption>{t('hfLabPriorSweep')}</caption>
                 <thead>
                   <tr>
-                    <th>Prior mean</th>
-                    <th>Prior sd</th>
-                    <th>Posterior mean</th>
-                    <th>Weight on data</th>
+                    <th>{t('hfLabPriorMean')}</th>
+                    <th>{t('hfLabPriorSd')}</th>
+                    <th>{t('hfLabPosterior')}</th>
+                    <th>{t('hfLabWeightOnData')}</th>
                   </tr>
                 </thead>
                 <tbody>

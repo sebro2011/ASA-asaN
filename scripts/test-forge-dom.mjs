@@ -100,8 +100,8 @@ const fixture = (name) => JSON.parse(fs.readFileSync(new URL(`./fixtures/forge/$
 
 const FIXTURE_BY_URL = [
   [/products\/noaa-planetary-k-index\.json/, 'noaa-kp.json'],
-  [/solar-wind\/mag-1-day\.json/, 'solar-wind-mag.json'],
-  [/solar-wind\/plasma-1-day\.json/, 'solar-wind-plasma.json'],
+  [/rtsw\/rtsw_mag_1m\.json/, 'solar-wind-mag.json'],
+  [/rtsw\/rtsw_wind_1m\.json/, 'solar-wind-plasma.json'],
   [/DONKI\/notifications/, 'donki-notifications.json'],
   [/DONKI\/CME/, 'donki-cme.json'],
   [/power\.larc\.nasa\.gov/, 'power.json'],

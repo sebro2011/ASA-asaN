@@ -328,7 +328,7 @@ export function ProjectOverviewPanel({
             <table className="fr-table">
               <thead>
                 <tr>
-                  <th scope="col">Dataset</th>
+                  <th scope="col">{t('hfDataset')}</th>
                   <th scope="col">{t('frVersionLabel')}</th>
                   <th scope="col">{t('frRows')}</th>
                   <th scope="col">{t('frPayloadHash')}</th>
@@ -357,7 +357,7 @@ export function ProjectOverviewPanel({
       <section className="fr-block">
         <h4>{t('frGaps')}</h4>
         {summary.gaps.length === 0 ? (
-          <Badge tone="ok">No structural gap detected — this is not a claim that the design is sound.</Badge>
+          <Badge tone="ok">{t('hfNoGap')}</Badge>
         ) : (
           <ul className="fr-limits">
             {summary.gaps.map((gap) => (

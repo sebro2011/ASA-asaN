@@ -165,3 +165,7 @@ export async function runInvestigation(
     DEFAULT_TIMEOUT_MS,
   );
 }
+
+export function runStudy(design:import('./study').Design, language:LanguageCode) {
+  return post<InvestigatePayload>('/api/forge/investigate',{question:design.question,design,language});
+}

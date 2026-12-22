@@ -120,7 +120,7 @@ export function TimeSeriesChart({
   const [selected, setSelected] = useState<string[]>(initial.length > 0 ? initial.slice(0, 2) : options.slice(0, 1).map((option) => option.id));
 
   const chosen = options.filter((option) => selected.includes(option.id));
-  const rows = useMemo(() => buildRows(chosen), [chosen.map((option) => option.id).join('|')]);
+  const rows = useMemo(() => buildRows(chosen), [options, selected]);
 
   const toggle = (id: string) => {
     setSelected((current) => {
@@ -151,9 +151,9 @@ export function TimeSeriesChart({
         </tr>
       </thead>
       <tbody>
-        {rows.slice(-40).map((row) => (
+        {rows.map((row) => (
           <tr key={String(row.ms)}>
-            <td className="whitespace-nowrap pr-2">{formatTime(row.ms as number, 'en-GB')}</td>
+            <td className="whitespace-nowrap pr-2">{new Date(row.ms as number).toISOString()}</td>
             {chosen.map((option) => (
               <td key={option.id} className="pr-2">
                 {typeof row[option.id] === 'number'
@@ -307,7 +307,7 @@ export function RelationshipScatter({
             </tr>
           </thead>
           <tbody>
-            {pairs.slice(0, 60).map((pair, index) => (
+            {pairs.map((pair, index) => (
               <tr key={`${pair.x}-${index}`}>
                 <td>{numberFormat(language).format(pair.x)}</td>
                 <td>{numberFormat(language).format(pair.y)}</td>
@@ -373,7 +373,7 @@ export function LagChart({
     <table className="w-full border-collapse text-[11px]">
       <thead>
         <tr>
-          <th className="text-left">lag (steps)</th>
+          <th className="text-left">{t('hfLagSteps')}</th>
           <th className="text-left">r</th>
         </tr>
       </thead>
@@ -534,10 +534,10 @@ export function QualityChart({
         <table className="w-full border-collapse text-[11px]">
           <thead>
             <tr>
-              <th className="text-left">series</th>
-              <th>present</th>
-              <th>total</th>
-              <th>expected</th>
+              <th className="text-left">{t('hfLabSeries')}</th>
+              <th>{t('hfPresent')}</th>
+              <th>{t('hfTotal')}</th>
+              <th>{t('hfExpected')}</th>
             </tr>
           </thead>
           <tbody>

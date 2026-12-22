@@ -7,16 +7,23 @@
  * evidence item with the rule that produced it, and provenance for each source
  * (official URL, retrieval timestamp, payload hash).
  *
- * Three renderings are produced from the same object:
+ * Four renderings are produced from the same object:
  *   - JSON   — machine-readable, for reproducibility;
  *   - Markdown — plain text for review or issue trackers;
+ *   - PDF    — typeset from the same localized blocks as the text exports;
  *   - HTML   — printable in the browser ("Save as PDF"), self-contained.
  *
  * The passport never labels itself a peer-reviewed paper and never omits the
  * contradicting evidence section, even when it is empty.
  */
 
-import type { Investigation } from './types';
+import { guidance } from './actions';
+import { sourceUrl } from './sourceUrl';
+export { sourceUrl } from './sourceUrl';
+import { datasetById } from './vocab';
+import { hypothesisForgeCopy } from '../../i18n/hypothesisForge';
+import { local } from '../../i18n/forgeStudy';
+import type { Investigation, LanguageCode, SourceStatus, CounterEvidenceFinding } from './types';
 import { FORGE_MODEL_VERSION, FORGE_SCHEMA_TAG } from './types';
 import { ALPHA, EFFECT_FLOOR, MIN_CORRELATION_N, MIN_THRESHOLD_N, MIN_TREND_N } from './evidence';
 import { forgeText } from './strings';
@@ -45,7 +52,11 @@ export interface EvidencePassport {
   modelVersion: typeof FORGE_MODEL_VERSION;
   generatedAt: string;
   investigationId: string;
-  language: string;
+  language: LanguageCode;
+  design?: Investigation['design'];
+  hypotheses: Investigation['hypotheses'];
+  observations: Investigation['datasets'];
+  alignedPairs: Array<Pick<Investigation['analyses'][number], 'id' | 'pairs'>>;
   researchQuestion: string;
   hypothesis: {
     id: string | null;
@@ -69,7 +80,8 @@ export interface EvidencePassport {
     observationEnd: string | null;
     payloadHash: string;
     recordCount: number;
-    status: string;
+    status: SourceStatus;
+    attribution: string;
     detail: string | null;
     limitations: string[];
   }>;
@@ -101,7 +113,7 @@ export interface EvidencePassport {
     neutral: PassportEvidence[];
     insufficient: PassportEvidence[];
   };
-  uncertainty: Array<{ kind: string; severity: string; title: string; detail: string }>;
+  uncertainty: Array<CounterEvidenceFinding & ReturnType<typeof guidance>>;
   limitations: string[];
   conclusion: {
     verdict: string;
@@ -149,8 +161,7 @@ function toPassportEvidence(investigation: Investigation): PassportEvidence[] {
 export function buildPassport(investigation: Investigation, generatedAt?: string): EvidencePassport {
   const language = investigation.language;
   const selected =
-    investigation.hypotheses.find((hypothesis) => hypothesis.id === investigation.selectedHypothesisId) ??
-    null;
+    investigation.hypotheses.find((hypothesis) => hypothesis.id === investigation.selectedHypothesisId) ?? null;
   const evidence = toPassportEvidence(investigation);
 
   return {
@@ -160,10 +171,14 @@ export function buildPassport(investigation: Investigation, generatedAt?: string
     generatedAt: generatedAt ?? new Date().toISOString(),
     investigationId: investigation.id,
     language,
+    design: investigation.design,
+    hypotheses: investigation.hypotheses,
+    observations: investigation.datasets,
+    alignedPairs: investigation.analyses.filter((a) => a.pairs).map(({ id, pairs }) => ({ id, pairs })),
     researchQuestion: investigation.question,
     hypothesis: {
       id: selected?.id ?? null,
-      statement: selected ? (selected.userStatement || selected.statement) : '',
+      statement: selected ? selected.userStatement || selected.statement : '',
       status: selected?.status ?? 'none',
       nullHypothesisConsidered: investigation.hypotheses.some((hypothesis) => hypothesis.isNull),
       falsificationCriteria: selected?.falsificationCriteria ?? [],
@@ -185,17 +200,22 @@ export function buildPassport(investigation: Investigation, generatedAt?: string
     },
     dataSources: investigation.datasets.map((result) => {
       const series = result.series[0];
+      const ds = datasetById(result.datasetId);
       return {
         datasetId: result.datasetId,
-        title: series?.provenance.datasetTitle ?? result.datasetId,
-        organisation: series?.provenance.organisation ?? 'Other',
+        title: ds?.title ?? result.datasetId,
+        attribution: ds?.attribution ?? result.datasetId,
+        organisation: ds?.organisation ?? 'Other',
         documentationUrl: result.documentationUrl,
         sourceUrl: series?.provenance.sourceUrl ?? null,
         retrievedAt: series?.provenance.retrievedAt ?? null,
         observationStart: series?.provenance.observationStart ?? null,
         observationEnd: series?.provenance.observationEnd ?? null,
         payloadHash: series?.provenance.payloadHash ?? '',
-        recordCount: result.series.reduce((total, entry) => total + entry.observations.length, 0),
+        recordCount: result.series.reduce(
+          (total, entry) => total + entry.observations.filter((o) => !o.missing).length,
+          0,
+        ),
         status: result.status,
         detail: result.detail ?? null,
         limitations: series
@@ -222,7 +242,7 @@ export function buildPassport(investigation: Investigation, generatedAt?: string
         minCorrelationN: MIN_CORRELATION_N,
         minThresholdN: MIN_THRESHOLD_N,
         minTrendN: MIN_TREND_N,
-        effectFloor: EFFECT_FLOOR,
+        effectFloor: investigation.design ? Number(investigation.design.claim.threshold) : EFFECT_FLOOR,
       },
     },
     evidence: {
@@ -232,6 +252,8 @@ export function buildPassport(investigation: Investigation, generatedAt?: string
       insufficient: evidence.filter((item) => item.classification === 'insufficient'),
     },
     uncertainty: investigation.counterEvidence.findings.map((finding) => ({
+      id: finding.id,
+      ...guidance(finding.kind, language),
       kind: finding.kind,
       severity: finding.severity,
       title: finding.title,
@@ -252,18 +274,22 @@ export function buildPassport(investigation: Investigation, generatedAt?: string
     },
     reproducibility: {
       instructions: forgeText(language, 'passport_reproduce'),
-      engine: `${FORGE_SCHEMA_TAG} ${FORGE_MODEL_VERSION}`,
+      engine: [FORGE_SCHEMA_TAG, FORGE_MODEL_VERSION, investigation.design ? 'study/1' : ''].join(' ').trim(),
       api: {
         investigate: 'POST /api/forge/investigate',
         interpret: 'POST /api/forge/interpret',
         catalogue: 'GET /api/forge/catalogue',
       },
       request: investigation.request,
-      planDatasetIds: investigation.plan.datasets.filter((dataset) => dataset.compatible).map((dataset) => dataset.datasetId),
+      planDatasetIds: investigation.plan.datasets
+        .filter((dataset) => dataset.compatible)
+        .map((dataset) => dataset.datasetId),
       deterministic: true,
     },
     disclaimer: forgeText(language, 'passport_disclaimer'),
-    generatedNotice: forgeText(language, 'passport_generated_notice'),
+    generatedNotice: investigation.design
+      ? local(language)('generated')
+      : forgeText(language, 'passport_generated_notice'),
     imagery: investigation.imagery,
   };
 }
@@ -283,274 +309,197 @@ function escapeHtml(value: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
-function formatNumber(value: unknown): string {
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value)) return '—';
-    return Number(value.toFixed(6)).toString();
-  }
-  if (value === null || value === undefined) return '—';
-  return String(value);
+export function statusText(lang: LanguageCode, status: SourceStatus) {
+  const h = hypothesisForgeCopy[lang],
+    w = local(lang);
+  return {
+    'not-requested': h.hfContextOnly,
+    'out-of-coverage': h.hfCoverageOut,
+    partial: h.hfCoveragePartial,
+    live: w('live'),
+    cached: w('cached'),
+    unavailable: w('unavailable'),
+  }[status];
 }
-
-export function passportToMarkdown(passport: EvidencePassport): string {
-  const lines: string[] = [];
-  lines.push(`# ${forgeText(passport.language as 'en' | 'si' | 'ta', 'passport_title')}`);
-  lines.push('');
-  lines.push(`**Investigation:** ${passport.investigationId}  `);
-  lines.push(`**Generated:** ${passport.generatedAt}  `);
-  lines.push(`**Engine:** ${passport.reproducibility.engine}`);
-  lines.push('');
-  lines.push(`## ${forgeText(passport.language as 'en' | 'si' | 'ta', 'passport_section_question')}`);
-  lines.push(passport.researchQuestion);
-  lines.push('');
-  lines.push(`## ${forgeText(passport.language as 'en' | 'si' | 'ta', 'passport_section_hypothesis')}`);
-  lines.push(passport.hypothesis.statement || '—');
-  lines.push('');
-  lines.push(`**Status:** ${passport.hypothesis.status}`);
-  lines.push('');
-  lines.push(`**Falsification criteria:**`);
-  for (const criterion of passport.hypothesis.falsificationCriteria) lines.push(`- ${criterion}`);
-  lines.push('');
-  lines.push(`## ${forgeText(passport.language as 'en' | 'si' | 'ta', 'passport_section_sources')}`);
-  lines.push('| Dataset | Organisation | Status | Retrieved | Records | Documentation |');
-  lines.push('| --- | --- | --- | --- | --- | --- |');
-  for (const source of passport.dataSources) {
-    lines.push(
-      `| ${source.title} | ${source.organisation} | ${source.status} | ${source.retrievedAt ?? '—'} | ${source.recordCount} | ${source.documentationUrl} |`,
+export const metricText = (values: Record<string, unknown>) =>
+  Object.entries(values)
+    .map(([k, v]) => k + ' = ' + (typeof v === 'number' ? Number(v.toPrecision(7)) : (v ?? '—')))
+    .join('  ·  ');
+export type ReportBlock = { kind: 'title' | 'section' | 'text' | 'link' | 'label'; text: string };
+export function reportBlocks(p: EvidencePassport): ReportBlock[] {
+  const lang = p.language,
+    h = hypothesisForgeCopy[lang],
+    w = local(lang),
+    c = p.design?.claim;
+  const blocks: ReportBlock[] = [];
+  const add = (text: string, kind: ReportBlock['kind'] = 'text') => {
+    if (text) blocks.push({ kind, text });
+  };
+  const section = (id: string) => add(forgeText(lang, 'passport_section_' + id), 'section');
+  const row = (label: string, value?: string | null) => {
+    if (value) add(label + '  ·  ' + value);
+  };
+  const link = (url?: string | null) => add(sourceUrl(url) ?? '', 'link');
+  add(forgeText(lang, 'passport_title'), 'title');
+  add([p.investigationId, p.investigationDate, p.reproducibility.engine].join('  ·  '));
+  section('question');
+  add(p.researchQuestion);
+  // Earlier passport exports did not include a design, observation grid or time window.
+  if (p.region || p.timeWindow)
+    add(
+      [
+        p.region?.name,
+        p.region?.latitude,
+        p.region?.longitude,
+        p.timeWindow?.start,
+        p.timeWindow?.end,
+        p.timeWindow && 'UTC',
+      ]
+        .filter((s) => s != null)
+        .join('  ·  '),
     );
+  section('hypothesis');
+  add(p.hypothesis.statement || '—', 'label');
+  for (const other of (p.hypotheses ?? []).filter((o) => o.id !== p.hypothesis.id))
+    row(other.isNull ? h.hfNullHypothesis : other.id, other.userStatement || other.statement);
+  if (c) {
+    row(w('alternative'), c.alternative);
+    row(h.hfExpectedOutput, c.prediction);
+    row(h.hfRequiredObservations, c.observations);
+    row(h.hfAssumptionsLabel, c.assumptions);
+    row(h.hfExpectedRelationship, c.x + ' / ' + c.y + ' · ' + (c.direction ? w(c.direction) : '—'));
   }
-  lines.push('');
-  lines.push(`## ${forgeText(passport.language as 'en' | 'si' | 'ta', 'passport_section_methods')}`);
-  for (const method of passport.analysis.methods) {
-    lines.push(`### ${method.label}${method.skipped ? ' (skipped)' : ''}`);
-    lines.push(`- Inputs: ${method.inputVariables.join(', ') || '—'}`);
-    lines.push(`- n: ${method.sampleSize}`);
-    for (const [key, value] of Object.entries(method.results)) {
-      lines.push(`- ${key}: ${formatNumber(value)}`);
+  row(h.hfFalsification, p.hypothesis.falsificationCriteria.join(' '));
+  row(h.hfAlternatives, p.hypothesis.alternativeExplanations?.join(' '));
+  section('conclusion');
+  add(p.conclusion.title, 'label');
+  add(p.conclusion.summary);
+  add(p.conclusion.causalCaveat);
+  section('sources');
+  for (const ds of p.dataSources) {
+    add(ds.title, 'label');
+    add(ds.attribution || ds.organisation);
+    link(ds.documentationUrl);
+    add((statusText(lang, ds.status) ?? ds.status) + '  ·  ' + w('count') + ' = ' + ds.recordCount);
+    if (ds.detail) add(ds.detail);
+    for (const s of p.observations?.find((o) => o.datasetId === ds.datasetId)?.series ?? []) {
+      const v = s.provenance;
+      add(
+        [
+          s.variableId,
+          s.unit,
+          h.hfCoverage + ' ' + (s.observations.length - s.missing.count) + ' / ' + (s.missing.expected ?? '?'),
+          w('missing') + ' ' + s.missing.count,
+        ].join(' · '),
+      );
+      row(h.hfObservationPeriod, [v.observationStart ?? '—', v.observationEnd ?? '—'].join(' - '));
+      row(h.hfRetrieved, v.retrievedAt + '  ·  FNV-1a ' + v.payloadHash);
+      link(v.sourceUrl);
     }
-    if (method.skipReason) lines.push(`- ${method.skipReason}`);
-    lines.push('');
   }
-  const sections: Array<[string, PassportEvidence[]]> = [
-    ['passport_section_supporting', passport.evidence.supporting],
-    ['passport_section_contradicting', passport.evidence.contradicting],
-  ];
-  for (const [key, items] of sections) {
-    lines.push(`## ${forgeText(passport.language as 'en' | 'si' | 'ta', key)}`);
-    if (items.length === 0) lines.push(forgeText(passport.language as 'en' | 'si' | 'ta', 'passport_none'));
-    for (const item of items) {
-      lines.push(`- **${item.datasetTitle}** (${item.organisation}) — ${item.rule}`);
-      lines.push(`  - Source: ${item.sourceUrl}`);
-      lines.push(`  - Retrieval: ${item.retrievedAt}`);
+  section('methods');
+  if (p.analysis.thresholds) add(metricText(p.analysis.thresholds));
+  if (c) {
+    add(w('handling'));
+    add(w('explain'));
+  }
+  for (const a of p.analysis.methods) {
+    add(a.id + ' · ' + a.label + ' · n = ' + a.sampleSize, 'label');
+    add(a.datasetRefs.join(' + '));
+    add(metricText(a.parameters));
+    if (a.skipped) row(h.hfSkipped, a.skipReason);
+    add(metricText(a.results));
+    add(a.assumptions.join(' '));
+    add(a.limitations.join(' '));
+  }
+  for (const group of ['supporting', 'contradicting', 'neutral', 'insufficient'] as const) {
+    if (group === 'neutral' || group === 'insufficient')
+      add(group === 'neutral' ? h.hfNeutral : h.hfInsufficient, 'section');
+    else section(group);
+    if (!p.evidence[group]?.length) add(forgeText(lang, 'passport_none'));
+    for (const e of p.evidence[group] ?? []) {
+      add([e.id, e.datasetTitle].filter(Boolean).join(' · '), 'label');
+      link(e.sourceUrl);
+      row(h.hfRetrieved, e.retrievedAt);
+      add([e.measurements, e.units].filter(Boolean).join(' · '));
+      add(e.rule);
+      if (e.values) add(metricText(e.values));
     }
-    lines.push('');
   }
-  lines.push(`## ${forgeText(passport.language as 'en' | 'si' | 'ta', 'passport_section_uncertainty')}`);
-  for (const finding of passport.uncertainty) {
-    lines.push(`- (${finding.severity}) ${finding.title} — ${finding.detail}`);
+  section('uncertainty');
+  add(w('priority'));
+  for (const f of p.uncertainty) {
+    add(
+      f.title + ' · ' + { low: h.hfSeverityLow, medium: h.hfSeverityMedium, high: h.hfSeverityHigh }[f.severity],
+      'label',
+    );
+    add(f.detail);
+    add(f.impact);
+    row(w('actions'), f.action);
+    add(f.change);
   }
-  lines.push('');
-  lines.push(`## ${forgeText(passport.language as 'en' | 'si' | 'ta', 'passport_section_limitations')}`);
-  for (const limitation of passport.limitations) lines.push(`- ${limitation}`);
-  lines.push('');
-  lines.push(`## ${forgeText(passport.language as 'en' | 'si' | 'ta', 'passport_section_conclusion')}`);
-  lines.push(`**${passport.conclusion.title}**`);
-  lines.push('');
-  lines.push(passport.conclusion.summary);
-  lines.push('');
-  lines.push(`> ${passport.conclusion.causalCaveat}`);
-  lines.push('');
-  lines.push(`## ${forgeText(passport.language as 'en' | 'si' | 'ta', 'passport_section_reproducibility')}`);
-  lines.push(passport.reproducibility.instructions);
-  lines.push('');
-  lines.push('```json');
-  lines.push(JSON.stringify(passport.reproducibility.request, null, 2));
-  lines.push('```');
-  lines.push('');
-  lines.push('---');
-  lines.push(`*${passport.disclaimer}*`);
-  lines.push('');
-  lines.push(`*${passport.generatedNotice}*`);
-  return lines.join('\n');
+  section('limitations');
+  p.limitations.forEach((s) => add(s));
+  section('reproducibility');
+  add(p.reproducibility.instructions);
+  add([p.passportVersion, p.generatedAt].filter(Boolean).join(' · '));
+  add(p.generatedNotice);
+  add(p.disclaimer);
+  for (const image of p.imagery) {
+    add(image.title + ' · ' + image.date + ' · ' + image.attribution);
+    link(image.wmsUrl);
+  }
+  return blocks;
 }
-
-/** Allow only http(s) URLs in exported HTML attributes (blocks javascript:, data:, etc.). */
-function safeHttpUrl(raw: string | null | undefined): string | null {
-  if (!raw || typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : null;
-  } catch {
-    return null;
-  }
+export function passportToMarkdown(p: EvidencePassport) {
+  return reportBlocks(p)
+    .map(({ kind, text }) => {
+      if (kind === 'link') return '<' + text + '>';
+      const marker = { title: '# ', section: '## ', label: '### ', text: '' }[kind];
+      return (
+        marker +
+        escapeHtml(text)
+          .replace(/([\\`*_\[\]#|])/g, '\\$1')
+          .replace(/[\r\n]+/g, ' ')
+      );
+    })
+    .join('\n\n');
 }
-
-/** Self-contained printable HTML. Images are referenced by URL, never inlined or invented. */
-export function passportToHtml(passport: EvidencePassport): string {
-  const language = passport.language as 'en' | 'si' | 'ta';
-  const section = (key: string) => escapeHtml(forgeText(language, key));
-  const safeAnchor = (rawUrl: string, label: string) => {
-    const safe = safeHttpUrl(rawUrl);
-    return safe
-      ? `<a href="${escapeHtml(safe)}" rel="noopener noreferrer">${escapeHtml(label)}</a>`
-      : `<span>${escapeHtml(label)}</span>`;
-  };
-  const evidenceTable = (items: PassportEvidence[], heading: string) => {
-    const rows = items
-      .map(
-        (item) => `<tr>
-          <td>${escapeHtml(item.datasetTitle)}<br><span class="muted">${escapeHtml(item.organisation)}</span></td>
-          <td>${escapeHtml(item.strength)}</td>
-          <td>${escapeHtml(item.rule)}</td>
-          <td>${safeAnchor(item.sourceUrl, item.sourceUrl)}<br>
-          <span class="muted">${escapeHtml(item.retrievedAt)}</span></td>
-        </tr>`,
-      )
-      .join('');
-    return `<h2>${escapeHtml(heading)}</h2>
-      ${
-        items.length === 0
-          ? `<p class="muted">${section('passport_none')}</p>`
-          : `<table><thead><tr><th>Dataset</th><th>Strength</th><th>Rule</th><th>Source</th></tr></thead><tbody>${rows}</tbody></table>`
-      }`;
-  };
-
-  const methodBlocks = passport.analysis.methods
-    .map((method) => {
-      const resultRows = Object.entries(method.results)
-        .map(
-          ([key, value]) =>
-            `<tr><td>${escapeHtml(key)}</td><td>${escapeHtml(formatNumber(value))}</td></tr>`,
-        )
-        .join('');
-      return `<div class="card">
-        <h3>${escapeHtml(method.label)}${method.skipped ? ' — skipped' : ''}</h3>
-        <p class="muted">n = ${method.sampleSize} · inputs: ${escapeHtml(method.inputVariables.join(', ') || '—')}</p>
-        <table><tbody>${resultRows}</tbody></table>
-        ${method.skipReason ? `<p class="muted">${escapeHtml(method.skipReason)}</p>` : ''}
-      </div>`;
-    })
-    .join('');
-
-  const sourceRows = passport.dataSources
-    .map(
-      (source) => `<tr>
-        <td>${escapeHtml(source.title)}<br><span class="muted">${escapeHtml(source.organisation)}</span></td>
-        <td>${escapeHtml(source.status)}</td>
-        <td>${escapeHtml(source.retrievedAt ?? '—')}</td>
-        <td>${source.recordCount}</td>
-        <td>${safeAnchor(source.documentationUrl, 'documentation')}</td>
-      </tr>`,
-    )
-    .join('');
-
-  const uncertaintyItems = passport.uncertainty
-    .map(
-      (finding) =>
-        `<li><strong>${escapeHtml(finding.title)}</strong> <span class="badge">${escapeHtml(
-          finding.severity,
-        )}</span><br>${escapeHtml(finding.detail)}</li>`,
-    )
-    .join('');
-
-  const limitationItems = passport.limitations.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
-
-  const imagery = passport.imagery
-    .map((image) => {
-      const safeImg = safeHttpUrl(image.wmsUrl);
-      const imgTag = safeImg
-        ? `<img src="${escapeHtml(safeImg)}" alt="${escapeHtml(image.title)}" loading="lazy">`
-        : '';
-      return `<figure>${imgTag}<figcaption>${escapeHtml(
-        image.title,
-      )} — ${escapeHtml(image.date)}. ${escapeHtml(image.attribution)}</figcaption></figure>`;
-    })
-    .join('');
-
-  return `<!doctype html>
-<html lang="${escapeHtml(passport.language)}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${section('passport_title')} — ${escapeHtml(passport.investigationId)}</title>
-<style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  body { margin: 0; padding: 32px; background: #05070f; color: #e7eefb; font: 15px/1.55 "Inter", system-ui, sans-serif; }
-  main { max-width: 900px; margin: 0 auto; }
-  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.02em; }
-  h2 { font-size: 16px; text-transform: uppercase; letter-spacing: 0.12em; color: #7fd9ff; margin: 32px 0 10px; }
-  h3 { font-size: 14px; margin: 0 0 6px; }
-  p, li, td, th { font-size: 13.5px; }
-  .muted { color: #93a4bf; }
-  .badge { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; border: 1px solid #2b3c58; border-radius: 999px; padding: 1px 7px; }
-  .meta { color: #93a4bf; font-size: 12px; }
-  table { width: 100%; border-collapse: collapse; margin: 8px 0; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #18243a; vertical-align: top; }
-  th { color: #93a4bf; font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
-  a { color: #7fd9ff; word-break: break-all; }
-  .card { border: 1px solid #18243a; border-radius: 12px; padding: 12px 14px; margin: 10px 0; background: rgba(15, 22, 36, 0.6); }
-  .verdict { border: 1px solid #2b3c58; border-left: 3px solid #7fd9ff; border-radius: 10px; padding: 12px 14px; background: rgba(20, 30, 48, 0.6); }
-  .notice { font-size: 11.5px; color: #93a4bf; border-top: 1px solid #18243a; margin-top: 28px; padding-top: 12px; }
-  img { max-width: 100%; border-radius: 10px; border: 1px solid #18243a; }
-  figure { margin: 12px 0; }
-  figcaption { font-size: 11.5px; color: #93a4bf; }
-  @media print { body { background: #fff; color: #111; padding: 0; } a { color: #0b5bd3; } .card, .verdict { background: #fff; border-color: #ccc; } th, td { border-color: #ddd; } .muted, .meta { color: #555; } h2 { color: #0b5bd3; } }
-</style>
-</head>
-<body>
-<main>
-  <h1>${section('passport_title')}</h1>
-  <p class="meta">${escapeHtml(passport.investigationId)} · ${escapeHtml(passport.generatedAt)} · ${escapeHtml(
-    passport.reproducibility.engine,
-  )}</p>
-
-  <h2>${section('passport_section_question')}</h2>
-  <p>${escapeHtml(passport.researchQuestion)}</p>
-
-  <h2>${section('passport_section_hypothesis')}</h2>
-  <p>${escapeHtml(passport.hypothesis.statement || '—')}</p>
-  <p class="meta">Status: ${escapeHtml(passport.hypothesis.status)} · Null hypothesis considered: ${
-    passport.hypothesis.nullHypothesisConsidered ? 'yes' : 'no'
-  }</p>
-  <ul>${passport.hypothesis.falsificationCriteria.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
-
-  <h2>${section('passport_section_sources')}</h2>
-  <table><thead><tr><th>Dataset</th><th>Status</th><th>Retrieved (UTC)</th><th>Records</th><th>Reference</th></tr></thead>
-  <tbody>${sourceRows || `<tr><td colspan="5" class="muted">${section('passport_none')}</td></tr>`}</tbody></table>
-
-  <h2>${section('passport_section_methods')}</h2>
-  ${methodBlocks || `<p class="muted">${section('passport_none')}</p>`}
-
-  ${evidenceTable(passport.evidence.supporting, forgeText(language, 'passport_section_supporting'))}
-  ${evidenceTable(passport.evidence.contradicting, forgeText(language, 'passport_section_contradicting'))}
-
-  <h2>${section('passport_section_uncertainty')}</h2>
-  <ul>${uncertaintyItems || `<li class="muted">${section('passport_none')}</li>`}</ul>
-
-  <h2>${section('passport_section_limitations')}</h2>
-  <ul>${limitationItems || `<li class="muted">${section('passport_none')}</li>`}</ul>
-
-  <h2>${section('passport_section_conclusion')}</h2>
-  <div class="verdict">
-    <strong>${escapeHtml(passport.conclusion.title)}</strong>
-    <p>${escapeHtml(passport.conclusion.summary)}</p>
-    <p class="muted">${escapeHtml(passport.conclusion.causalCaveat)}</p>
-  </div>
-
-  <h2>${section('passport_section_reproducibility')}</h2>
-  <p>${escapeHtml(passport.reproducibility.instructions)}</p>
-  <pre class="meta">${escapeHtml(JSON.stringify(passport.reproducibility.request, null, 2))}</pre>
-
-  ${imagery}
-
-  <div class="notice">
-    <p>${escapeHtml(passport.disclaimer)}</p>
-    <p>${escapeHtml(passport.generatedNotice)}</p>
-  </div>
-</main>
-</body>
-</html>`;
+export function passportToHtml(p: EvidencePassport) {
+  return (
+    '<!doctype html><html lang="' +
+    escapeHtml(p.language) +
+    '"><meta charset="utf-8"><title>NOVA</title><style>body{font:15px/1.6 system-ui;max-width:52rem;margin:auto;overflow-wrap:anywhere}h2,h3{break-after:avoid;color:#124574}a{color:#115584}p{white-space:pre-wrap}</style><main>' +
+    reportBlocks(p)
+      .map(({ kind, text }) => {
+        const tag = { title: 'h1', section: 'h2', label: 'h3', text: 'p', link: 'a' }[kind];
+        return (
+          '<' +
+          tag +
+          (kind === 'link' ? ' href="' + escapeHtml(text) + '" rel="noopener noreferrer"' : '') +
+          '>' +
+          escapeHtml(text) +
+          '</' +
+          tag +
+          '>'
+        );
+      })
+      .join('\n') +
+    p.imagery
+      .map((image) => {
+        const url = sourceUrl(image.wmsUrl);
+        if (!url || new URL(url).hostname !== 'gibs.earthdata.nasa.gov') return '';
+        return (
+          '<figure><img style="max-width:100%" referrerpolicy="no-referrer" alt="' +
+          escapeHtml(image.title) +
+          '" src="' +
+          escapeHtml(url) +
+          '"><figcaption>' +
+          escapeHtml(image.attribution) +
+          '</figcaption></figure>'
+        );
+      })
+      .join('') +
+    '</main></html>'
+  );
 }

@@ -47,6 +47,7 @@ export interface ConnectorOptions {
 }
 
 export interface CacheEntry {
+  retrievedAt: string;
   expires: number;
   value: string;
 }
@@ -85,6 +86,7 @@ function withNasaKey(url: string, key: string): string {
 }
 
 interface FetchOutcome {
+  cached?:boolean;
   ok: boolean;
   text: string;
   status: number;
@@ -103,7 +105,7 @@ async function fetchText(
   const nowMs = (options.now ?? (() => new Date()))().getTime();
   const cached = cache.get(cacheKey);
   if (cached && cached.expires > nowMs) {
-    return { ok: true, text: cached.value, status: 200, retrievedAt: new Date(nowMs).toISOString() };
+    return { ok: true, text: cached.value, status: 200, cached:true, retrievedAt: cached.retrievedAt };
   }
 
   const controller = new AbortController();
@@ -111,6 +113,7 @@ async function fetchText(
   const retrieveStart = nowMs;
   try {
     const response = await (options.fetchImpl ?? fetch)(url, {
+      redirect: 'error',
       signal: controller.signal,
       headers: {
         Accept: 'application/json',
@@ -119,7 +122,7 @@ async function fetchText(
       },
     });
     const text = await response.text();
-    const retrievedAt = new Date().toISOString();
+    const retrievedAt = (options.now ?? (()=>new Date()))().toISOString();
     if (!response.ok) {
       return {
         ok: false,
@@ -130,12 +133,13 @@ async function fetchText(
         retrievedAt,
       };
     }
-    if (cache.size > MAX_CACHE_ENTRIES) {
+    if (cache.size >= MAX_CACHE_ENTRIES) {
       for (const [key, entry] of cache) {
         if (entry.expires <= nowMs) cache.delete(key);
       }
     }
-    cache.set(cacheKey, { expires: retrieveStart + ttlMs, value: text });
+    if(cache.size>=MAX_CACHE_ENTRIES)cache.delete(cache.keys().next().value!);
+    cache.set(cacheKey, { retrievedAt, expires: retrieveStart + ttlMs, value: text });
     return { ok: true, text, status: response.status, retrievedAt };
   } catch (error) {
     const aborted = error instanceof Error && error.name === 'AbortError';
@@ -200,7 +204,7 @@ async function kpConnector(options: ConnectorOptions): Promise<DatasetResult> {
   if (!outcome.ok) return unavailable('noaa-swpc-kp', outcome.detail ?? 'source unavailable', outcome.errorCode ?? 'SOURCE_UNAVAILABLE');
   try {
     const series = normaliseKp(adapterInput(outcome, dataset.endpoint));
-    return { datasetId: dataset.id, status: 'live', series, documentationUrl: dataset.documentationUrl };
+    return { datasetId: dataset.id, status: outcome.cached?'cached':'live', series, documentationUrl: dataset.documentationUrl };
   } catch (error) {
     return unavailable(
       'noaa-swpc-kp',
@@ -212,8 +216,8 @@ async function kpConnector(options: ConnectorOptions): Promise<DatasetResult> {
 
 async function solarWindConnector(options: ConnectorOptions): Promise<DatasetResult> {
   const dataset = datasetById('noaa-swpc-solar-wind')!;
-  const magUrl = 'https://services.swpc.noaa.gov/products/solar-wind/mag-1-day.json';
-  const plasmaUrl = 'https://services.swpc.noaa.gov/products/solar-wind/plasma-1-day.json';
+  const magUrl = dataset.endpoint;
+  const plasmaUrl = 'https://services.swpc.noaa.gov/json/rtsw/rtsw_wind_1m.json';
   const [mag, plasma] = await Promise.all([
     fetchText(magUrl, options, 'sw-mag-1d', TTL_MS['noaa-swpc-solar-wind']),
     fetchText(plasmaUrl, options, 'sw-plasma-1d', TTL_MS['noaa-swpc-solar-wind']),
@@ -253,10 +257,10 @@ async function solarWindConnector(options: ConnectorOptions): Promise<DatasetRes
   }
   return {
     datasetId: dataset.id,
-    status: mag.ok && plasma.ok ? 'live' : 'partial',
+    status: mag.ok && plasma.ok && series.length===4 ? mag.cached&&plasma.cached?'cached':'live' : 'partial',
     series,
-    detail: mag.ok && plasma.ok ? undefined : 'one of the two SWPC solar-wind tables was unavailable',
-    errorCode: mag.ok && plasma.ok ? undefined : 'SOURCE_PARTIAL',
+    detail: mag.ok && plasma.ok && series.length===4 ? undefined : 'one of the two SWPC solar-wind tables was unavailable',
+    errorCode: mag.ok && plasma.ok && series.length===4 ? undefined : 'SOURCE_PARTIAL',
     documentationUrl: dataset.documentationUrl,
   };
 }
@@ -312,7 +316,7 @@ async function donkiConnector(
     if (series.length > 0) series[0].rawRecords = { notifications: notificationInput.payload, cme: cmeInput?.payload ?? [], events: events.length };
     return {
       datasetId: dataset.id,
-      status: notifications.ok && cme.ok ? 'live' : 'partial',
+      status: notifications.ok && cme.ok ? notifications.cached&&cme.cached?'cached':'live' : 'partial',
       series,
       detail: notifications.ok && cme.ok ? undefined : 'one DONKI sub-request was unavailable',
       errorCode: notifications.ok && cme.ok ? undefined : 'SOURCE_PARTIAL',
@@ -361,7 +365,7 @@ async function powerConnector(
   }
   return {
     datasetId: dataset.id,
-    status: series.length === 2 ? 'live' : 'partial',
+    status: series.length === 2 ? outcome.cached?'cached':'live' : 'partial',
     series,
     detail: errors.length ? `one parameter could not be parsed: ${errors[0]}` : undefined,
     documentationUrl: dataset.documentationUrl,
@@ -397,7 +401,7 @@ async function neoWsConnector(
     const truncated = daysBetween(request.timeRange.start, request.timeRange.end) > 7;
     return {
       datasetId: dataset.id,
-      status: truncated ? 'partial' : 'live',
+      status: truncated ? 'partial' : outcome.cached?'cached':'live',
       series,
       detail: truncated
         ? `NeoWs accepts a 7-day window; only ${startDate} → ${endDate} of the requested period was queried.`
@@ -421,7 +425,7 @@ async function tleConnector(options: ConnectorOptions): Promise<DatasetResult> {
   try {
     return {
       datasetId: dataset.id,
-      status: 'live',
+      status: outcome.cached?'cached':'live',
       series: normaliseTle(adapterInput(outcome, dataset.endpoint)),
       documentationUrl: dataset.documentationUrl,
     };
@@ -458,7 +462,7 @@ async function apodConnector(
   try {
     return {
       datasetId: dataset.id,
-      status: 'live',
+      status: outcome.cached?'cached':'live',
       series: normaliseApod(adapterInput(outcome, url)),
       documentationUrl: dataset.documentationUrl,
     };
@@ -487,7 +491,7 @@ async function marsPhotosConnector(
   try {
     return {
       datasetId: dataset.id,
-      status: 'live',
+      status: outcome.cached?'cached':'live',
       series: normaliseMarsPhotos(adapterInput(outcome, url), date),
       documentationUrl: dataset.documentationUrl,
     };
@@ -576,5 +580,16 @@ export async function retrieveDatasets(
     });
   }
 
+  // Third-party records can contain credential-bearing pagination links and
+  // arbitrary text. Retain normalized cells and the original payload hash only.
+  for(const result of results){
+    for(const series of result.series){
+      delete series.rawRecords;
+      for(const o of series.observations){
+        if(o.missing&&o.raw&&!Number.isFinite(Number(o.raw)))o.raw=null;
+      }
+      if(result.status==='cached')series.status='cached';
+    }
+  }
   return results;
 }

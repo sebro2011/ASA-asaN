@@ -76,6 +76,10 @@ import {
   saveInvestigation,
   type StoredInvestigation,
 } from '../../lib/forge/memory';
+import { StudyGuide } from './StudyGuide';
+import { ActionItem, PdfDownload, VersionDifference, Summary } from './StudyResults';
+import { sourceUrl, statusText } from '../../lib/forge/passport';
+import { local } from '../../i18n/forgeStudy';
 import { ScienceLab } from './ScienceLab';
 import { ResearchWorkspace } from './research/ResearchWorkspace';
 import {
@@ -282,6 +286,8 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
   const language = (i18n.language || 'en').slice(0, 2) as 'en' | 'si' | 'ta';
 
   const [section, setSection] = useState<ForgeSectionId>('workspace');
+  const [step,move]=useState(0);
+  const w=local(language);
   const regionRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Partial<Record<ForgeSectionId, HTMLButtonElement | null>>>({});
   const [question, setQuestion] = useState<string>(readForgeDraft);
@@ -323,6 +329,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [showCatalogue, setShowCatalogue] = useState(false);
 
+  const retryCatalogue=()=>void fetchCatalogue().then(result=>{if(result.ok)setCatalogue(result.data);else setError(t('hfErrorNetwork'))});
   const refreshHistory = useCallback(() => setStored(listInvestigations()), []);
 
   /**
@@ -382,7 +389,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
   const applyInvestigation = useCallback(
     (next: Investigation) => {
       // Preserve the reader's hypothesis decisions across a re-run.
-      const mergedHypotheses = next.hypotheses.map((hypothesis) => {
+      const mergedHypotheses = next.design ? next.hypotheses : next.hypotheses.map((hypothesis) => {
         const local = hypotheses.find((entry) => entry.id === hypothesis.id);
         return local
           ? { ...hypothesis, status: local.status, userStatement: local.userStatement }
@@ -480,8 +487,8 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
       setSelectedHypothesisId(next.selectedHypothesisId);
       setInterpreted({ request: next.request, hypotheses: next.hypotheses, plan: next.plan });
       setInterpretedQuestion(next.question);
-      setQuestion(next.question);
-      setSection('workspace');
+      if(!next.design)setQuestion(next.question);
+      setSection(next.design?'passport':'workspace');
       setNotice('');
     },
     [],
@@ -489,12 +496,12 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
 
   const removeStored = useCallback(
     (id: string) => {
-      deleteInvestigation(id);
+      if (!deleteInvestigation(id).ok) setError(t('hfNotSaved'));
       setCompareIds((current) => current.filter((entry) => entry !== id));
       refreshHistory();
       if (investigation?.id === id) setInvestigation(null);
     },
-    [investigation, refreshHistory],
+    [investigation, refreshHistory, t],
   );
 
   const compare = useMemo(() => {
@@ -578,10 +585,10 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
     <div className="forge" role="region" aria-label={t('hfTitle')} ref={regionRef}>
       <header className="forge-hero">
         <div className="forge-hero__top">
-          <span className="forge-hero__badge">
+          <h1 className="forge-hero__badge">
             <FlaskConical size={13} strokeWidth={1.9} aria-hidden="true" />
             {t('hfTitle')}
-          </span>
+          </h1>
           {onExitToChat ? (
             <button type="button" className="forge-linkbtn" onClick={onExitToChat}>
               <ArrowLeft size={13} strokeWidth={2} aria-hidden="true" />
@@ -589,12 +596,13 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
             </button>
           ) : null}
         </div>
-        <h1 className="forge-hero__title">{t('hfTagline')}</h1>
+        <details className="fg-intro"><summary>{t('hfTagline')}</summary>
         <p className="forge-hero__intro">{t('hfIntro')}</p>
         <p className="forge-hero__honesty">
           <Info size={13} strokeWidth={2} aria-hidden="true" />
           {t('hfHonesty')}
         </p>
+        </details>
       </header>
 
       <div className="forge-tabs" role="tablist" aria-label={t('hfTitle')}>
@@ -655,6 +663,12 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
         aria-labelledby={`forge-tab-${section}`}
         className="forge-body"
       >
+        {section==='workspace'||((section==='hypotheses'||section==='data')&&(!interpreted||investigation?.design)) ? (
+          <StudyGuide lang={language} catalogue={catalogue} retryCatalogue={retryCatalogue}
+            current={investigation} runs={stored.map(item=>item.investigation)} onResult={applyInvestigation}
+            step={section==='hypotheses'?1:section==='data'?2:step}
+            move={n=>{move(n);if(section!=='workspace')setSection('workspace')}}/>
+        ):null}
         {/* -------------------------------------------------------- research */}
         {section === 'research' ? (
           <Section
@@ -667,7 +681,8 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
 
         {/* ------------------------------------------------------- workspace */}
         {section === 'workspace' ? (
-          <>
+          <details className="fg-quick" open={!!interpreted&&!investigation?.design}>
+            <summary>{w('quick')}</summary>
             <Section
               title={t('hfQuestionLabel')}
               hint={t('hfHonesty')}
@@ -727,7 +742,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
                     <button
                       type="button"
                       className="forge-btn forge-btn--primary"
-                      disabled={busy !== 'idle' || !request}
+                      disabled={busy !== 'idle' || !request || !!investigation?.design || question.trim()!==interpretedQuestion}
                       onClick={() => void handleRun()}
                     >
                       {busy === 'running' ? (
@@ -760,7 +775,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
                 </div>
               </div>
 
-              {investigation ? (
+              {investigation && !investigation.design ? (
                 <form
                   className="forge-followup"
                   onSubmit={(event) => {
@@ -876,7 +891,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
                         ) : null}
                         <a
                           className="forge-link"
-                          href={dataset.documentationUrl}
+                          href={sourceUrl(dataset.documentationUrl)}
                           target="_blank"
                           rel="noreferrer noopener"
                         >
@@ -930,10 +945,10 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
                   <ul>
                     {investigation.sources.map((source) => (
                       <li key={source.datasetId}>
-                        <Chip tone={statusTone(source.status)}>{source.status}</Chip>
+                        <Chip tone={statusTone(source.status)}>{statusText(language,source.status)}</Chip>
                         <span>{source.title}</span>
                         <span className="forge-muted">
-                          {source.recordCount} records
+                          {source.recordCount} {w('count')}
                           {source.detail ? ` · ${source.detail}` : ''}
                         </span>
                       </li>
@@ -942,11 +957,11 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
                 </div>
               </Section>
             ) : null}
-          </>
+          </details>
         ) : null}
 
         {/* ------------------------------------------------------ hypotheses */}
-        {section === 'hypotheses' ? (
+        {section === 'hypotheses' && interpreted && !investigation?.design ? (
           <Section title={t('hfTabHypotheses')} hint={t('hfHypothesesHint')}>
             {hypotheses.length === 0 ? (
               <p className="forge-empty">{t('hfNoHypotheses')}</p>
@@ -1100,7 +1115,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
         ) : null}
 
         {/* ------------------------------------------------------------ data */}
-        {section === 'data' ? (
+        {section === 'data' && (interpreted && !investigation?.design) ? (
           <Section
             title={t('hfTabData')}
             hint={plan ? plan.objective : t('hfNoInvestigation')}
@@ -1159,7 +1174,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
                         </td>
                         <td>{dataset.units.join(', ') || '—'}</td>
                         <td>
-                          <a className="forge-link" href={dataset.documentationUrl} target="_blank" rel="noreferrer noopener">
+                          <a className="forge-link" href={sourceUrl(dataset.documentationUrl)} target="_blank" rel="noreferrer noopener">
                             <ExternalLink size={11} aria-hidden="true" /> {t('hfOpenDocumentation')}
                           </a>
                         </td>
@@ -1190,7 +1205,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
                         <p className="forge-muted">
                           {dataset.coverage.description} · {dataset.cadence}
                         </p>
-                        <a className="forge-link" href={dataset.documentationUrl} target="_blank" rel="noreferrer noopener">
+                        <a className="forge-link" href={sourceUrl(dataset.documentationUrl)} target="_blank" rel="noreferrer noopener">
                           <ExternalLink size={11} aria-hidden="true" /> {t('hfDocs')}
                         </a>
                       </li>
@@ -1283,7 +1298,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
                         <div>
                           <dt>{t('hfSource')}</dt>
                           <dd>
-                            <a className="forge-link" href={item.sourceUrl} target="_blank" rel="noreferrer noopener">
+                            <a className="forge-link" href={sourceUrl(item.sourceUrl)} target="_blank" rel="noreferrer noopener">
                               {item.sourceUrl}
                             </a>
                           </dd>
@@ -1326,6 +1341,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
               <p className="forge-empty">{t('hfNoInvestigation')}</p>
             ) : (
               <>
+                <Summary run={investigation}/>
                 <div className="forge-analyses">
                   {investigation.analyses.length === 0 ? (
                     <p className="forge-empty">{t('hfNoAnalyses')}</p>
@@ -1412,7 +1428,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
                     <h3>{t('hfImagery')}</h3>
                     {investigation.imagery.map((image) => (
                       <figure key={image.layerId}>
-                        <img src={image.wmsUrl} alt={`${image.title} — ${image.date}`} loading="lazy" />
+                        <img src={sourceUrl(image.wmsUrl)} alt={`${image.title} — ${image.date}`} loading="lazy" />
                         <figcaption>
                           {image.title} · {image.date} · {image.attribution}
                         </figcaption>
@@ -1452,6 +1468,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
               <p className="forge-empty">{t('hfNoInvestigation')}</p>
             ) : (
               <ul className="forge-findings">
+                <li>{w('priority')}</li>
                 {counterEvidence.findings.map((finding) => (
                   <li key={finding.id} className={`forge-finding is-${finding.severity}`}>
                     <div className="forge-finding__head">
@@ -1465,6 +1482,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
                     </div>
                     <p className="forge-finding__title">{finding.title}</p>
                     <p className="forge-muted">{finding.detail}</p>
+                    <ActionItem key={investigation!.id+finding.id} runId={investigation!.id} finding={finding} lang={language}/>
                   </li>
                 ))}
               </ul>
@@ -1480,6 +1498,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
             actions={
               investigation ? (
                 <div className="forge-buttonrow">
+                  {passport&&<PdfDownload key={passport.investigationId} passport={passport}/>}
                   <button
                     type="button"
                     className="forge-btn"
@@ -1522,6 +1541,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
               <p className="forge-empty">{t('hfPassportNeedsInvestigation')}</p>
             ) : (
               <>
+                <Summary run={investigation}/>
                 <div className="forge-passport">
                   <div className="forge-passport__head">
                     <div>
@@ -1541,7 +1561,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
                       {
                         label: t('hfContributingSources'),
                         value: passport.dataSources
-                          .map((source) => `${source.datasetId} (${source.status})`)
+                          .map((source) => `${source.datasetId} (${statusText(language,source.status)})`)
                           .join(' · '),
                       },
                       {
@@ -1587,7 +1607,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
                   className="forge-btn forge-btn--ghost"
                   disabled={stored.length === 0}
                   onClick={() => {
-                    clearMemory();
+                    if (!clearMemory().ok) { setError(t('hfNotSaved')); return; }
                     setCompareIds([]);
                     refreshHistory();
                     setInvestigation(null);
@@ -1649,6 +1669,7 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
 
             {compare ? (
               <div className="forge-compare">
+                <VersionDifference lang={language} left={stored.find(item=>item.id===compare.leftId)!.investigation} right={stored.find(item=>item.id===compare.rightId)!.investigation}/>
                 <h3>
                   <Layers size={14} aria-hidden="true" /> {t('hfCompare')}
                 </h3>
@@ -1670,9 +1691,9 @@ export default function ForgeSurface({ onExitToChat }: { onExitToChat?: () => vo
                     { label: t('hfOnlyRight'), value: compare.onlyRight.join(', ') || '—' },
                     {
                       label: t('hfVerdict'),
-                      value: `${compare.verdicts.left} / ${compare.verdicts.right}`,
+                      value: `${t(VERDICT_KEY[compare.verdicts.left])} / ${t(VERDICT_KEY[compare.verdicts.right])}`,
                     },
-                    { label: t('hfNoteLabel'), value: compare.note },
+                    { label: t('hfNoteLabel'), value: w(compare.directlyComparable ? 'comparable' : 'differentInputs') },
                   ]}
                 />
               </div>

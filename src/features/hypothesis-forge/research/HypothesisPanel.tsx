@@ -116,7 +116,7 @@ export function HypothesisPanel({
                 aria-current={selected?.id === row.id ? 'true' : undefined}
                 onClick={() => setSelectedId(row.id)}
               >
-                <span className="fr-hypothesis-list__text">{row.statement || '(no statement yet)'}</span>
+                <span className="fr-hypothesis-list__text">{row.statement || t('hfNoStatement')}</span>
                 <Badge tone={TONE[row.lifecycle]}>{row.lifecycle}</Badge>
                 <span className="fr-muted">
                   {row.missing === 0 ? '13/13 fields' : `${13 - row.missing}/13 fields`}
@@ -320,7 +320,7 @@ export function HypothesisPanel({
                   <table className="fr-table fr-table--compare">
                     <thead>
                       <tr>
-                        <th scope="col">Field</th>
+                        <th scope="col">{t('hfField')}</th>
                         {project.hypotheses.map((hypothesis, index) => (
                           <th scope="col" key={hypothesis.id}>
                             H{index + 1}
@@ -345,8 +345,7 @@ export function HypothesisPanel({
 
             {selected.sourceHypothesisId ? (
               <p className="fr-muted">
-                Imported from engine hypothesis {selected.sourceHypothesisId}; fields the engine does not produce were left
-                empty on purpose.
+                {t('hfEngineImport')} · {selected.sourceHypothesisId}
               </p>
             ) : null}
           </>

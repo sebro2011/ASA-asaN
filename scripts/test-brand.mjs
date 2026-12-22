@@ -4,6 +4,9 @@
  * Run: node --import tsx --test --test-force-exit scripts/test-brand.mjs
  */
 import test from 'node:test';
+import { interfaceCopyEn } from '../src/i18n/en/interfaceCopy.ts';
+import { interfaceCopySi } from '../src/i18n/si/interfaceCopy.ts';
+import { interfaceCopyTa } from '../src/i18n/ta/interfaceCopy.ts';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 
@@ -70,7 +73,10 @@ test('crediting NASA as the data source and disclaiming endorsement remains inta
   assert.match(html, /COSMORA — NASA imagery/, 'the meta description credits NASA as the source');
 
   const footer = read('src/ui/AppFooter.tsx');
-  assert.match(footer, /Not affiliated with or\s+endorsed by the National Aeronautics and Space Administration/i);
+  assert.match(footer, /\{t\('footerDisclaimer'\)\}/);
+  assert.match(interfaceCopySi.footerDisclaimer, /NASA.*අනුමත කළ එකක් නොවේ/);
+  assert.match(interfaceCopyTa.footerDisclaimer, /NASA.*அங்கீகரிக்கப்படவோ இல்லை/);
+  assert.match(interfaceCopyEn.footerDisclaimer, /Not affiliated with or\s+endorsed by the National Aeronautics and Space Administration/i);
 
   const manifest = JSON.parse(read('public/manifest.json'));
   assert.match(manifest.description, /NASA imagery/, 'the manifest credits NASA too');

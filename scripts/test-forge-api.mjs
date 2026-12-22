@@ -31,8 +31,8 @@ const fixture = (name) =>
 
 const FIXTURE_BY_URL = [
   [/products\/noaa-planetary-k-index\.json/, 'noaa-kp.json'],
-  [/solar-wind\/mag-1-day\.json/, 'solar-wind-mag.json'],
-  [/solar-wind\/plasma-1-day\.json/, 'solar-wind-plasma.json'],
+  [/rtsw\/rtsw_mag_1m\.json/, 'solar-wind-mag.json'],
+  [/rtsw\/rtsw_wind_1m\.json/, 'solar-wind-plasma.json'],
   [/DONKI\/notifications/, 'donki-notifications.json'],
   [/DONKI\/CME/, 'donki-cme.json'],
   [/power\.larc\.nasa\.gov/, 'power.json'],
@@ -250,7 +250,7 @@ test('HTTP failures and timeouts degrade to explicit unavailable sources', async
     now: NOW,
     timeoutMs: 40,
     fetchImpl: makeFetch({
-      fail: (url) => (/solar-wind/.test(url) ? { status: 503 } : null),
+      fail: (url) => (/rtsw/.test(url) ? { status: 503 } : null),
       hang: (url) => /noaa-planetary-k-index/.test(url),
     }),
   });
@@ -281,7 +281,7 @@ test('HTTP failures and timeouts degrade to explicit unavailable sources', async
 test('partial source availability is labelled, not hidden', async () => {
   const server = await startServer({
     now: NOW,
-    fetchImpl: makeFetch({ fail: (url) => (/plasma-1-day/.test(url) ? { status: 500 } : null) }),
+    fetchImpl: makeFetch({ fail: (url) => (/rtsw_wind_1m/.test(url) ? { status: 500 } : null) }),
   });
   try {
     const { body } = await post(server.base, '/api/forge/investigate', {

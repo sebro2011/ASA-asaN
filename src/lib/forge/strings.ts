@@ -573,7 +573,7 @@ export const FORGE_STRINGS: Record<string, Entry> = {
   /* ------------------------------------------------------ counter evidence */
   ce_assumption_title: { en: 'Unverified assumption', si: 'සත්‍යාපනය නොකළ උපකල්පනය', ta: 'சரிபார்க்கப்படாத அனுமானம்' },
   ce_assumption_detail: {
-    en: 'The method assumes {assumption} That assumption was not tested in this investigation.',
+    en: '{assumption} This investigation did not independently verify that assumption.',
     si: 'ක්‍රමය {assumption} යන උපකල්පනය කරයි. එම උපකල්පනය මෙම විමර්ශනයේදී පරීක්ෂා නොකරන ලදී.',
     ta: 'இந்த முறை {assumption} எனக் கருதுகிறது. அந்த அனுமானம் இந்த ஆய்வில் சோதிக்கப்படவில்லை.',
   },
@@ -592,7 +592,7 @@ export const FORGE_STRINGS: Record<string, Entry> = {
   },
   ce_selection_title: { en: 'Selection bias', si: 'තේරීම් නැඹුරුතාව', ta: 'தேர்வுச் சார்பு' },
   ce_missing_variable_title: { en: 'Missing variable', si: 'අතුරුදන් විචල්‍යය', ta: 'விடுபட்ட மாறி' },
-  ce_data_gap_title: { en: 'Data gap', si: 'දත්ත හිඳ', ta: 'தரவு இடைவெளி' },
+  ce_data_gap_title: { en: 'Data gap', si: 'දත්ත හිඩැස', ta: 'தரவு இடைவெளி' },
   ce_data_gap_detail: {
     en: '{dataset} returned no usable observations for the requested window. The investigation therefore cannot test the hypothesis for this source.',
     si: '{dataset} ඉල්ලා සිටි කවුළුව සඳහා භාවිතා කළ හැකි නිරීක්ෂණ ලබා දුන්නේ නැත. එබැවින් මෙම මූලාශ්‍රය සඳහා උපකල්පනය පරීක්ෂා කළ නොහැක.',
@@ -647,7 +647,7 @@ export const FORGE_STRINGS: Record<string, Entry> = {
     si: 'උපකල්පනයට අනුකූල සංඛ්‍යානමය වශයෙන් වැදගත් සම්බන්ධතාවයක් හමු විය (සහායක {supporting}, පරස්පර {contradicting}), පහත සීමා සමඟ. මෙය නිරීක්ෂණ සම්බන්ධතාවයක් මිස සාධනයක් හෝ සොයාගැනීමක් නොවේ.',
     ta: 'கருதுகோளுடன் பொருந்தும் புள்ளியியல் பொருளுடைய தொடர்பு கண்டறியப்பட்டது (ஆதரவு {supporting}, முரண் {contradicting}), கீழே உள்ள வரம்புகளுடன். இது கண்காணிப்புத் தொடர்பே தவிர நிரூபணமோ கண்டுபிடிப்போ அல்ல.',
   },
-  passport_title: { en: 'NOVA Evidence Passport', si: 'NOVA සාක්ෂි විදේශ ගමන් බලපත්‍රය', ta: 'NOVA சான்று அனுமதிச் சீட்டு' },
+  passport_title: { en: 'NOVA Evidence Passport', si: 'NOVA සාක්ෂි වාර්තාව', ta: 'NOVA சான்று அறிக்கை' },
   passport_section_question: { en: 'Research question', si: 'පර්යේෂණ ප්‍රශ්නය', ta: 'ஆய்வுக் கேள்வி' },
   passport_section_hypothesis: { en: 'Selected hypothesis', si: 'තෝරාගත් උපකල්පනය', ta: 'தேர்ந்தெடுக்கப்பட்ட கருதுகோள்' },
   passport_section_sources: { en: 'Data sources and provenance', si: 'දත්ත මූලාශ්‍ර සහ සම්භවය', ta: 'தரவு மூலங்களும் மூலத்தன்மையும்' },
