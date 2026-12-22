@@ -147,7 +147,7 @@ async function checkWelcome(page, port, width) {
   await page.setViewportSize({ width, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   try {
-    await page.goto(`http://127.0.0.1:${port}/explore`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => {
       localStorage.removeItem('nasa_welcome_preference_v1');
       localStorage.setItem('i18nextLng', 'en');
@@ -155,6 +155,7 @@ async function checkWelcome(page, port, width) {
     await page.reload({ waitUntil: 'domcontentloaded' });
     const dialog = page.locator('.welcome-screen[role="dialog"]');
     await dialog.waitFor({ state: 'visible' });
+    if (await dialog.locator('.welcome-intro').count()) throw new Error('Reduced motion should bypass the logo animation');
     const begin = dialog.getByRole('button', { name: /Enter Cosmora/i });
     await begin.waitFor({ state: 'visible' });
     const layout = await dialog.evaluate((element) => ({

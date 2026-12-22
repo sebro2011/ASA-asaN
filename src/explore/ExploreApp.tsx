@@ -19,7 +19,7 @@ import PWAInstallButton from '../components/PWAInstallButton';
 import OfflineIndicator from '../components/OfflineIndicator';
 import { ExportHtmlModal } from '../components/ExportHtmlModal';
 import WelcomeScreen from '../components/WelcomeScreen';
-import { persistWelcomePreference, shouldShowWelcome } from '../lib/welcome';
+import { persistWelcomePreference, shouldStartWelcome } from '../lib/welcome';
 import { spaceSoundscape } from '../utils/spaceSoundscape';
 import { useFavorites } from '../utils/favorites';
 import { useTheme } from '../app/theme';
@@ -102,9 +102,10 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
   const [targetApodDate, setTargetApodDate] = useState<string | undefined>(undefined);
   const [targetMissionId, setTargetMissionId] = useState<string | undefined>(undefined);
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
-  // Welcome overlay: decided after mount so SSR/first paint never includes it
-  // and storage-blocked sessions simply fall through to the dashboard.
-  const [welcomeVisible, setWelcomeVisible] = useState<boolean>(false);
+  // Avoid competing with the intro for the first frames on slower devices.
+  // Replaying from the footer keeps the mounted dashboard and its scroll position.
+  const [welcome, setWelcome] = useState<'opening' | 'ready' | null>(() => shouldStartWelcome() ? 'opening' : null);
+  const revealWelcome = useCallback(() => setWelcome(stage => stage === 'opening' ? 'ready' : stage), []);
   // Bumped by the error-boundary fallback's Retry action to force a clean
   // remount of a failed lazy destination (e.g. a chunk that failed to load).
   const [destinationRetry, setDestinationRetry] = useState<number>(0);
@@ -130,14 +131,9 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
     mainRef.current?.focus({ preventScroll: true });
   }, [activeTab]);
 
-  /* First-visit welcome screen: storage rules live in lib/welcome. */
-  useEffect(() => {
-    if (window.location.pathname === '/') setWelcomeVisible(shouldShowWelcome());
-  }, []);
-
   const dismissWelcome = useCallback((showOnStartup: boolean) => {
     persistWelcomePreference(showOnStartup);
-    setWelcomeVisible(false);
+    setWelcome(null);
     // Return keyboard focus to the app shell instead of closing the dialog
     // into nothing.
     const main = mainRef.current ?? document.getElementById('main-content');
@@ -146,7 +142,7 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
     }
   }, []);
 
-  const replayWelcome = useCallback(() => setWelcomeVisible(true), []);
+  const replayWelcome = useCallback(() => setWelcome('ready'), []);
 
   const pendingTabTransitionRef = useRef<TabId | null>(null);
 
@@ -432,7 +428,7 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
             >
-              <HomePage lang={lang} onNavigate={handleTabSwitch} />
+              {welcome !== 'opening' && <HomePage lang={lang} onNavigate={handleTabSwitch} />}
             </motion.div>
           ) : (
             <motion.div
@@ -653,7 +649,10 @@ export default function ExploreApp({ tab, onSelectTab, onExitToWorkspace, onOpen
       />
       <ExportHtmlModal isOpen={isExportModalOpen} onClose={() => setIsExportModalOpen(false)} lang={lang} />
       <AnimatePresence>
-        {welcomeVisible ? <WelcomeScreen key="welcome" lang={lang} reducedMotion={reducedMotion} onDismiss={dismissWelcome} onNavigate={handleTabSwitch} /> : null}
+        {welcome && (
+          <WelcomeScreen key="welcome" lang={lang} reducedMotion={reducedMotion}
+            onReveal={revealWelcome} onDismiss={dismissWelcome} onNavigate={handleTabSwitch} />
+        )}
       </AnimatePresence>
       </MotionConfig>
     </div>

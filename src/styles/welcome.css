@@ -44,7 +44,7 @@
 .welcome-screen__brand-name { font-size: 19px; font-weight: 680; line-height: 1; letter-spacing: .19em; }
 .welcome-screen__brand-caption { margin-top: 7px; color: #d5def5; font-size: 9px; font-weight: 500; letter-spacing: .14em; line-height: 1.4; }
 
-.welcome-screen__language, .welcome-screen__topics, .welcome-screen__content {
+.welcome-screen__language, .welcome-screen__topics {
   position: relative;
   background: var(--lg-sheen), var(--welcome-opaque, rgb(12 23 56 / 44%));
   border: 1px solid rgb(232 242 255 / 28%);
@@ -75,19 +75,7 @@
   align-items: center;
   padding-block: clamp(26px, 6vh, 76px);
 }
-.welcome-screen__content {
-  width: min(100%, clamp(470px, 39vw, 580px));
-  border-radius: clamp(32px, 3.2vw, 50px);
-  padding: clamp(32px, 3.4vw, 56px);
-  padding-bottom: clamp(24px, 2.25vw, 38px);
-  background:
-    radial-gradient(80% 75% at 0 0, rgb(187 219 255 / 17%), transparent),
-    radial-gradient(90% 64% at 100% 100%, rgb(147 124 255 / 14%), transparent),
-    linear-gradient(135deg, rgb(37 54 98 / 42%), rgb(8 22 54 / 48%) 52%, rgb(32 47 88 / 38%)), var(--welcome-opaque, transparent);
-  -webkit-backdrop-filter: blur(var(--lg-blur-lg)) saturate(135%);
-  backdrop-filter: blur(var(--lg-blur-lg)) saturate(135%);
-  box-shadow: var(--lg-shadow-lg), inset 0 0 4px #ffffff38, inset 0 0 36px #b9deff0d;
-}
+.welcome-screen__content { position: relative; }
 .welcome-screen__kicker {
   display: flex;
   align-items: center;
@@ -302,7 +290,7 @@
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .welcome-screen { --welcome-opaque: #101d38; }
-  .welcome-screen__language, .welcome-screen__topics, .welcome-screen__content {
+  .welcome-screen__language, .welcome-screen__topics {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -316,4 +304,111 @@
   .welcome-screen__preference input { appearance: auto; }
   .welcome-screen__preference input::before { display: none; }
   .welcome-screen__language select { opacity: 1; }
+}
+
+/* One continuous opening shot. The sky dissolves as the planet lands in the header. */
+.welcome-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: white;
+}
+.welcome-intro__sky {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 45%, #34458370, #040b2099 42%, #020519a6),
+    url('/images/cosmora-nebula.webp') center / cover, #040a1c;
+}
+.welcome-intro__center {
+  position: relative;
+  width: clamp(96px, 18vmin, 154px);
+  aspect-ratio: 1;
+  transform: translateY(-28%);
+}
+.welcome-intro__planet .cosmora-mark {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 0 16px #8fbdff70);
+}
+.welcome-intro__orbits {
+  position: absolute;
+  inset: -135%;
+  border-radius: 50%;
+  background: radial-gradient(#879fff36, transparent 62%);
+  transform: rotate(-22deg) scaleY(.45);
+}
+.welcome-intro__orbits span {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid #90b5ff4d;
+  border-top-color: #a5daffab;
+  border-right-color: #a5daff18;
+}
+.welcome-intro__orbits span:nth-child(2) { inset: 10%; transform: rotate(145deg); }
+.welcome-intro__orbits span:nth-child(3) { inset: -15%; transform: rotate(60deg); opacity: .5; }
+.welcome-intro__orbits span::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  transform: translate(-50%, -50%) scaleY(2);
+  border-radius: 50%;
+  background: #f7fcff;
+  box-shadow: 0 0 6px 2px #afdfff, 0 0 14px 4px #638fff;
+}
+.welcome-intro__name {
+  position: absolute;
+  top: 127%;
+  left: 50%;
+  translate: -50% 0;
+  padding-left: .33em;
+  font-size: clamp(23px, 4.4vmin, 39px);
+  font-weight: 580;
+  letter-spacing: .33em;
+  line-height: 1.25;
+  text-shadow: 0 0 24px #afceff66;
+}
+.welcome-screen.is-introducing { overflow: hidden; outline: none; }
+.is-introducing .welcome-screen__brand .cosmora-mark { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .is-introducing .welcome-intro__sky { animation: welcome-dissolve .72s 1.04s ease-in-out both; }
+  .is-introducing .welcome-intro__planet { animation: welcome-flight .81s 1.12s cubic-bezier(.65, 0, .16, 1) both; }
+  .is-introducing .welcome-intro__orbits { animation: welcome-orbit 1.55s ease-in-out both; }
+  .is-introducing .welcome-intro__name { animation: welcome-wordmark 1.4s both; }
+  .is-introducing .welcome-screen__content,
+  .is-introducing .welcome-screen__footer,
+  .is-introducing .welcome-screen__tools,
+  .is-introducing .welcome-screen__brand > div {
+    animation: welcome-arrive .44s 1.46s var(--ease-out-expo) both;
+  }
+  .is-introducing :is(.welcome-intro > *, .welcome-intro__center > *,
+      .welcome-screen__content, .welcome-screen__footer, .welcome-screen__tools, .welcome-screen__brand > div) {
+    animation-play-state: var(--intro-play, paused);
+  }
+}
+@keyframes welcome-flight {
+  to { transform: translate(var(--flight-x), var(--flight-y)) scale(var(--flight-scale)); }
+}
+@keyframes welcome-dissolve {
+  to { opacity: 0; transform: scale(1.12); }
+}
+@keyframes welcome-orbit {
+  from { transform: rotate(-22deg) scaleY(.45); }
+  50%, 70% { opacity: 1; }
+  to { opacity: 0; transform: rotate(-22deg) scale(1.35, .6) rotate(130deg); }
+}
+@keyframes welcome-wordmark {
+  from { opacity: .8; transform: scale(.94); }
+  32%, 74% { opacity: 1; transform: none; }
+  to { opacity: 0; transform: scale(1.08); }
+}
+@keyframes welcome-arrive {
+  from { opacity: 0; transform: translateY(18px); }
 }
