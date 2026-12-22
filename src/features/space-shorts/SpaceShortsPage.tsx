@@ -306,6 +306,9 @@ export default function SpaceShortsPage() {
   const community = useCommunity();
   const externalPlayer = !!selected || shortPlayerOpen;
   const showReels = (tab === 'all' || tab === 'shorts') && !externalPlayer;
+  // The packaged clips are older footage, so they follow the newest-first feed.
+  // A shared ?clip= link still opens with that clip on top.
+  const [clipLinked] = useState(() => new URLSearchParams(location.search).has('clip'));
 
   useEffect(() => {
     request.current?.abort();
@@ -385,10 +388,11 @@ export default function SpaceShortsPage() {
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     window.requestAnimationFrame(() => shortPanel.current?.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' }));
   };
+  const reels = showReels && <ScienceReels key={category + ':' + query} category={category} query={query} />;
   return (
     <div className="space-shorts" data-no-swipe>
       <h1 className="sr-only">{t('ssTitle')}</h1>
-      {showReels && <ScienceReels key={category + ':' + query} category={category} query={query} />}
+      {clipLinked && reels}
       <div className="ss-discovery-controls">
         <div className="ss-toolbar">
           <div className="ss-mode-switch" role="tablist" aria-label={t('ssModeLabel')}>
@@ -444,6 +448,7 @@ export default function SpaceShortsPage() {
           {tab === 'shorts' && <p>{t('ssMetadataOriginal')}</p>}{data.source === 'youtube' && <p>{t('ssRelevanceNote')}</p>}<p>{t('sfYouTubeOnly')}</p>
         </div>}
       </section>
+      {!clipLinked && reels}
     </div>
   );
 }

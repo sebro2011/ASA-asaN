@@ -69,12 +69,28 @@ test('undated videos follow dated ones and keep their own order', () => {
   assert.deepEqual(list.map((item) => item.id), ['starter-one', 'old', 'starter-two', 'new'], 'input is not reordered');
 });
 
-test('the All tab interleaves YouTube and community videos newest first, including later pages', async () => {
+async function renderPage(path) {
+  window.history.replaceState(null, '', path);
   const host = window.document.body.appendChild(window.document.createElement('div'));
   const root = createRoot(host);
   await act(async () => {
     root.render(React.createElement(I18nextProvider, { i18n }, React.createElement(SpaceShortsPage)));
   });
+  return { host, unmount: async () => { await act(async () => { root.unmount(); }); host.remove(); } };
+}
+const clipsComeFirst = (host) => Boolean(host.querySelector('.reel').compareDocumentPosition(host.querySelector('.ss-results')) & window.Node.DOCUMENT_POSITION_FOLLOWING);
+
+test('the packaged clips follow the feed, unless a link names one of them', async () => {
+  for (const [path, expected] of [['/cosmovision', false], ['/cosmovision?view=shorts', false], ['/cosmovision?clip=moon', true]]) {
+    const page = await renderPage(path);
+    await waitFor(() => titles().length > 0, path);
+    assert.equal(clipsComeFirst(page.host), expected, path);
+    await page.unmount();
+  }
+});
+
+test('the All tab interleaves YouTube and community videos newest first, including later pages', async () => {
+  const { host, unmount } = await renderPage('/cosmovision');
   await waitFor(() => titles().length === 4, 'the first page');
   assert.deepEqual(titles(), ['yt-2026-dec', 'cm-2026-jun', 'yt-2026-mar', 'cm-2025-jan']);
 
@@ -83,5 +99,5 @@ test('the All tab interleaves YouTube and community videos newest first, includi
   await waitFor(() => titles().length === 5, 'the second page');
   assert.deepEqual(titles(), ['yt-2026-dec', 'cm-2026-jun', 'yt-2026-mar', 'yt-2025-jun', 'cm-2025-jan']);
   assert.ok(requests.some((url) => url.searchParams.get('pageToken') === 'y.second'));
-  await act(async () => { root.unmount(); });
+  await unmount();
 });
