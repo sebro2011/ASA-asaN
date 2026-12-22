@@ -167,7 +167,7 @@ function Catalogue({
             </label>
             <p>
               {ds.attribution} ·{' '}
-              <a href={sourceUrl(ds.documentationUrl)} target="_blank" rel="noreferrer">
+              <a href={sourceUrl(ds.documentationUrl)} target="_blank" rel="noopener noreferrer">
                 {t('hfDocs')}
               </a>
             </p>

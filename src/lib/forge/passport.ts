@@ -344,14 +344,23 @@ export function reportBlocks(p: EvidencePassport): ReportBlock[] {
   add([p.investigationId, p.investigationDate, p.reproducibility.engine].join('  ·  '));
   section('question');
   add(p.researchQuestion);
-  add(
-    [p.region.name, p.region.latitude, p.region.longitude, p.timeWindow.start, p.timeWindow.end, 'UTC']
-      .filter((s) => s != null)
-      .join('  ·  '),
-  );
+  // Earlier passport exports did not include a design, observation grid or time window.
+  if (p.region || p.timeWindow)
+    add(
+      [
+        p.region?.name,
+        p.region?.latitude,
+        p.region?.longitude,
+        p.timeWindow?.start,
+        p.timeWindow?.end,
+        p.timeWindow && 'UTC',
+      ]
+        .filter((s) => s != null)
+        .join('  ·  '),
+    );
   section('hypothesis');
   add(p.hypothesis.statement || '—', 'label');
-  for (const other of p.hypotheses.filter((o) => o.id !== p.hypothesis.id))
+  for (const other of (p.hypotheses ?? []).filter((o) => o.id !== p.hypothesis.id))
     row(other.isNull ? h.hfNullHypothesis : other.id, other.userStatement || other.statement);
   if (c) {
     row(w('alternative'), c.alternative);
@@ -361,7 +370,7 @@ export function reportBlocks(p: EvidencePassport): ReportBlock[] {
     row(h.hfExpectedRelationship, c.x + ' / ' + c.y + ' · ' + (c.direction ? w(c.direction) : '—'));
   }
   row(h.hfFalsification, p.hypothesis.falsificationCriteria.join(' '));
-  row(h.hfAlternatives, p.hypothesis.alternativeExplanations.join(' '));
+  row(h.hfAlternatives, p.hypothesis.alternativeExplanations?.join(' '));
   section('conclusion');
   add(p.conclusion.title, 'label');
   add(p.conclusion.summary);
@@ -369,11 +378,11 @@ export function reportBlocks(p: EvidencePassport): ReportBlock[] {
   section('sources');
   for (const ds of p.dataSources) {
     add(ds.title, 'label');
-    add(ds.attribution);
+    add(ds.attribution || ds.organisation);
     link(ds.documentationUrl);
-    add(statusText(lang, ds.status) + '  ·  ' + w('count') + ' = ' + ds.recordCount);
+    add((statusText(lang, ds.status) ?? ds.status) + '  ·  ' + w('count') + ' = ' + ds.recordCount);
     if (ds.detail) add(ds.detail);
-    for (const s of p.observations.find((o) => o.datasetId === ds.datasetId)?.series ?? []) {
+    for (const s of p.observations?.find((o) => o.datasetId === ds.datasetId)?.series ?? []) {
       const v = s.provenance;
       add(
         [
@@ -389,7 +398,7 @@ export function reportBlocks(p: EvidencePassport): ReportBlock[] {
     }
   }
   section('methods');
-  add(metricText(p.analysis.thresholds));
+  if (p.analysis.thresholds) add(metricText(p.analysis.thresholds));
   if (c) {
     add(w('handling'));
     add(w('explain'));
@@ -407,12 +416,14 @@ export function reportBlocks(p: EvidencePassport): ReportBlock[] {
     if (group === 'neutral' || group === 'insufficient')
       add(group === 'neutral' ? h.hfNeutral : h.hfInsufficient, 'section');
     else section(group);
-    if (!p.evidence[group].length) add(forgeText(lang, 'passport_none'));
-    for (const e of p.evidence[group]) {
-      add(e.id + ' · ' + e.datasetTitle, 'label');
-      add(e.measurements + ' · ' + e.units);
+    if (!p.evidence[group]?.length) add(forgeText(lang, 'passport_none'));
+    for (const e of p.evidence[group] ?? []) {
+      add([e.id, e.datasetTitle].filter(Boolean).join(' · '), 'label');
+      link(e.sourceUrl);
+      row(h.hfRetrieved, e.retrievedAt);
+      add([e.measurements, e.units].filter(Boolean).join(' · '));
       add(e.rule);
-      add(metricText(e.values));
+      if (e.values) add(metricText(e.values));
     }
   }
   section('uncertainty');
@@ -431,7 +442,7 @@ export function reportBlocks(p: EvidencePassport): ReportBlock[] {
   p.limitations.forEach((s) => add(s));
   section('reproducibility');
   add(p.reproducibility.instructions);
-  add(p.passportVersion + ' · ' + p.generatedAt);
+  add([p.passportVersion, p.generatedAt].filter(Boolean).join(' · '));
   add(p.generatedNotice);
   add(p.disclaimer);
   for (const image of p.imagery) {
@@ -457,7 +468,7 @@ export function passportToMarkdown(p: EvidencePassport) {
 export function passportToHtml(p: EvidencePassport) {
   return (
     '<!doctype html><html lang="' +
-    p.language +
+    escapeHtml(p.language) +
     '"><meta charset="utf-8"><title>NOVA</title><style>body{font:15px/1.6 system-ui;max-width:52rem;margin:auto;overflow-wrap:anywhere}h2,h3{break-after:avoid;color:#124574}a{color:#115584}p{white-space:pre-wrap}</style><main>' +
     reportBlocks(p)
       .map(({ kind, text }) => {
@@ -465,7 +476,7 @@ export function passportToHtml(p: EvidencePassport) {
         return (
           '<' +
           tag +
-          (kind === 'link' ? ' href="' + escapeHtml(text) + '" rel="noreferrer"' : '') +
+          (kind === 'link' ? ' href="' + escapeHtml(text) + '" rel="noopener noreferrer"' : '') +
           '>' +
           escapeHtml(text) +
           '</' +
@@ -474,6 +485,21 @@ export function passportToHtml(p: EvidencePassport) {
         );
       })
       .join('\n') +
+    p.imagery
+      .map((image) => {
+        const url = sourceUrl(image.wmsUrl);
+        if (!url || new URL(url).hostname !== 'gibs.earthdata.nasa.gov') return '';
+        return (
+          '<figure><img style="max-width:100%" referrerpolicy="no-referrer" alt="' +
+          escapeHtml(image.title) +
+          '" src="' +
+          escapeHtml(url) +
+          '"><figcaption>' +
+          escapeHtml(image.attribution) +
+          '</figcaption></figure>'
+        );
+      })
+      .join('') +
     '</main></html>'
   );
 }

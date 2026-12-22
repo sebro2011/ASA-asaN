@@ -291,7 +291,7 @@ function Sources({ run }: { run: Investigation }) {
     <>
       {run.datasets.map((d, i) => (
         <article className="fg-box" key={d.datasetId}>
-          <a href={sourceUrl(d.documentationUrl)} target="_blank" rel="noreferrer">
+          <a href={sourceUrl(d.documentationUrl)} target="_blank" rel="noopener noreferrer">
             {run.sources[i].title}
           </a>
           <p>
@@ -320,7 +320,7 @@ function Sources({ run }: { run: Investigation }) {
               <p>
                 {t('hfRetrieved')} · {s.provenance.retrievedAt} · {s.provenance.payloadHash}
               </p>
-              <a href={sourceUrl(s.provenance.sourceUrl)} target="_blank" rel="noreferrer">
+              <a href={sourceUrl(s.provenance.sourceUrl)} target="_blank" rel="noopener noreferrer">
                 {s.provenance.attribution}
               </a>
             </div>
@@ -451,7 +451,7 @@ export function StudyResults({ run, step }: { run: Investigation; step: number }
                 <tr key={e.id}>
                   <th scope="row">{classificationLabel(run.language, e.classification)}</th>
                   <td>
-                    <a href={sourceUrl(e.documentationUrl)} target="_blank" rel="noreferrer">
+                    <a href={sourceUrl(e.documentationUrl)} target="_blank" rel="noopener noreferrer">
                       {e.datasetTitle}
                     </a>
                     <br />

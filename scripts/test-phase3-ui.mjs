@@ -364,12 +364,14 @@ test('DOM: TopBar breadcrumb, MobileTabBar active indicators, and AppHeader drop
           React.createElement(MobileTabBar, {
             activeTab: 'space-shorts',
             lang: 'en',
-            onSelect: () => {},
+            onTabChange: () => {},
           }),
         ),
       );
     });
-    const activeMobileTab = dom.window.document.querySelector('nav[aria-label="Primary mobile"] button[aria-current="page"]');
+    const mobileLabel = i18n.t('navPrimaryMobile');
+    assert.equal(mobileLabel, 'Primary mobile navigation');
+    const activeMobileTab = dom.window.document.querySelector(`nav[aria-label="${mobileLabel}"] button[aria-current="page"]`);
     assert.ok(activeMobileTab, 'MobileTabBar sets aria-current="page" on active destination');
     assert.equal(activeMobileTab.getAttribute('aria-label'), 'CosmoVision');
 
