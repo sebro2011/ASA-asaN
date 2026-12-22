@@ -13,8 +13,15 @@
  */
 
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import { JSDOM } from 'jsdom';
+
+// Unsubscribe the previous tree from i18next before replacing its DOM.
+let dispose;
+afterEach(async () => {
+  await dispose?.();
+  dispose = undefined;
+});
 
 function installDom() {
   const dom = new JSDOM('<!doctype html><html><head></head><body><div id="root"></div></body></html>', {
@@ -122,10 +129,11 @@ async function mount(seriesList) {
   const { I18nextProvider } = await import('react-i18next');
   const i18n = (await import('../src/i18n.ts')).default;
   const { ScienceLab } = await import('../src/features/hypothesis-forge/ScienceLab.tsx');
-  await i18n.changeLanguage('en');
+  await act(async () => { await i18n.changeLanguage('en'); });
 
   const container = document.getElementById('root');
   const root = createRoot(container);
+  dispose = () => act(async () => root.unmount());
   await act(async () => {
     root.render(
       React.createElement(I18nextProvider, { i18n }, React.createElement(ScienceLab, { seriesList })),

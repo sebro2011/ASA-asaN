@@ -132,7 +132,7 @@ export function buildPlan(
     const contextRelevant = domainMatch && !variableMatch && datasetVariables.length > 0;
     const compatible = domainMatch && (variableMatch || contextRelevant);
     const verdict = coverageVerdict(dataset, request.timeRange, now, language);
-    const keyConfigured = !dataset.keyRequired || nasaKeyMode !== 'none';
+    const keyConfigured = !(dataset.keyRequired || dataset.access === 'api-key') || nasaKeyMode !== 'none';
     const reason = !domainMatch
       ? forgeText(language, 'compatDomainMismatch')
       : contextRelevant

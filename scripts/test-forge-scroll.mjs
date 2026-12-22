@@ -22,7 +22,7 @@
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import { JSDOM } from 'jsdom';
 
 const read = (path) => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -165,6 +165,13 @@ test('jump targets clear the sticky top bar', () => {
 
 /* ------------------------- 5. rendered forge behaviour -------------------- */
 
+// Unsubscribe the previous tree from i18next before replacing its DOM.
+let dispose;
+afterEach(async () => {
+  await dispose?.();
+  dispose = undefined;
+});
+
 function installDom() {
   const dom = new JSDOM('<!doctype html><html><head></head><body><div id="root"></div></body></html>', {
     url: 'http://localhost/chat',
@@ -250,7 +257,7 @@ async function mountForge() {
   const i18n = (await import('../src/i18n.ts')).default;
   const ForgeSurface = (await import('../src/features/hypothesis-forge/ForgeSurface.tsx')).default;
 
-  await i18n.changeLanguage('en');
+  await act(async () => { await i18n.changeLanguage('en'); });
   window.localStorage.clear();
 
   // The catalogue call is the only request the surface makes on mount.
@@ -266,6 +273,7 @@ async function mountForge() {
 
   const container = document.getElementById('root');
   const root = createRoot(container);
+  dispose = () => act(async () => root.unmount());
   await act(async () => {
     root.render(React.createElement(I18nextProvider, { i18n }, React.createElement(ForgeSurface, { onExitToChat: () => {} })));
   });
@@ -402,6 +410,7 @@ test('stacked overlays never leave the document permanently locked', async () =>
 
   const container = document.getElementById('root');
   const root = createRoot(container);
+  dispose = () => act(async () => root.unmount());
   const render = async (open) => {
     await act(async () => {
       root.render(React.createElement(Harness, { open }));
@@ -439,6 +448,7 @@ test('overlays restore the overflow value they found, not a stacked intermediate
   }
   const container = document.getElementById('root');
   const root = createRoot(container);
+  dispose = () => act(async () => root.unmount());
 
   await act(async () => {
     root.render(React.createElement(Lock, { on: true }));

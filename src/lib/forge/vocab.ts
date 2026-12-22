@@ -140,9 +140,9 @@ export const DATASETS: DatasetDescriptor[] = [
     access: 'open',
     coverage: {
       kind: 'rolling',
-      rollingDays: 30,
+      rollingDays: 7,
       description:
-        'The JSON product is a rolling window (up to ~30 days). It is not a historical archive.',
+        'The JSON product is a rolling window (about 7 days). It is not a historical archive.',
     },
     cadence: '3 hours',
     variables: [
@@ -163,15 +163,15 @@ export const DATASETS: DatasetDescriptor[] = [
     programme: 'SWPC — Real-time solar wind',
     title: 'NOAA SWPC real-time solar wind (L1 magnetometer + plasma)',
     description:
-      'In-situ interplanetary magnetic field and solar wind plasma measurements from the L1 monitor, published by NOAA SWPC as one-day JSON tables.',
+      'In-situ interplanetary magnetic field and solar wind plasma measurements from the active L1 monitor in the NOAA SWPC RTSW one-minute products.',
     documentationUrl: 'https://www.swpc.noaa.gov/products/real-time-solar-wind',
-    endpoint: 'https://services.swpc.noaa.gov/products/solar-wind/mag-1-day.json',
+    endpoint: 'https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json',
     access: 'open',
     coverage: {
       kind: 'rolling',
       rollingDays: 1,
       description:
-        'One-day (and two-hour) JSON tables only. There is no historical archive on this endpoint.',
+        'Rolling one-day JSON tables only. There is no historical archive on this endpoint.',
     },
     cadence: '1 minute (published as a one-day table)',
     variables: [
@@ -186,7 +186,7 @@ export const DATASETS: DatasetDescriptor[] = [
       'The one-day window is far shorter than a geomagnetic storm sequence.',
       'Rows flagged by the source as fill values are preserved as missing, never interpolated into the analysis.',
     ],
-    attribution: 'NOAA SWPC real-time solar wind (DSCOVR/ACE) products.',
+    attribution: 'NOAA SWPC Real-Time Solar Wind (RTSW), active monitor.',
     keyRequired: false,
   },
   {
@@ -216,7 +216,7 @@ export const DATASETS: DatasetDescriptor[] = [
       'Requires a NASA API key on the server; DEMO_KEY exists but is heavily rate-limited.',
     ],
     attribution: 'NASA Community Coordinated Modeling Center, DONKI.',
-    keyRequired: false,
+    keyRequired: true,
   },
   {
     id: 'nasa-power',
@@ -276,7 +276,7 @@ export const DATASETS: DatasetDescriptor[] = [
       'A close approach is not an impact risk; orbital solutions carry uncertainty.',
     ],
     attribution: 'NASA JPL Near Earth Object Web Service (NeoWs).',
-    keyRequired: false,
+    keyRequired: true,
   },
   {
     id: 'nasa-gibs',
@@ -325,7 +325,7 @@ export const DATASETS: DatasetDescriptor[] = [
       'Caption text is human-written editorial content and is never used as a numeric measurement.',
     ],
     attribution: 'NASA APOD.',
-    keyRequired: false,
+    keyRequired: true,
   },
   {
     id: 'nasa-mars-photos',
@@ -350,7 +350,7 @@ export const DATASETS: DatasetDescriptor[] = [
       'Camera availability per sol varies, so absence of a photo is not evidence of absence of a phenomenon.',
     ],
     attribution: 'NASA Mars rover photo archives.',
-    keyRequired: false,
+    keyRequired: true,
   },
   {
     id: 'nova-iss-tle',

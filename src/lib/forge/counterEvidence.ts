@@ -20,6 +20,7 @@ import type {
   ResearchPlan,
   ResearchRequest,
 } from './types';
+import { local } from '../../i18n/forgeStudy';
 import { datasetById } from './vocab';
 import { forgeText, variableLabel } from './strings';
 
@@ -175,7 +176,7 @@ export function buildCounterEvidence(args: {
       severity: 'low',
       title: forgeText(language, 'ce_uncertainty_title'),
       detail: forgeText(language, 'ce_uncertainty_detail', {
-        detail: forgeText(language, 'lim_single_point'),
+        detail: datasets.some(s=>s.datasetId==='noaa-swpc-solar-wind')?forgeText(language, 'lim_single_point'):local(language)('precision'),
       }),
     });
   }
@@ -196,7 +197,7 @@ export function buildCounterEvidence(args: {
       kind: 'missing-variable',
       severity: 'medium',
       title: forgeText(language, 'ce_missing_variable_title'),
-      detail: forgeText(language, 'alt_other_driver'),
+      detail: request.domain==='space-weather'?forgeText(language, 'alt_other_driver'):local(language)('uncontrolled'),
     });
   }
 
@@ -212,12 +213,12 @@ export function buildCounterEvidence(args: {
   }
 
   /* 9. Insufficient evidence anywhere ------------------------------------ */
-  if (evidence.filter((item) => item.classification === 'supporting').length === 0) {
+  if (evidence.every((item) => item.classification === 'insufficient')) {
     add(findings, {
       kind: 'falsification',
       severity: 'low',
       title: forgeText(language, 'verdict_insufficient_title'),
-      detail: forgeText(language, 'verdict_insufficient_summary'),
+      detail: local(language)('gapTest'),
     });
   }
 

@@ -92,7 +92,7 @@ export function tableRows(payload: unknown): Array<Record<string, unknown>> {
     const header = first.map((cell) => String(cell));
     if (header.length === 0) throw new NormalisationError('Table header is empty.');
     return payload.slice(1).map((row) => {
-      const record: Record<string, unknown> = {};
+      const record: Record<string, unknown> = Object.create(null);
       if (!Array.isArray(row)) throw new NormalisationError('Table row is not an array.');
       header.forEach((name, index) => {
         record[name] = row[index];
@@ -230,11 +230,18 @@ function normaliseSolarWindColumns(
     for (const row of rows) {
       const time = parseUtcTimestamp(row.time_tag ?? row.time);
       if (!time) continue;
-      const parsed = parseValue(row[column.column]);
+      // RTSW publishes concurrent spacecraft. Use only the designated
+      // active monitor, never fill its gaps from an inactive spacecraft.
+      if ('active' in row && row.active !== true) continue;
+      const protonKey='proton_'+column.column;
+      const cell=kind==='plasma'&&protonKey in row?row[protonKey]:row[column.column];
+      const flagged='overall_quality' in row && row.overall_quality!==0;
+      const parsed = parseValue(flagged?null:cell);
       observations.push({
         time,
         value: parsed.value,
         unit: column.unit,
+        quality: flagged?'flagged':undefined,
         missing: parsed.missing,
         raw: parsed.raw,
       });
@@ -260,7 +267,7 @@ function normaliseSolarWindColumns(
 export function normaliseSolarWind(input: AdapterInput): NormalizedSeries[] {
   const rows = tableRows(input.payload);
   const hasMag = rows.some((row) => 'bz_gsm' in row || 'bt' in row);
-  const hasPlasma = rows.some((row) => 'speed' in row || 'density' in row);
+  const hasPlasma = rows.some((row) => 'speed' in row || 'density' in row || 'proton_speed' in row || 'proton_density' in row);
   if (!hasMag && !hasPlasma) {
     throw new NormalisationError('Solar-wind table has neither magnetometer nor plasma columns.');
   }

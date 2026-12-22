@@ -66,7 +66,7 @@ transform TypeScript parameter properties.
 | `/api/earth/*` | POWER proxy, GIBS tiles/domains, grounded analyst |
 | `/api/news`, `/api/space-videos`, `/api/community` | Spaceflight news, papers, CosmoVision |
 | `/api/mars`, `/api/apod`, `/api/neows`, `/api/epic`, `/api/solar-weather` | NASA data proxies with caching |
-| `/api/forge/*` | NOVA Hypothesis Forge (statistics, connectors, research) |
+| `/api/forge/*` | [NOVA Hypothesis Forge](docs/nova/FORGE_GUIDED_RESEARCH.md) (statistics, connectors, research) |
 | `/api/guardian/*` | Dependency diagnostics — see [`docs/audits/COSMORA_GUARDIAN.md`](docs/audits/COSMORA_GUARDIAN.md) |
 
 Every AI key is read server-side only. No key is ever sent to the browser, put in a

@@ -109,7 +109,7 @@ export function AnalysisPanel({
         </section>
       ) : linked.length > 0 ? (
         <section className="fr-block">
-          <Empty>The linked investigation recorded no usable series, so there is nothing to compute.</Empty>
+          <Empty>{t('hfEmptySeries')}</Empty>
         </section>
       ) : null}
 

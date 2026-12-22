@@ -220,6 +220,23 @@ export function buildResearchContext(
   };
 }
 
+// The optional provider sees the selected claim and only its linked records.
+// Keep the general project context available for local tools.
+export function assistantContext(project: ResearchProject, selected?:string|null):ResearchContext {
+  const claim=project.hypotheses.find(h=>h.id===selected)??project.hypotheses[0];
+  const linked=claim?project.evidence.filter(e=>e.hypothesisIds.includes(claim.id)):[];
+  const datasets=new Set([...(claim?.datasets??[]).map(d=>d.datasetId),...linked.map(e=>e.datasetId)]);
+  return buildResearchContext({
+    ...project,
+    hypotheses:claim?[claim]:[],
+    evidence:linked.map(e=>({...e,hypothesisIds:claim?[claim.id]:[]})),
+    datasets:project.datasets.filter(d=>datasets.has(d.datasetId)),
+    conclusions:project.conclusions.filter(c=>c.hypothesisId===claim?.id),
+    versions:[],simulations:[],questions:claim?[]:project.questions,objectives:claim?[]:project.objectives,
+    methods:[],variables:[],assumptions:[],
+  },{selectedHypothesisId:claim?.id});
+}
+
 /** Identifier sets the answer is allowed to cite. */
 export function citableIds(context: ResearchContext): { evidence: Set<string>; datasets: Set<string>; project: Set<string> } {
   return {
@@ -267,9 +284,6 @@ export function auditNumbers(answer: string, context: ResearchContext): NumberAu
   const offending: string[] = [];
   for (const token of tokens) {
     if (allowed.has(token)) continue;
-    // A trailing/leading punctuation artefact is not a fabricated quantity.
-    const normalised = token.replace(/^-/, '');
-    if (allowed.has(normalised)) continue;
     if (!offending.includes(token)) offending.push(token);
   }
   return { ok: offending.length === 0, offending, checked: tokens.length };

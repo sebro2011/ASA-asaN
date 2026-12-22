@@ -35,7 +35,7 @@ export function VersionsPanel({
         <h4>{t('frCommit')}</h4>
         <div className="fr-actions">
           <Labeled label={t('frCommitLabel')}>
-            <TextInput value={label} onChange={setLabel} placeholder="Before changing the method" />
+            <TextInput value={label} onChange={setLabel} placeholder={t('hfBeforeChange')} />
           </Labeled>
           <button
             type="button"
@@ -43,7 +43,7 @@ export function VersionsPanel({
             onClick={() => {
               commit(label);
               setLabel('');
-              setNotice('A version was saved with the current content hash. Autosave alone would not have created one.');
+              setNotice(t('hfVersionSaved'));
             }}
           >
             {t('frCommit')}
@@ -95,13 +95,12 @@ export function VersionsPanel({
               {project.datasets.map((snapshot) => (
                 <li key={snapshot.datasetId}>
                   <strong>{snapshot.title}</strong> · {snapshot.version} · <span className="fr-mono">{snapshot.payloadHash}</span> ·{' '}
-                  {snapshot.rowCount} rows
+                  {snapshot.rowCount} {t('hfRows')}
                 </li>
               ))}
             </ul>
             <p className="fr-hint">
-              These hashes are pinned to the run. This workspace does not query the source, so it cannot tell you whether the
-              dataset changed since; that check belongs to an investigation run and is reported as drift, never absorbed.
+              {t('hfPinnedHashes')}
             </p>
           </>
         )}
@@ -110,10 +109,10 @@ export function VersionsPanel({
       <section className="fr-block">
         <h4>{t('frGaps')}</h4>
         <div className="fr-chiprow">
-          <Badge tone={summary.versionCount > 0 ? 'ok' : 'warn'}>{summary.versionCount} versions</Badge>
-          <Badge tone={summary.datasetCount > 0 ? 'ok' : 'warn'}>{summary.datasetCount} dataset snapshots</Badge>
-          <Badge tone={summary.evidenceCount > 0 ? 'ok' : 'warn'}>{summary.evidenceCount} evidence records</Badge>
-          <Badge tone={summary.hypothesisCount > 0 ? 'ok' : 'warn'}>{summary.hypothesisCount} hypotheses</Badge>
+          <Badge tone={summary.versionCount > 0 ? 'ok' : 'warn'}>{summary.versionCount} {t('frVersions')}</Badge>
+          <Badge tone={summary.datasetCount > 0 ? 'ok' : 'warn'}>{summary.datasetCount} {t('frDatasetSnapshots')}</Badge>
+          <Badge tone={summary.evidenceCount > 0 ? 'ok' : 'warn'}>{summary.evidenceCount} {t('frEvidence')}</Badge>
+          <Badge tone={summary.hypothesisCount > 0 ? 'ok' : 'warn'}>{summary.hypothesisCount} {t('frHypotheses')}</Badge>
         </div>
       </section>
     </div>

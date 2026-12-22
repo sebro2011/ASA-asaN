@@ -319,7 +319,7 @@ test('a draft written just before a crash is offered, and a tampered one is refu
   };
   assert.ok(session.draft, 'an unsaved edit must leave a draft behind');
   assert.equal(storedProjects(ui.window)[0].title, 'Recovery project', 'the store still holds the saved title');
-  await ui.root.unmount();
+  await teardown();
   mountedRoots = [];
 
   // 1. A tampered draft no longer matches the stored snapshot's updatedAt, so it
@@ -340,7 +340,7 @@ test('a draft written just before a crash is offered, and a tampered one is refu
   assert.doesNotMatch(refused.text(), /Injected without consent/);
   assert.match(refused.text(), /Recovery project/);
   assert.equal(storedProjects(refused.window)[0].title, 'Recovery project');
-  await refused.root.unmount();
+  await teardown();
   mountedRoots = [];
 
   // 2. The genuine draft is offered, and stays unapplied until the user asks.

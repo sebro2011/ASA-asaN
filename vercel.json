@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": { "api/index.js": { "includeFiles": "server/forge/fonts/*.ttf" } },
   "crons": [
     { "path": "/api/news/refresh", "schedule": "0 3 * * *" },
     { "path": "/api/guardian/cron", "schedule": "0 4 * * *" }
