@@ -83,6 +83,11 @@ export function shouldShowWelcome(storage: WelcomeStorage | null = defaultStorag
   return preference.showOnStartup === true;
 }
 
+// Both the lazy-route fallback and Explore must agree on the first frame.
+export function shouldStartWelcome(): boolean {
+  return typeof window !== 'undefined' && window.location.pathname === '/' && shouldShowWelcome();
+}
+
 /** The checkbox's initial state: opt-in only, so the default is off. */
 export function initialShowOnStartup(storage: WelcomeStorage | null = defaultStorage()): boolean {
   return readWelcomePreference(storage)?.showOnStartup ?? DEFAULT_PREFERENCE.showOnStartup;

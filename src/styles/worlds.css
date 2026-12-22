@@ -90,10 +90,10 @@
   .welcome-screen__slide { flex: 1 0 200px; }
 }
 @media (max-width: 500px) {
-  .welcome-screen__alternative { flex: auto; padding: 8px 14px; min-height: 40px; margin-top: 3px; font-size: 13px; background: none; color: #dfedff; }
+  .welcome-screen__alternative { flex: auto; padding: 10px 14px; min-height: 48px; }
   .welcome-screen__slide { order: -1; flex-basis: 100%; background: #243960; }
   .welcome-screen__actions { gap: 0; }
-  .welcome-screen__preference { margin-top: 4px; padding-top: 0; justify-content: center; }
+  .welcome-screen__preference { margin-top: 14px; padding-top: 0; justify-content: center; }
   .welcome-screen__language > svg:first-child { display: none; }
 }
 @media (max-width: 1024px) {

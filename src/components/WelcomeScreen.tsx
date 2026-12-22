@@ -21,6 +21,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, ChevronDown, Sparkles, Globe2, Rocket, Orbit, Earth } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useBodyScrollLock, useFocusTrap } from '../app/hooks';
+import { WelcomeIntro } from './WelcomeIntro';
 import { CosmoraMark } from '../ui/CosmoraMark';
 import { LANGUAGES, selectLanguage } from '../ui/languages';
 import type { TabId } from '../ui/navigation';
@@ -35,20 +36,27 @@ export interface WelcomeScreenProps {
   lang: SupportedLanguage;
   /** Called once the entry transition finishes, with the current checkbox state. */
   onDismiss: (showOnStartup: boolean) => void;
+  /** Let the dashboard start work once the opening animation has cleared. */
+  onReveal?: () => void;
   reducedMotion?: boolean;
   onNavigate?: (tab: TabId) => void;
 }
 
-export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ lang, onDismiss, onNavigate, reducedMotion = false }) => {
+export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ lang, onDismiss, onReveal, onNavigate, reducedMotion = false }) => {
   const { t, i18n } = useTranslation();
   const [showOnStartup, setShowOnStartup] = useState<boolean>(() => initialShowOnStartup());
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const brandRef = useRef<HTMLDivElement>(null);
   const [departing, setDeparting] = useState(false);
   const departingRef = useRef(false);
   const destination = useRef<TabId | null>(null);
   const completedRef = useRef(false);
   const systemReducedMotion = useReducedMotion();
   const quietMotion = reducedMotion || Boolean(systemReducedMotion);
+
+  const [introDone, setIntroDone] = useState(quietMotion);
+  const introducing = !introDone && !quietMotion && !departing;
+  const finishIntro = useCallback(() => setIntroDone(true), []);
 
   const enter = useCallback(() => {
     if (departingRef.current) return;
@@ -68,34 +76,42 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ lang, onDismiss, o
   useFocusTrap(true, dialogRef);
 
   useEffect(() => {
-    // Autofocus the primary action so keyboard users land on the obvious next step.
-    document.getElementById('welcome-begin')?.focus({ preventScroll: true });
-  }, []);
+    if (!introducing) onReveal?.();
+  }, [introducing, onReveal]);
+
+  useEffect(() => {
+    if (departing) return;
+    const focusTarget = introducing ? dialogRef.current : document.getElementById('welcome-begin');
+    focusTarget?.focus({ preventScroll: true });
+  }, [departing, introducing]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (introducing && ['Enter', ' ', 'Tab'].includes(event.key)) {
+        event.preventDefault();
+        finishIntro();
+      } else if (event.key === 'Escape') {
         event.stopPropagation();
         enter();
       }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [enter]);
+  }, [enter, introducing, finishIntro]);
 
   return (
     <motion.div
       ref={dialogRef}
       tabIndex={-1}
-      className={`welcome-screen${departing ? ' is-departing' : ''}`}
+      className={`welcome-screen${introducing ? ' is-introducing' : ''}${departing ? ' is-departing' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="welcome-title"
       aria-describedby="welcome-body"
-      initial={{ opacity: 0 }}
+      initial={false}
       animate={departing ? { opacity: 0, scale: quietMotion ? 1 : 1.035 } : { opacity: 1, scale: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: departing ? (quietMotion ? 0 : 0.38) : (quietMotion ? 0 : 0.25), ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: quietMotion ? 0 : 0.38, ease: [0.16, 1, 0.3, 1] }}
       onAnimationComplete={() => {
         if (!departing || completedRef.current) return;
         completedRef.current = true;
@@ -106,9 +122,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ lang, onDismiss, o
       {/* Decorative AI illustration: the real data inside the app remains sourced. */}
       <div className="welcome-screen__art" aria-hidden="true" />
       <div className="welcome-screen__veil" aria-hidden="true" />
-      <div className="welcome-screen__shell">
+      <div className="welcome-screen__shell" inert={introducing}>
         <header className="welcome-screen__header">
-          <div className="welcome-screen__brand" data-testid="welcome-brand-lockup">
+          <div ref={brandRef} className="welcome-screen__brand" data-testid="welcome-brand-lockup">
             <CosmoraMark />
             <div>
               <p className="welcome-screen__brand-name">{t('welcomeEyebrow')}</p>
@@ -165,6 +181,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ lang, onDismiss, o
           <div className="welcome-screen__footer-meta"><span>{t('welcomeArtwork')}</span><span>{APP_VERSION_LABEL}</span></div>
         </footer>
       </div>
+      {introducing && <WelcomeIntro destination={brandRef} onFinish={finishIntro} />}
     </motion.div>
   );
 };
