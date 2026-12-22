@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import express from 'express';
-import { createSpaceNewsRouter, parseArxivFeed, parseRssFeed, stripHtml } from '../server/spaceNews.ts';
+import { createSpaceNewsRouter, parseArxivFeed, parseRssFeed, searchNovaEvidence, stripHtml } from '../server/spaceNews.ts';
 
 const realFetch = globalThis.fetch;
 // Both Guardian news names: the canonical one and its deprecated alias must be
@@ -569,4 +569,50 @@ test('with no snapshot and every provider failing, the feed still refuses to inv
   }, async (get) => {
     assert.equal((await get('/?topic=all&limit=5')).status, 502);
   });
+});
+
+
+test('NOVA research reuses configured news sources and arXiv as bounded, citation-ready excerpts', async () => {
+  const before = Object.fromEntries(KEYS.map((name) => [name, process.env[name]]));
+  process.env.GNEWS_API_KEY = FAKE.GNEWS_API_KEY;
+  process.env.NEWSAPI_KEY = FAKE.NEWSAPI_KEY;
+  process.env.GUARDIAN_NEWS_API_KEY = FAKE.GUARDIAN_NEWS_API_KEY;
+  const calls = [];
+  globalThis.fetch = async (input, options = {}) => {
+    const url = String(input);
+    calls.push({ url, options });
+    if (url.includes('spaceflightnewsapi.net')) return json({ results: [{ title: 'Moon mission update', summary: 'The lunar mission reports new findings.', url: 'https://spaceflight.example/moon', news_site: 'Spaceflight', published_at: '2026-12-20T00:00:00Z' }] });
+    if (url.includes('gnews.io')) return json({ articles: [{ title: 'Moon science report', description: 'New observations of the Moon.', url: 'https://science.example/moon', source: { name: 'Science Daily' }, publishedAt: '2026-12-19T00:00:00Z' }] });
+    if (url.includes('newsapi.org')) return json({ articles: [{ title: 'Moon research story', description: 'A lunar research summary.', url: 'https://news.example/moon', source: { name: 'News Source' }, publishedAt: '2026-12-18T00:00:00Z' }] });
+    if (url.includes('content.guardianapis.com')) return json({ response: { results: [{ webTitle: 'Moon in science', webUrl: 'https://guardian.example/moon', sectionName: 'Science', webPublicationDate: '2026-12-17T00:00:00Z', fields: { trailText: 'A Guardian excerpt about the Moon.' } }] } });
+    if (url.includes('export.arxiv.org')) return new Response('<feed><entry><id>https://arxiv.org/abs/2612.12345</id><title>Moon surface study</title><summary>New lunar measurements.</summary><published>2026-12-16T00:00:00Z</published></entry></feed>', { status: 200 });
+    if (url.includes('nasa.gov/feed') || url.includes('esa.int/rssfeed')) return new Response('<rss><channel><item><title>Moon observation</title><link>https://agency.example/moon</link><description>New Moon data.</description><pubDate>2026-12-15T00:00:00Z</pubDate></item></channel></rss>', { status: 200 });
+    throw new Error(`Unexpected test request to ${url}`);
+  };
+  try {
+    const result = await searchNovaEvidence('Moon', 3);
+    assert.equal(result.cached, false);
+    const firstCallCount = calls.length;
+    const cached = await searchNovaEvidence('Moon', 3);
+    assert.equal(cached.cached, true);
+    assert.equal(calls.length, firstCallCount, 'the bounded search cache prevents repeated provider-quota use');
+    assert.ok(result.items.length > 0);
+    assert.ok(result.papers.length > 0);
+    assert.ok(result.items.every((item) => item.url.startsWith('https://') && item.summary.length <= 600));
+    assert.ok(result.papers.every((paper) => paper.url.startsWith('https://')));
+    assert.ok(calls.some((call) => call.url.includes('gnews.io')));
+    assert.ok(calls.some((call) => call.url.includes('newsapi.org')));
+    assert.ok(calls.some((call) => call.url.includes('content.guardianapis.com')));
+    assert.ok(calls.some((call) => call.url.includes('export.arxiv.org')));
+    assert.ok(!JSON.stringify(result).includes(FAKE.GNEWS_API_KEY));
+    assert.ok(!JSON.stringify(result).includes(FAKE.NEWSAPI_KEY));
+    assert.ok(!JSON.stringify(result).includes(FAKE.GUARDIAN_NEWS_API_KEY));
+  } finally {
+    globalThis.fetch = realFetch;
+    for (const name of KEYS) {
+      const value = before[name];
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
 });

@@ -233,6 +233,7 @@ export default function ChatSurface() {
   const [sending, setSending] = useState(false);
   const [streamingText, setStreamingText] = useState('');
   const [includeSavedSources, setIncludeSavedSources] = useState(false);
+  const [useLiveResearch, setUseLiveResearch] = useState(true);
   const [nasaQuery, setNasaQuery] = useState('');
   const [filter, setFilter] = useState('');
   const [showArchived, setShowArchived] = useState(false);
@@ -418,6 +419,7 @@ export default function ChatSurface() {
           accessToken,
           evidence,
           nasaQuery: nasaTerms,
+          researchQuery: useLiveResearch ? query : '',
           provider,
           thinking: level,
           signal: controller.signal,
@@ -465,7 +467,13 @@ export default function ChatSurface() {
           const science = search?.science;
           const scienceKey = science ? ({ fresh: 'wsNasaFresh', cached: 'wsNasaCached', stale: 'wsNasaStale', empty: 'wsNasaEmpty', unavailable: 'wsNasaUnavailable' } as const)[science.status] : null;
           const scienceNote = scienceKey ? [t('wsNasaScienceStatus'), t(scienceKey), science?.retrievedAt || ''].filter(Boolean).join(' · ') : '';
-          const bodyParts = [withSearchResults, searchNote, scienceNote, cachedNasaCitations, offlineNote].filter(Boolean);
+          const research = result.reply.research;
+          const researchNote = research ? [
+            t('wsNovaResearchStatus'),
+            t(({ fresh: 'wsNovaResearchFresh', cached: 'wsNovaResearchCached', empty: 'wsNovaResearchEmpty', unavailable: 'wsNovaResearchUnavailable' } as const)[research.status]),
+            research.retrievedAt || '',
+          ].filter(Boolean).join(' · ') : '';
+          const bodyParts = [withSearchResults, searchNote, scienceNote, researchNote, cachedNasaCitations, offlineNote].filter(Boolean);
           const saved = await thread.append({
             role: 'assistant',
             content: bodyParts.join(`${String.fromCharCode(10)}${String.fromCharCode(10)}`),
@@ -507,7 +515,7 @@ export default function ChatSurface() {
         setSending(false);
       }
     },
-    [client, deviceOnly, i18n, locale, provider, t, thread, conversations, retrieveEvidence],
+    [client, deviceOnly, i18n, locale, provider, t, thread, conversations, retrieveEvidence, useLiveResearch],
   );
 
   const send = useCallback(
@@ -558,7 +566,7 @@ export default function ChatSurface() {
       setNasaQuery('');
       await requestReply(history, targetId, level, text, useSavedSources, nasaQuery.trim());
     },
-    [draft, sending, thinking, unavailable, conversationId, conversations, thread, requestReply, includeSavedSources, nasaQuery],
+    [draft, sending, thinking, unavailable, conversationId, conversations, thread, requestReply, includeSavedSources, nasaQuery, useLiveResearch],
   );
 
   /**
@@ -585,7 +593,7 @@ export default function ChatSurface() {
     const nasaTerms = nasaQuery.trim();
     setNasaQuery('');
     await requestReply(history, conversationId, thinking, lastUser.content, includeSavedSources, nasaTerms);
-  }, [sending, conversationId, thread, requestReply, thinking, includeSavedSources, nasaQuery]);
+  }, [sending, conversationId, thread, requestReply, thinking, includeSavedSources, nasaQuery, useLiveResearch]);
 
   const stop = useCallback(() => {
     abortRef.current?.abort();
@@ -1253,6 +1261,14 @@ export default function ChatSurface() {
             placeholder={t('wsChatComposerPlaceholder')}
             className="nova-chat-composer__input"
           />
+          {!deviceOnly && <div className="mt-2">
+            <label className="nova-composer__tool">
+              <input type="checkbox" id="nova-chat-live-research" checked={useLiveResearch}
+                onChange={event => setUseLiveResearch(event.target.checked)} disabled={sending} />
+              <span>{t('wsNovaResearchToggle')}</span>
+            </label>
+            <p className="mt-1 text-[11px] leading-relaxed text-ws-text-3">{t('wsNovaResearchPrivacy')}</p>
+          </div>}
           {!deviceOnly && <details className="nova-chat-references">
             <summary>{t('wsNasaSearchLabel')}</summary>
             <label htmlFor="nova-nasa-search">{t('wsNasaSearchHint')}</label>

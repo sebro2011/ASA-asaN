@@ -29,7 +29,7 @@ export interface ChatFallbackHop {
 
 export interface ChatCitation {
   id: string;
-  source: 'device-library' | 'private-library' | 'nasa-reference' | 'nasa-live' | 'nasa-science-live';
+  source: 'device-library' | 'private-library' | 'nasa-reference' | 'nasa-live' | 'nasa-science-live' | 'research-live';
   title: string;
   url?: string;
   reviewedAt?: string;
@@ -51,6 +51,7 @@ export interface ChatReply {
   /** Citations are derived from the bounded evidence sent with this request. */
   sources: ChatCitation[];
   nasaSearch?: { status: 'fresh' | 'cached' | 'stale' | 'empty' | 'unavailable'; retrievedAt?: string; science?: { status: 'fresh' | 'cached' | 'stale' | 'empty' | 'unavailable'; retrievedAt?: string } };
+  research?: { status: 'fresh' | 'cached' | 'empty' | 'unavailable'; retrievedAt?: string; sources: string[]; newsCount: number; papersCount: number };
 }
 
 export type ChatErrorCode =
@@ -205,6 +206,7 @@ export interface SendChatOptions {
   signal?: AbortSignal;
   onDelta?: (text: string) => void;
   nasaQuery?: string;
+  researchQuery?: string;
 }
 
 function isSafeBearerToken(value: unknown): value is string {
@@ -223,6 +225,7 @@ export async function sendChat({
   signal,
   onDelta,
   nasaQuery = '',
+  researchQuery = '',
 }: SendChatOptions): Promise<ChatResult> {
   let response: Response;
   try {
@@ -235,7 +238,7 @@ export async function sendChat({
     response = await fetch('/api/nova/chat', {
       method: 'POST',
       headers,
-      body: JSON.stringify({ messages, lang, provider, thinking, ...(evidence.length ? { evidence } : {}), ...(nasaQuery.trim() ? { nasaQuery: nasaQuery.trim() } : {}) }),
+      body: JSON.stringify({ messages, lang, provider, thinking, ...(evidence.length ? { evidence } : {}), ...(nasaQuery.trim() ? { nasaQuery: nasaQuery.trim() } : {}), ...(researchQuery.trim() ? { researchQuery: researchQuery.trim().slice(0, 120) } : {}) }),
       signal,
     });
   } catch {
@@ -314,6 +317,7 @@ export async function sendChat({
       fallbackChain: normaliseFallbackChain(body.fallbackChain),
       sources: normaliseCitations(body.sources),
       ...(normaliseNasaSearch(body.nasaSearch) ? { nasaSearch: normaliseNasaSearch(body.nasaSearch) } : {}),
+      ...(normaliseResearch(body.research) ? { research: normaliseResearch(body.research) } : {}),
     },
   };
 }
@@ -330,13 +334,33 @@ function normaliseNasaSearch(value: unknown): ChatReply['nasaSearch'] | undefine
   return { status: item.status, ...(typeof item.retrievedAt === 'string' && validNasaTimestamp(item.retrievedAt) ? { retrievedAt: item.retrievedAt } : {}), ...(science ? { science } : {}) };
 }
 
+function normaliseResearch(value: unknown): ChatReply['research'] | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const item = value as Record<string, unknown>;
+  if (item.status !== 'fresh' && item.status !== 'cached' && item.status !== 'empty' && item.status !== 'unavailable') return undefined;
+  return {
+    status: item.status,
+    ...(typeof item.retrievedAt === 'string' && validNasaTimestamp(item.retrievedAt) ? { retrievedAt: item.retrievedAt } : {}),
+    sources: Array.isArray(item.sources) ? item.sources.filter((source): source is string => typeof source === 'string' && /^[a-z-]{1,40}$/.test(source)).slice(0, 4) : [],
+    newsCount: Number.isSafeInteger(item.newsCount) ? Math.max(0, Math.min(3, Number(item.newsCount))) : 0,
+    papersCount: Number.isSafeInteger(item.papersCount) ? Math.max(0, Math.min(2, Number(item.papersCount))) : 0,
+  };
+}
+
 function normaliseCitations(value: unknown): ChatCitation[] {
   if (!Array.isArray(value)) return [];
   return value
     .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
     .flatMap((item): ChatCitation[] => {
       if (typeof item.id !== 'string' || typeof item.title !== 'string') return [];
-      if (item.source !== 'device-library' && item.source !== 'private-library' && item.source !== 'nasa-reference' && item.source !== 'nasa-live' && item.source !== 'nasa-science-live') return [];
+      if (item.source !== 'device-library' && item.source !== 'private-library' && item.source !== 'nasa-reference' && item.source !== 'nasa-live' && item.source !== 'nasa-science-live' && item.source !== 'research-live') return [];
+      if (item.source === 'research-live') {
+        let url: URL;
+        try { url = new URL(String(item.url || '')); } catch { return []; }
+        if (url.protocol !== 'https:' || url.username || url.password || url.href.length > 500
+          || typeof item.retrievedAt !== 'string' || !validNasaTimestamp(item.retrievedAt)) return [];
+        return [{ id: item.id.slice(0, 128), source: 'research-live', title: item.title.slice(0, 160), url: url.href, retrievedAt: item.retrievedAt, createdAt: typeof item.createdAt === 'string' && validNasaTimestamp(item.createdAt) ? item.createdAt : null }];
+      }
       if (item.source === 'nasa-live' || item.source === 'nasa-science-live') {
         const validUrl = typeof item.url === 'string' && (item.source === 'nasa-live' ? /^https:\/\/images\.nasa\.gov\/details\/[A-Za-z0-9._-]{1,120}$/.test(item.url) : /^https:\/\/science\.nasa\.gov\/[A-Za-z0-9/_%-]+$/.test(item.url));
         if (typeof item.url !== 'string' || !validUrl
