@@ -20,6 +20,7 @@
  *   - every string is trimmed, HTML-stripped and length-capped before it leaves
  *     the server, so an upstream article cannot inject markup into the UI.
  */
+import { createHash } from 'node:crypto';
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { authorizeCron } from './guardian/security';
 
@@ -627,6 +628,38 @@ async function aggregateNews(topic: NewsTopic, query: string, limit: number): Pr
       count: result.items.length,
     }));
   return { items, sources };
+}
+
+/**
+ * Compact, citation-ready astronomy evidence for NOVA. Reuses the same
+ * configured news providers as `/api/news` and the arXiv adapter; keys remain
+ * in this server module and never enter chat prompts or browser responses.
+ */
+const NOVA_EVIDENCE_CACHE_TTL_MS = 3 * 60_000;
+const NOVA_EVIDENCE_CACHE_MAX = 100;
+const novaEvidenceCache = new Map<string, { expiresAt: number; value: { items: NewsItem[]; papers: PaperItem[]; retrievedAt: string } }>();
+
+export async function searchNovaEvidence(query: string, limit = 3) {
+  const cleanQuery = parseQuery(query);
+  if (cleanQuery === null || !cleanQuery) return { items: [], papers: [], retrievedAt: new Date().toISOString(), cached: false };
+  const boundedLimit = Math.max(1, Math.min(3, Number.isInteger(limit) ? limit : 3));
+  const cacheKey = createHash('sha256').update(`${cleanQuery.toLowerCase()}|${boundedLimit}`).digest('hex');
+  const now = Date.now();
+  const hit = novaEvidenceCache.get(cacheKey);
+  if (hit && hit.expiresAt > now) return { ...hit.value, cached: true };
+  if (hit) novaEvidenceCache.delete(cacheKey);
+  const [news, papers] = await Promise.allSettled([
+    aggregateNews('all', cleanQuery, boundedLimit),
+    fetchArxiv(cleanQuery, Math.min(2, boundedLimit)),
+  ]);
+  const value = {
+    items: news.status === 'fulfilled' ? news.value.items.slice(0, boundedLimit) : [],
+    papers: papers.status === 'fulfilled' ? papers.value.slice(0, 2) : [],
+    retrievedAt: new Date().toISOString(),
+  };
+  if (novaEvidenceCache.size >= NOVA_EVIDENCE_CACHE_MAX) novaEvidenceCache.delete(novaEvidenceCache.keys().next().value!);
+  novaEvidenceCache.set(cacheKey, { expiresAt: now + NOVA_EVIDENCE_CACHE_TTL_MS, value });
+  return { ...value, cached: false };
 }
 
 /* ------------------------------------------------------- daily snapshots */

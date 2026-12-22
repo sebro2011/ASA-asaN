@@ -1183,7 +1183,7 @@ test('optional NASA search sends only explicitly entered terms and shows dated r
     } } });
     const { client } = createFakeClient({ conversations: [conversation('c1', 'Thread')] });
     const app = await mountChat({ client, path: '/chat/c1' });
-    assert.match(app.text(), /Only these terms are sent to NASA Images and NASA Science/);
+    assert.match(app.text(), /This separate search sends only these terms to NASA Images and NASA Science/);
     await typeInto(app.act, document.querySelector('#nova-nasa-search'), 'moon');
     await typeInto(app.act, document.querySelector('#nova-chat-composer'), 'Private question about a moon image');
     await submit(app.act, document.querySelector('form'));
@@ -1193,6 +1193,34 @@ test('optional NASA search sends only explicitly entered terms and shows dated r
     assert.match(app.text(), /older cached result/i); assert.match(app.text(), /not necessarily used/);
     assert.match(app.text(), /2020-05-01/); assert.match(app.text(), /2026-12-02T12:00:00.000Z/);
     assert.ok(document.querySelector('a[href="https://images.nasa.gov/details/PIA12345"]'));
+    await app.unmount();
+  } finally { dom.window.close(); }
+});
+
+test('live research uses only the latest bounded question and can be disabled', async () => {
+  const dom = installDom();
+  try {
+    window.localStorage.setItem('nova_motion', 'reduced');
+    const fetches = stubFetch({ chatResponse: { body: { text: 'A grounded response [Source 1].', provider: 'Google Gemini', model: 'flash', sources: [{ id: 'research_test', source: 'research-live', title: 'Lunar science — arXiv', url: 'https://arxiv.org/abs/2601.12345', retrievedAt: '2026-12-21T12:00:00.000Z', createdAt: '2026-12-20T00:00:00.000Z' }], research: { status: 'cached', retrievedAt: '2026-12-21T12:00:00.000Z', sources: ['space-science'], newsCount: 1, papersCount: 1 } } } });
+    const { client } = createFakeClient({ conversations: [conversation('c1', 'Thread')] });
+    const app = await mountChat({ client, path: '/chat/c1' });
+    assert.match(app.text(), /NASA, space-news and arXiv/);
+    assert.match(app.text(), /only your latest question/);
+    const latest = `Which moon mission returned new samples? ${'details '.repeat(20)}`;
+    await typeInto(app.act, document.querySelector('#nova-chat-composer'), latest);
+    await submit(app.act, document.querySelector('form'));
+    const first = fetches.filter((call) => call.url.includes('/api/nova/chat')).at(-1);
+    assert.equal(first.body.researchQuery, latest.trim().slice(0, 120).trimEnd());
+    assert.ok(first.body.researchQuery.length <= 120);
+    assert.equal(first.body.messages.at(-1).content, latest.trim());
+    assert.ok(document.querySelector('a[href="https://arxiv.org/abs/2601.12345"]'));
+    assert.match(app.text(), /Relevant source excerpts retrieved from cache/);
+
+    await app.act(() => document.querySelector('#nova-chat-live-research').click());
+    await typeInto(app.act, document.querySelector('#nova-chat-composer'), 'A private follow-up question');
+    await submit(app.act, document.querySelector('form'));
+    const second = fetches.filter((call) => call.url.includes('/api/nova/chat')).at(-1);
+    assert.equal(Object.hasOwn(second.body, 'researchQuery'), false);
     await app.unmount();
   } finally { dom.window.close(); }
 });
