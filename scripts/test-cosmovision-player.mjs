@@ -640,4 +640,21 @@ test('switching videos destroys the old player instead of leaking it', async () 
   }
 });
 
+test('native mode releases autoplay and exposes retry and external links outside the iframe', async () => {
+  resetCalls();
+  const view = await mount();
+  try {
+    await act(async () => findButton('Use YouTube controls').click());
+    assert.equal(calls.destroyedInstances, 1);
+    const frame = view.host.querySelector('.cv-native iframe');
+    assert.ok(frame.src.includes('youtube-nocookie.com/embed/' + video.id));
+    assert.equal(frame.getAttribute('referrerpolicy'), 'strict-origin-when-cross-origin');
+    assert.equal(view.host.querySelector('.cv-surface,.cv-bottom,.cv-state'), null);
+    assert.equal(view.host.querySelector('.cv-native-tools a').href, 'https://www.youtube.com/watch?v=' + video.id);
+    await act(async () => findButton('Try player again').click());
+    await waitFor(() => view.host.querySelector('.cv-bottom'));
+    assert.equal(view.host.querySelectorAll('iframe').length, 1);
+  } finally { await view.unmount(); }
+});
+
 test.after(() => { dom.window.close(); });

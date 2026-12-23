@@ -2,6 +2,8 @@
 import type { EarthIntelligenceStrings } from '../earthIntelligence';
 
 export const earthIntelligenceEn: EarthIntelligenceStrings = {
+  earthModeV3: 'Cosmora AI v3',
+  earthGuideV3Step: 'Compare one-month-ahead AI estimates with NASA POWER data for three Sri Lankan cities.',
   earthGuideTitle: 'Understand our changing Earth',
   earthGuideIntro: 'Choose a place, then explore satellite images or compare its climate history. Start with a question below.',
   earthGuideCurrentPlace: 'Selected place',

@@ -71,6 +71,7 @@ export const spaceShortsTa = {
     cvShareCopied: 'காணொளி இணைப்பு நகலெடுக்கப்பட்டது.',
     cvShareUnavailable: 'இங்கு பகிர்வு கிடைக்கவில்லை. Watch on YouTube இணைப்பிலிருந்து முகவரியை நகலெடுக்கவும்.',
     cvKeyboardHint: 'Space இயக்கு · J/L ±15s · ←/→ ±5s · M ஒலிமுடக்கம் · F முழுத்திரை',
+    cvNative: 'YouTube கட்டுப்பாடுகளைப் பயன்படுத்து',
     cvPlayer: 'காணொளி இயக்கி',
     cvPlaying: 'இயங்குகிறது',
     cvPaused: 'இடைநிறுத்தப்பட்டது',

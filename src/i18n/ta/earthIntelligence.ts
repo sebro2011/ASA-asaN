@@ -9,6 +9,8 @@
 import type { EarthIntelligenceStrings } from '../earthIntelligence';
 
 export const earthIntelligenceTa: EarthIntelligenceStrings = {
+  earthModeV3: 'Cosmora AI v3',
+  earthGuideV3Step: 'இலங்கையின் மூன்று நகரங்களுக்கான ஒரு மாத முன்னறிவிப்பை NASA POWER தரவுடன் ஒப்பிடுக.',
   earthGuideTitle: 'மாறும் பூமியைப் புரிந்துகொள்வோம்',
   earthGuideIntro: 'ஓர் இடத்தைத் தேர்ந்து செயற்கைக்கோள் படங்களைப் பாருங்கள் அல்லது அதன் காலநிலை வரலாற்றை ஆராயுங்கள். கீழே தொடங்குங்கள்.',
   earthGuideCurrentPlace: 'தேர்ந்தெடுத்த இடம்',

@@ -71,6 +71,7 @@ export const spaceShortsSi = {
     cvShareCopied: 'වීඩියෝ සබැඳිය පිටපත් කර ඇත.',
     cvShareUnavailable: 'මෙහි බෙදාගැනීම නොමැත. Watch on YouTube සබැඳියෙන් ලිපිනය පිටපත් කරන්න.',
     cvKeyboardHint: 'Space වාදනය · J/L ±15s · ←/→ ±5s · M නිහඬ · F සම්පූර්ණ තිරය',
+    cvNative: 'YouTube පාලක භාවිත කරන්න',
     cvPlayer: 'වීඩියෝ වාදකය',
     cvPlaying: 'වාදනය වෙමින්',
     cvPaused: 'විරාමිත',

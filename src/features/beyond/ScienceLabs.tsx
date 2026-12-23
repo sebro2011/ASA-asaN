@@ -26,6 +26,7 @@ const Scientist = lazyWithRetry(() => import('./Scientist'));
 const Mars = lazyWithRetry(() => import('./Mars'));
 const Community = lazyWithRetry(() => import('./ResearchCommunity'));
 const Weather = lazyWithRetry(() => import('../../components/SolarWeather.jsx'));
+const GravityLab = lazyWithRetry(() => import('./GravityLab'));
 const More = lazyWithRetry(() => import('./MoreLabs'));
 
 const labs = [
@@ -34,6 +35,7 @@ const labs = [
   ['telescope', 'Telescope', 'Virtual Telescope · survey atlas', Scope],
   ['nova', 'NOVA Scientist', 'Local analysis & research', BrainCircuit],
   ['mars', 'Mars Colony', 'Colony builder · survival model', Blocks],
+  ['gravity', 'Gravity Lab', 'Compare a jump on Earth and another world'],
   ['time', 'Cosmic Time Machine', 'Expansion history'],
   ['galaxy', 'Galaxy Explorer', 'Mass & rotation'],
   ['planet', 'Exoplanet Creator', 'Surface gravity & radiation'],
@@ -54,6 +56,11 @@ export default function ScienceLabs({ lang }: { lang: AppLanguage }) {
     [result, save] = useState<Result>(),
     [base, update] = useState(landing);
   const [id, name, description] = item;
+  const [search, setSearch] = useState('');
+  const tr = (en: string, si: string, ta: string) => lang === 'si' ? si : lang === 'ta' ? ta : en;
+  const labTitle = (slug: string, title: string) => slug === 'gravity' ? tr(title, 'ගුරුත්ව පරීක්ෂණය', 'ஈர்ப்பு ஆய்வகம்') : title;
+  const choices = labs.filter(([slug, title, hint]) =>
+    [title, hint, labTitle(slug, title)].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const { theme: workspaceTheme, setPreference, reducedMotion } = useTheme();
   // Match the dark Explore shell on first visit. Respect explicit workspace choices.
   const [inherit, follow] = useState(() => {
@@ -80,6 +87,7 @@ export default function ScienceLabs({ lang }: { lang: AppLanguage }) {
   useEffect(() => {
     function change() {
       select(current());
+      setSearch('');
       heading.current?.focus({ preventScroll: true });
       window.scrollTo({ top: 0, behavior: reducedMotion ? 'instant' : 'smooth' });
     }
@@ -118,7 +126,7 @@ export default function ScienceLabs({ lang }: { lang: AppLanguage }) {
           )}
           <label className="bx-picker">
             <LayoutGrid size={17} />
-            All labs
+            {tr('All labs','සියලු විද්‍යාගාර','அனைத்து ஆய்வகங்கள்')}
             <select
               aria-label="All science labs"
               value={id}
@@ -128,7 +136,7 @@ export default function ScienceLabs({ lang }: { lang: AppLanguage }) {
             >
               {labs.map(([slug, title]) => (
                 <option key={slug} value={slug}>
-                  {title}
+                  {labTitle(slug, title)}
                 </option>
               ))}
             </select>
@@ -136,9 +144,9 @@ export default function ScienceLabs({ lang }: { lang: AppLanguage }) {
         </nav>
         <div className="bx-heading">
           <h1 tabIndex={-1} ref={heading}>
-            {name}
+            {labTitle(id, name)}
           </h1>
-          <p>{description}</p>
+          <p>{id === 'gravity' ? tr(description, 'පෘථිවියේ සහ වෙනත් ලෝකයක පිම්මක් සසඳන්න', 'பூமியிலும் மற்றொரு உலகிலும் குதிப்பதை ஒப்பிடுக') : description}</p>
         </div>
       </header>
       <Suspense fallback={<p role="status">Opening {name}…</p>}>
@@ -159,6 +167,8 @@ export default function ScienceLabs({ lang }: { lang: AppLanguage }) {
               webgl={device.supportsWebGL2}
               dpr={device.qualityProfile.dpr[1]}
             />
+          ) : id === 'gravity' ? (
+            <GravityLab lang={lang} />
           ) : id === 'community' ? (
             <Community lang={lang} result={result} />
           ) : id === 'weather' ? (
@@ -168,10 +178,16 @@ export default function ScienceLabs({ lang }: { lang: AppLanguage }) {
           )}
         </div>
       </Suspense>
+      <div className="bx mt-7">
+        <label>{tr('Find an experiment','පරීක්ෂණයක් සොයන්න','சோதனையைத் தேடு')}
+          <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder={tr('Search all labs','සියලු විද්‍යාගාරවල සොයන්න','ஆய்வகங்களில் தேடுக')}/>
+        </label>
+        {!choices.length && <p role="status">{tr('No matching labs.','ගැළපෙන විද්‍යාගාර නැහැ.','பொருந்தும் ஆய்வகங்கள் இல்லை.')}</p>}
+      </div>
       <nav aria-label="Experiment directory" className="bx bx-directory">
-        {labs.slice(5).map(([slug, title]) => (
+        {choices.map(([slug, title, hint]) => (
           <a key={slug} href={'#' + slug} aria-current={id === slug ? 'page' : undefined}>
-            {title} <ArrowUpRight size={15} aria-hidden="true" />
+            <span>{labTitle(slug, title)}<small className="block">{hint}</small></span> <ArrowUpRight size={15} aria-hidden="true" />
           </a>
         ))}
       </nav>
