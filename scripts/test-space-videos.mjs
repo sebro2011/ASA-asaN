@@ -145,7 +145,7 @@ test('YouTube integration validates videos, uses verified IDs, honors queries, a
     assert.equal(response.status, 200);
     assert.equal(body.source, 'youtube');
     assert.ok(body.nextPageToken?.startsWith('y.'), 'live token must be wrapped separately from curated offsets');
-    assert.deepEqual(body.items.map((item) => item.id), ['abcdefghijk', 'TseGuyuVWKM'], 'preserve relevance order, not NASA-first order');
+    assert.deepEqual(body.items.map((item) => item.id), ['abcdefghijk', 'TseGuyuVWKM'], 'equal publish dates keep upstream order, not NASA-first order');
     assert.equal(body.items[0].officialAgency, false, 'a channel name is not proof of an official account');
     assert.equal(body.items[1].officialAgency, true);
     assert.equal(body.items[1].title, 'NASA Mars & exploration');
@@ -160,7 +160,7 @@ test('YouTube integration validates videos, uses verified IDs, honors queries, a
     assert.equal(calls[0].testHeaders['x-goog-api-key'], 'server-secret-test');
     assert.equal(calls[1].testHeaders['x-goog-api-key'], 'server-secret-test');
     assert.equal(calls[0].searchParams.get('q'), 'mars astronomy');
-    assert.equal(calls[0].searchParams.get('maxResults'), '30');
+    assert.equal(calls[0].searchParams.get('maxResults'), '50');
     assert.equal(calls[0].searchParams.get('videoDuration'), 'short');
     assert.equal(calls[0].searchParams.get('videoEmbeddable'), 'true');
     assert.equal(calls[1].searchParams.get('id'), 'abcdefghijk,TseGuyuVWKM,ABCDEFGHIJK,XYZxyz12345,LIVElive123,LONGvideo12,CATcat12345');
@@ -217,11 +217,27 @@ test('live metadata rejects unavailable videos without asserting official Shorts
     }
     const search = calls[0].searchParams;
     assert.equal(search.get('type'), 'video');
-    assert.equal(search.get('order'), 'relevance');
+    assert.equal(search.get('order'), 'date');
     assert.equal(search.get('videoSyndicated'), 'true');
     assert.equal(search.get('safeSearch'), 'moderate');
     assert.equal(search.has('channelId'), false);
     assert.equal(calls[1].searchParams.get('part'), 'snippet,contentDetails,status');
+  });
+});
+
+test('live results are listed newest first by the publish date shown on each card', async () => {
+  const dated = [
+    ['OLDERold123', '2024-04-19T15:12:13Z'], ['NEWESTnew12', '2026-12-22T09:55:42Z'],
+    ['NODATEnod12', undefined], ['MIDDLEmid12', '2026-08-07T14:50:52Z']
+  ];
+  const upstream = (url) => new URL(url).pathname.endsWith('/search')
+    ? json({ items: dated.map(([id]) => ({ id: { videoId: id } })) })
+    : json({ items: dated.map(([id, publishedAt]) => video(id, { ...snippet('Our galaxy and its stars', 'Astronomy channel', 'UC-other'), publishedAt })) });
+  await withServer({ key: 'unit-test-only', upstream }, async (get) => {
+    for (const query of ['?mode=videos', '?mode=shorts', '?mode=videos&category=universe']) {
+      const body = await (await get(query)).json();
+      assert.deepEqual(body.items.map((item) => item.id), ['NEWESTnew12', 'MIDDLEmid12', 'OLDERold123', 'NODATEnod12'], query);
+    }
   });
 });
 

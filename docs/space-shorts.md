@@ -118,9 +118,15 @@ does not answer, the button simply stops claiming a state.
   page may still have a next page.
 - Live results use YouTube Data API `search.list` followed by `videos.list` for
   actual metadata and embed status. The key is sent in the server request's
-  `x-goog-api-key` header, not in its URL. Searches cover all channels and retain
-  YouTube's relevance order rather than prioritizing NASA. A channel is **not**
-  treated as an official agency merely because its name says NASA. Continuation
+  `x-goog-api-key` header, not in its URL. Searches cover all channels without
+  prioritizing NASA and list the newest videos first: they request
+  `order=date` with 50 results per page (the maximum, at the same quota cost) and
+  sort each page by publish date. The All tab re-sorts the merged YouTube and
+  community entries the same way after each page; the Community tab keeps its own
+  newest/oldest choice, by submission date. The starter collection has no publish
+  dates, so it keeps its hand-picked order. Date order surfaces brand-new uploads
+  with little track record, so the relevance filter matters more. A channel is
+  **not** treated as an official agency merely because its name says NASA. Continuation
   tokens from YouTube are wrapped separately from `c_` starter offsets and
   decoded only on the server; previously issued raw tokens remain accepted.
 - YouTube's `videoDuration=short` means less than four minutes; it does **not**
@@ -183,7 +189,8 @@ Retry is deliberately limited to the first page — a later page carries a
 continuation token, and replaying it could duplicate or skip results.
 
 `npm run test:cosmovision` drives the player against a stubbed YouTube IFrame
-API in jsdom: it checks the call each control makes, that Picture-in-Picture and
+API in jsdom: it checks the newest-first order of the All tab across pages, the
+call each control makes, that Picture-in-Picture and
 audio-track controls do not exist, that captions disappear when the player does
 not implement them, keyboard handling, the auto-hide rules, the close/share
 paths, the error-and-retry state, and label parity across English, Sinhala and

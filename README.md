@@ -125,9 +125,11 @@ the same material as reference context. Its own weights remain unchanged.
 
 ## CosmoVision, AR and Earth Lab
 
-- `/cosmovision?view=shorts` starts with six [NASA clips](docs/SCIENCE_MEDIA.md).
-  Press Play, choose a thumbnail or swipe horizontally. Clips load on demand.
-  YouTube availability and embed restrictions still apply to the external feed.
+- `/cosmovision?view=shorts` lists the newest videos first, followed by six
+  packaged [NASA clips](docs/SCIENCE_MEDIA.md); a `?clip=` link opens with its
+  clip on top. Press Play, choose a thumbnail or swipe horizontally. Clips load
+  on demand. YouTube availability and embed restrictions still apply to the
+  external feed.
 - `/explore/ar?model=jwst` opens the spacecraft viewer. Use HTTPS and a compatible
   phone for AR. The QR code encodes a catalog URL locally. Camera permission
   is requested by the device when launching AR. The 3D view works separately.

@@ -2,11 +2,12 @@ import { Router } from 'express';
 import { getCuratedPage, matchesQuery } from './spaceVideoCatalog';
 import { isAstronomyRelated } from './astronomyRelevance';
 import { NASA_CHANNELS, NASA_MAIN_CHANNEL } from './channelIds';
+import { newestFirst } from '../src/features/space-shorts/newestFirst';
 import type { SpaceVideo, SpaceVideoCategory, SpaceVideoFailure, SpaceVideoMode, SpaceVideoResponse } from '../src/features/space-shorts/types';
 
 /** Channel identity is established by exact IDs, never a display name. */
 // Search across YouTube rather than privileging one agency. Category phrases
-// anchor discovery in astronomy while preserving YouTube's relevance order.
+// anchor discovery in astronomy; results are requested newest first.
 const CATEGORIES: Record<SpaceVideoCategory, string> = {
   all: 'astronomy',
   missions: 'astronomy mission',
@@ -161,7 +162,9 @@ export async function verifyCommunityYouTube(id: string): Promise<Pick<SpaceVide
 
 async function searchYouTube(mode: SpaceVideoMode, category: SpaceVideoCategory, query: string, token: string, key: string, scope: 'all' | 'nasa'): Promise<SpaceVideoResponse> {
   const search = new URLSearchParams({
-    part: 'snippet', type: 'video', maxResults: '30', order: 'relevance',
+    // Date order brings in many untested uploads that the relevance filter
+    // drops, so ask for the largest page (it costs the same quota).
+    part: 'snippet', type: 'video', maxResults: '50', order: 'date',
     q: `${query} ${CATEGORIES[category]}`.trim(), videoEmbeddable: 'true',
     videoSyndicated: 'true', safeSearch: 'moderate',
     videoDuration: mode === 'shorts' ? 'short' : 'any'
@@ -209,8 +212,8 @@ async function searchYouTube(mode: SpaceVideoMode, category: SpaceVideoCategory,
     };
     return isAstronomyRelated(video) && matchesQuery(video, query) ? [video] : [];
   });
-  // Keep YouTube's relevance order: an agency badge is not a ranking signal.
-  return { items, nextPageToken, source: 'youtube' };
+  // Sort on the publish date the card shows; an agency badge is not a ranking signal.
+  return { items: newestFirst(items), nextPageToken, source: 'youtube' };
 }
 
 /** Each server process gets a bounded cache, in-flight deduplication and small

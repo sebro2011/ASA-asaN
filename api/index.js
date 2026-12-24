@@ -4659,6 +4659,12 @@ function isAstronomyRelated(video) {
   return TITLE_CONTEXT.test(title) && (DESCRIPTION_SUBJECT.test(description) || SOUTH_ASIAN_SUBJECT.test(description));
 }
 
+// src/features/space-shorts/newestFirst.ts
+var publishedTime = (video) => Date.parse(video.publishedAt ?? "") || 0;
+function newestFirst(videos) {
+  return [...videos].sort((a, b) => publishedTime(b) - publishedTime(a));
+}
+
 // server/spaceVideos.ts
 var CATEGORIES = {
   all: "astronomy",
@@ -4770,10 +4776,12 @@ async function verifyCommunityYouTube(id) {
 }
 async function searchYouTube(mode, category, query, token, key2, scope) {
   const search = new URLSearchParams({
+    // Date order brings in many untested uploads that the relevance filter
+    // drops, so ask for the largest page (it costs the same quota).
     part: "snippet",
     type: "video",
-    maxResults: "30",
-    order: "relevance",
+    maxResults: "50",
+    order: "date",
     q: `${query} ${CATEGORIES[category]}`.trim(),
     videoEmbeddable: "true",
     videoSyndicated: "true",
@@ -4817,7 +4825,7 @@ async function searchYouTube(mode, category, query, token, key2, scope) {
     };
     return isAstronomyRelated(video) && matchesQuery(video, query) ? [video] : [];
   });
-  return { items, nextPageToken, source: "youtube" };
+  return { items: newestFirst(items), nextPageToken, source: "youtube" };
 }
 function createSpaceVideosRouter() {
   const router = Router2();
@@ -23421,7 +23429,7 @@ var package_default = {
     "test:space-build-security": "node --test scripts/test-space-build-security.mjs",
     "test:space-news": "node --import tsx --test --test-force-exit scripts/test-space-news.mjs",
     "test:space-videos": "node --import tsx --test scripts/test-space-videos.mjs",
-    "test:cosmovision": "node --import tsx --test --test-force-exit scripts/test-cosmovision-player.mjs",
+    "test:cosmovision": "node --import tsx --test --test-force-exit scripts/test-cosmovision-player.mjs scripts/test-cosmovision-order.mjs",
     "test:resilience": "node --import tsx --test --test-force-exit scripts/test-home-resilience.mjs",
     "test:charts": "node --import tsx --test --test-force-exit scripts/test-chart-contracts.mjs",
     "test:design": "node --import tsx --test --test-force-exit scripts/test-design-tokens.mjs && node --import tsx --test --test-force-exit scripts/test-liquid-glass.mjs && node --import tsx --test --test-force-exit scripts/test-phase3-ui.mjs",
