@@ -165,7 +165,7 @@ class LocalQueryBuilder {
   private wantMaybeSingle = false;
   private wantCount = false;
 
-  constructor(storage: StorageBackend, table: string) {
+  constructor(storage: StorageBackend, table: string, private readonly communityUser?: string) {
     this.storage = storage;
     this.table = table;
   }
@@ -304,7 +304,17 @@ class LocalQueryBuilder {
   }
 
   private execute(): { data: unknown; error: { message: string; code?: string } | null; count: number | null } {
-    const rows = readTable(this.storage, this.table);
+    let rows = readTable(this.storage, this.table);
+    // The device adapter has no database defaults or RLS. Keep each local
+    // account's observations separate and recover the original unowned rows
+    // under the default workspace. No local status is sent to a remote API.
+    const user = this.communityUser;
+    const ownerKey = this.table === 'community_groups' ? 'owner_id'
+      : ['community_posts', 'community_comments'].includes(this.table) ? 'author_id' : 'user_id';
+    if (user) {
+      rows = rows.map(row => ({ ...row, [ownerKey]: row[ownerKey] ?? 'local-workspace-user', status: row.status ?? 'local' }));
+      this.filters.push(row => row[ownerKey] === user);
+    }
     const ts = nowIso();
     let result: Row[] = [];
 
@@ -326,6 +336,7 @@ class LocalQueryBuilder {
         created_at: item.created_at ?? ts,
         updated_at: item.updated_at ?? ts,
         ...item,
+        ...(user ? { [ownerKey]: user, status: 'local' } : {}),
       }));
       writeTable(this.storage, this.table, [...rows, ...inserted]);
       return this.shape(inserted, this.wantCount ? inserted.length : null);
@@ -378,6 +389,12 @@ class LocalQueryBuilder {
       }
     }
     writeTable(this.storage, this.table, kept);
+    if (user && this.table === 'community_posts') {
+      const removed = new Set(result.map(row => row.id));
+      for (const table of ['community_comments', 'community_likes']) {
+        writeTable(this.storage, table, readTable(this.storage, table).filter(row => !removed.has(row.post_id)));
+      }
+    }
     return this.shape(result, this.wantCount ? result.length : null);
   }
 
@@ -732,9 +749,11 @@ export function createLocalSupabaseClient(storage: StorageBackend = defaultBacke
   };
 
   const client = {
+    localOnly: true,
     auth,
     from(table: string) {
-      return new LocalQueryBuilder(storage, table);
+      const user = table.startsWith('community_') ? ensureDefaultSession().user.id : undefined;
+      return new LocalQueryBuilder(storage, table, user);
     },
     rpc,
     storage: storageApi,

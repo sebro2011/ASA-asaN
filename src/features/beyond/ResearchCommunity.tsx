@@ -35,8 +35,7 @@ export default function ResearchCommunity({ lang, result }: { lang: AppLanguage;
             </button>
           </div>
           <small>
-            Review before publishing. The community form requires account access and a configured service.
-            Nothing is posted automatically.
+            Review the draft before saving it in this browser. Copy your post to share it elsewhere.
           </small>
         </Panel>
       </div>

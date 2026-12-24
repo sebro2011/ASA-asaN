@@ -1,3 +1,4 @@
+import { deviceCopy, isDeviceCommunity } from './deviceCommunity';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SupportedLanguage } from '../i18n/translations';
@@ -12,7 +13,8 @@ type Profile = { display_name: string; status: 'pending' | 'approved' | 'rejecte
 type Report = { id: string; reason: string; reported_body: string };
 
 export function CommunityProfile({ client, userId, lang, onSaved }: { client: SupabaseClient; userId: string; lang: SupportedLanguage; onSaved: () => void }) {
-  const t = labels[lang] || labels.en;
+  const local = isDeviceCommunity(client);
+  const t = { ...(labels[lang] || labels.en), ...(local ? deviceCopy(lang).profile : {}) };
   const [profile, setProfile] = useState<Profile | null>(null);
   const [name, setName] = useState('');
   const [loaded, setLoaded] = useState(false);
@@ -37,7 +39,7 @@ export function CommunityProfile({ client, userId, lang, onSaved }: { client: Su
       else { setProfile({ display_name: name.trim(), status: 'pending' }); setMessage(t.saved); onSaved(); }
     } catch { setMessage(t.error); } finally { setBusy(false); }
   };
-  return <section className="surface space-y-3 p-5"><h2 className="font-medium">{t.profile}</h2><p className="text-sm text-ink-2">{t.notice}</p>{profile && <p className="text-xs text-ink-3">{t[profile.status]}</p>}<form onSubmit={submit} className="space-y-2"><label htmlFor="community-name" className="block text-sm">{t.name}</label><input id="community-name" className="w-full rounded-xl border border-white/15 bg-black/25 px-3 py-2 text-sm text-ink" minLength={2} maxLength={40} required value={name} onChange={e => setName(e.target.value)} /><button className={button} disabled={!loaded || busy || name.trim().length < 2}>{t.save}</button></form>{message && <p role="status" className="text-sm">{message}</p>}</section>;
+  return <section className="surface space-y-3 p-5"><h2 className="font-medium">{t.profile}</h2><p className="text-sm text-ink-2">{t.notice}</p>{!local && profile && <p className="text-xs text-ink-3">{t[profile.status]}</p>}<form onSubmit={submit} className="space-y-2"><label htmlFor="community-name" className="block text-sm">{t.name}</label><input id="community-name" className="w-full rounded-xl border border-white/15 bg-black/25 px-3 py-2 text-sm text-ink" minLength={2} maxLength={40} required value={name} onChange={e => setName(e.target.value)} /><button className={button} disabled={!loaded || busy || name.trim().length < 2}>{t.save}</button></form>{message && <p role="status" className="text-sm">{message}</p>}</section>;
 }
 
 export function CommunityReports({ client, lang, onResolved }: { client: SupabaseClient; lang: SupportedLanguage; onResolved: () => void }) {

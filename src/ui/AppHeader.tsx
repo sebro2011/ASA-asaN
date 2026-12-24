@@ -19,6 +19,7 @@ import {
   Check,
   Globe2,
   Menu,
+  Newspaper,
   Search,
   Sparkles,
   X,
@@ -30,6 +31,7 @@ import type { SupportedLanguage } from '../i18n/translations';
 import { NAV_ENTRIES, NAV_GROUPS, type TabId } from './navigation';
 import { cx } from './primitives';
 import { useBodyScrollLock, useEscape, useFocusTrap, useMediaQuery } from '../app/hooks';
+import UpdateViewer, { updatesLabel } from './UpdateViewer';
 import { CosmoraMark } from './CosmoraMark';
 import AmbientSoundscapeControl from '../components/AmbientSoundscapeControl';
 import { LANGUAGES, selectLanguage } from './languages';
@@ -87,6 +89,7 @@ export default function AppHeader({
   const { t, i18n } = useTranslation();
   const [openGroup, setOpenGroup] = useState<string | null>(null);
   const [langOpen, setLangOpen] = useState(false);
+  const [updatesOpen, setUpdatesOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const desktop = useMediaQuery('(min-width: 1024px)');
   useEffect(() => {
@@ -239,6 +242,10 @@ export default function AppHeader({
         <div className="cosmora-actions">
           {dataStatus ? <div className="cosmora-status">{dataStatus}</div> : null}
 
+          <button type="button" aria-haspopup="dialog" title={updatesLabel[lang]} aria-label={updatesLabel[lang]}
+            onClick={() => setUpdatesOpen(true)} className="cosmora-updates-button shrink-0 rounded-lg border border-line bg-surface/60 text-ink-2 hover:text-ink">
+            <Newspaper size={17}/>
+          </button>
           <AmbientSoundscapeControl lang={lang} />
           {/* Language ------------------------------------------------------ */}
           <div className="relative">
@@ -313,6 +320,7 @@ export default function AppHeader({
         </div>
       </header>
 
+      {updatesOpen && <UpdateViewer lang={lang} close={() => setUpdatesOpen(false)} />}
       {/* Mobile sheet ----------------------------------------------------- */}
       <AnimatePresence>
         {mobileOpen ? (
@@ -369,6 +377,11 @@ export default function AppHeader({
                 <Search className="h-4 w-4 text-ink-3" strokeWidth={1.7} />
               </button>
 
+              <button type="button" aria-haspopup="dialog"
+                onClick={() => { setMobileOpen(false); setUpdatesOpen(true); }}
+                className="mt-2 flex w-full items-center justify-between rounded-xl border border-line bg-surface/70 px-3.5 py-3 text-left text-sm text-ink">
+                {updatesLabel[lang]} <Newspaper size={16}/>
+              </button>
               {NAV_GROUPS.map((group) => (
                 <div key={group.id} className="mt-5">
                   <p className="eyebrow mb-2">{group.labels[lang] || group.labels.en}</p>
