@@ -5,8 +5,8 @@ export type CommunityFeedPost = {
   created_at: string;
 };
 
-export type CommunityFeedComment = { post_id: string };
-export type CommunityFeedScope = 'all' | 'mine';
+export type CommunityFeedComment = { post_id: string; body?: string };
+export type CommunityFeedScope = 'all' | 'mine' | 'bookmarks';
 export type CommunityFeedSort = 'latest' | 'discussed';
 
 /**
@@ -16,9 +16,10 @@ export type CommunityFeedSort = 'latest' | 'discussed';
 export function selectCommunityFeed<T extends CommunityFeedPost>(
   posts: T[],
   comments: CommunityFeedComment[],
-  options: { query: string; scope: CommunityFeedScope; sort: CommunityFeedSort; userId: string | null }
+  options: { query: string; scope: CommunityFeedScope; sort: CommunityFeedSort; userId: string | null; bookmarks?: string[]; names?: Record<string, string> }
 ): T[] {
   const query = options.query.trim().toLocaleLowerCase();
+  const matchingReplies = new Set(query ? comments.filter(c => c.body?.toLocaleLowerCase().includes(query)).map(c => c.post_id) : []);
   const commentCounts = new Map<string, number>();
   for (const comment of comments) commentCounts.set(comment.post_id, (commentCounts.get(comment.post_id) || 0) + 1);
 
@@ -29,7 +30,10 @@ export function selectCommunityFeed<T extends CommunityFeedPost>(
 
   return posts
     .filter((post) => (options.scope !== 'mine' || (!!options.userId && post.author_id === options.userId))
-      && (!query || post.body.toLocaleLowerCase().includes(query)))
+      && (options.scope !== 'bookmarks' || options.bookmarks?.includes(post.id))
+      && (!query || post.body.toLocaleLowerCase().includes(query)
+        || options.names?.[post.author_id]?.toLocaleLowerCase().includes(query)
+        || matchingReplies.has(post.id)))
     .sort((left, right) => {
       if (options.sort === 'discussed') {
         const byDiscussion = (commentCounts.get(right.id) || 0) - (commentCounts.get(left.id) || 0);

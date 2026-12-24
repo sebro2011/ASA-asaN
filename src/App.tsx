@@ -23,6 +23,8 @@ import RequireAuth from './auth/RequireAuth';
 import NotFound from './workspace/NotFound';
 import type { TabId } from './ui/navigation';
 import { NovaMark } from './app/Brand';
+import { WelcomeIntro } from './components/WelcomeIntro';
+import { shouldStartWelcome } from './lib/welcome';
 import { PosterEarth } from './components/hero/PosterEarth';
 import ErrorBoundary from './ui/ErrorBoundary';
 import SurfaceErrorFallback from './ui/SurfaceErrorFallback';
@@ -70,6 +72,9 @@ const MODULE_SURFACES: Partial<Record<AppRoute['name'], LazyExoticComponent<() =
 function ExploreLoading({ tab }: { tab: TabId }) {
   const { t } = useTranslation();
   const showHeroPoster = tab === 'home';
+  if (showHeroPoster && shouldStartWelcome()) {
+    return <div role="status" aria-label={t('loadingExplore')}><WelcomeIntro /></div>;
+  }
   return (
     <div
       className="relative grid min-h-dvh place-items-center overflow-hidden"

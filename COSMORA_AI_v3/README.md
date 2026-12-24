@@ -7,7 +7,42 @@ split-conformal prediction intervals (coverage measured on the sealed tail, not
 guaranteed — see `docs/DEFECT_REPORT.md` D13) and statistical model comparison with a
 multiple-comparison correction.
 
-Nothing in v1.0/v2.0 is modified. v3 lives entirely in this directory.
+## Earth Intelligence Lab
+
+Open `/explore/earth#cosmora-v3` to compare one-month-ahead estimates for
+Colombo, Kandy and Jaffna in the browser. Choose temperature (°C) or the
+monthly average precipitation rate (mm/day). Drag the timeline to inspect a
+month or download all 60 replay months as CSV. **Use latest data** requests
+recent NASA POWER values for the selected city. The target month follows the
+last complete input month, which can lag the calendar. Missing months stop
+inference. An unavailable request leaves the historical comparison intact.
+
+The web export trains GRU, LSTM and MLP with seed 7 and averages their
+predictions. It fits the scaler and networks on pre-2020 rows. Each estimate
+uses 12 consecutive feature rows derived from the preceding 23 months.
+Recurrent context crosses the test boundary using earlier observations.
+The older study runs several seeds and pads the first test sequences.
+Its published metrics are separate from this browser experiment.
+
+**The seasonal mean had lower mean absolute error than this ensemble for all
+six city and variable pairs in 2020–2024.** Both errors are shown in the
+viewer. This is an educational model. Use official sources for weather alerts.
+
+The `data/web` files are separate monthly downloads from NASA POWER with
+request metadata and retrieval times. The older research cache is unchanged.
+Each city bundle records its source URL and cache file SHA-256. To reproduce
+the browser export from the repository root, use Python 3.12, NumPy 2.3.5
+and pandas 2.2.3 (the versions used for this export).
+
+```sh
+OPENBLAS_NUM_THREADS=1 python COSMORA_AI_v3/scripts/export_web.py
+npm run test:v4
+```
+
+Pass `--cache <empty-directory>` to fetch new POWER records into a separate
+directory. Rerunning the exporter replaces the web bundles. The test compares
+all 360 TypeScript predictions against the Python outputs in the bundles
+within 0.00001 of the relevant unit.
 
 ## Why a separate package rather than one notebook
 

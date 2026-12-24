@@ -5,6 +5,8 @@ import { JSDOM } from 'jsdom';
 test('welcome dialog has one clear entry action, keyboard dismissal, language selection and direct destinations', async () => {
   const dom = new JSDOM('<!doctype html><html><body><button id="previous">Previous</button><div id="root"></div></body></html>', { url: 'http://localhost/' });
   for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'Element', 'Node', 'Event', 'CustomEvent', 'localStorage', 'getComputedStyle']) Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true, writable: true });
+  // Let React bind the standard animationend event in jsdom, as in Chromium.
+  window.AnimationEvent ??= window.Event;
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
   globalThis.requestAnimationFrame = cb => setTimeout(() => cb(performance.now()), 0);
   globalThis.cancelAnimationFrame = id => clearTimeout(id);
@@ -37,7 +39,8 @@ test('welcome dialog has one clear entry action, keyboard dismissal, language se
   try {
     let enter = await mount();
     assert.equal(document.body.style.overflow, 'hidden');
-    assert.equal(document.activeElement, enter);
+    assert.equal(document.activeElement.id, enter.id);
+    assert.equal(!!document.querySelector('.welcome-intro'), false, 'reduced motion skips the opening flight');
     assert.equal(enter.tagName, 'BUTTON');
     assert.equal(document.querySelectorAll('.welcome-screen__actions button').length, 1);
     assert.equal(document.querySelector('[role="slider"]'), null);
@@ -69,8 +72,39 @@ test('welcome dialog has one clear entry action, keyboard dismissal, language se
     assert.deepEqual(dismissals, [true, false, false]);
     await unmount();
 
-    // With motion enabled, reveal the page only after the departure animation.
+    // Both the tap and keyboard shortcuts finish only the intro, without navigating.
+    for (const skip of ['tap', 'Enter', 'Tab']) {
+      enter = await mount(false);
+      const intro = document.querySelector('.welcome-intro');
+      assert.equal(intro.getAttribute('aria-hidden'), 'true');
+      assert.equal(document.activeElement.className, 'welcome-screen is-introducing');
+      assert.equal(document.querySelector('.welcome-screen__shell').hasAttribute('inert'), true);
+      await act(async () => {
+        if (skip === 'tap') intro.click();
+        else document.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: skip, bubbles: true }));
+      });
+      assert.equal(!!document.querySelector('.welcome-intro'), false);
+      assert.equal(document.querySelector('.welcome-screen__shell').hasAttribute('inert'), false);
+      assert.equal(document.activeElement.id, enter.id);
+      assert.deepEqual(dismissals, [true, false, false]);
+      await unmount();
+    }
+
+    // Only the planet's landing should transfer focus to the welcome action.
     enter = await mount(false);
+    const planet = document.querySelector('.welcome-intro__planet');
+    const finish = name => act(async () => {
+      const event = new dom.window.Event('animationend', { bubbles: true });
+      Object.defineProperty(event, 'animationName', { value: name });
+      planet.dispatchEvent(event);
+    });
+    await finish('welcome-dissolve');
+    assert.ok(document.querySelector('.welcome-intro'));
+    await finish('welcome-flight');
+    assert.equal(!!document.querySelector('.welcome-intro'), false);
+    assert.equal(document.activeElement.id, enter.id);
+
+    // With motion enabled, reveal the page only after the departure animation.
     await act(async () => enter.click());
     assert.deepEqual(dismissals, [true, false, false]);
     assert.ok(document.querySelector('.welcome-screen.is-departing'));

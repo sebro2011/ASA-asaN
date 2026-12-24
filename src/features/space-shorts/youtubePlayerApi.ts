@@ -39,6 +39,7 @@ export interface YouTubePlayerInstance {
   loadModule?: (module: string) => void;
   unloadModule?: (module: string) => void;
   /** `getOptions('captions')` is the only way to learn the real caption state. */
+  getOption?: (module: string, option: string) => unknown;
   getOptions?: (module: string) => unknown;
 }
 
@@ -72,16 +73,17 @@ export function loadPlayerApi(): Promise<YouTubeApi> {
       if (settled) return;
       settled = true;
       clearTimeout(timeout);
+      if (window.onYouTubeIframeAPIReady === onReady) window.onYouTubeIframeAPIReady = previous;
       if (error || !window.YT?.Player) {
         script?.remove();
         reject(error || new Error('YouTube player unavailable'));
       } else resolve(window.YT);
     };
     const timeout = window.setTimeout(() => finish(new Error('YouTube player timed out')), 12000);
-    window.onYouTubeIframeAPIReady = () => {
-      previous?.();
-      finish();
+    const onReady = () => {
+      try { previous?.(); } finally { finish(); }
     };
+    window.onYouTubeIframeAPIReady = onReady;
     if (!script) {
       script = document.createElement('script');
       script.src = 'https://www.youtube.com/iframe_api';

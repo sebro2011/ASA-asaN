@@ -1,3 +1,6 @@
+import { Bookmark, Copy, NotebookPen } from 'lucide-react';
+import { clearUnsavedDraft, registerUnsavedDraft } from '../lib/pwaUpdate';
+import { deviceCopy, isDeviceCommunity } from './deviceCommunity';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useAuth } from '../auth/AuthProvider';
@@ -22,9 +25,12 @@ const field = 'w-full rounded-xl border border-white/15 bg-black/25 px-4 py-3 te
 const button = 'rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-sm text-ink hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400 disabled:opacity-50';
 
 export default function CommunityPage({ lang, initialDraft = '' }: { lang: SupportedLanguage; initialDraft?: string }) {
-  const t = copy[lang] || copy.en;
+
   const auth = useAuth();
   const [client, setClient] = useState<SupabaseClient | null>(null);
+  const local = isDeviceCommunity(client);
+  const labels = deviceCopy(lang);
+  const t = { ...(copy[lang] || copy.en), ...(local ? labels.feed : {}), search: labels.search };
   const [posts, setPosts] = useState<Post[]>([]);
   const [comments, setComments] = useState<Comment[]>([]);
   const [likes, setLikes] = useState<string[]>([]);
@@ -44,6 +50,25 @@ export default function CommunityPage({ lang, initialDraft = '' }: { lang: Suppo
   const [commentDraft, setCommentDraft] = useState<Record<string, string>>({});
   const [reporting, setReporting] = useState<string | null>(null);
   const [reason, setReason] = useState('');
+  const key = 'cosmora:community:bookmarks:' + (auth.user?.id || 'guest');
+  const [bookmarks, setBookmarks] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const ids: unknown = JSON.parse(localStorage.getItem(key) || '[]');
+      setBookmarks(Array.isArray(ids) ? ids.filter(id => typeof id === 'string') : []);
+    } catch { setBookmarks([]); }
+  }, [key]);
+  function toggleBookmark(id: string) {
+    const next = bookmarks.includes(id) ? bookmarks.filter(item => item !== id) : [...bookmarks, id];
+    try { localStorage.setItem(key, JSON.stringify(next)); setBookmarks(next); }
+    catch { setMessage(t.error); }
+  }
+  const hasDraft = Boolean(body.trim() || editing || reason.trim() || Object.values(commentDraft).some(v => v.trim()));
+  useEffect(() => {
+    if (!hasDraft) return;
+    registerUnsavedDraft('community-post');
+    return () => clearUnsavedDraft('community-post');
+  }, [hasDraft]);
   const [showAuth, setShowAuth] = useState(false);
 
   useEffect(() => { let alive = true; void getCloudClient().then(c => { if (alive) { setClient(c); if (!c) { setLoading(false); setUnavailable(true); } } }).catch(() => { if (alive) { setLoading(false); setUnavailable(true); } }); return () => { alive = false; }; }, []);
@@ -61,17 +86,17 @@ export default function CommunityPage({ lang, initialDraft = '' }: { lang: Suppo
         rows.length ? client.from('community_profiles').select('user_id,display_name,status').in('user_id', [...new Set(rows.map(p => p.author_id))]) : Promise.resolve({ data: [], error: null }),
       ]);
       if (cr.error || lr.error || pr.error) { setUnavailable(true); setLoading(false); return; }
-      setNames(Object.fromEntries((pr.data || []).filter(p => p.status === 'approved').map(p => [p.user_id, p.display_name])));
+      setNames(Object.fromEntries((pr.data || []).filter(p => p.status === 'approved' || (local && p.status === 'local')).map(p => [p.user_id, p.display_name])));
       setPosts(rows); setComments((cr.data || []) as Comment[]); setLikes((lr.data || []).map((l: { post_id: string }) => l.post_id)); setLoading(false);
-      if (auth.user) { const q = await client.rpc('community_review_queue'); setQueue(q.error ? null : q.data as QueueItem[]); } else setQueue(null);
+      if (!local && auth.user) { const q = await client.rpc('community_review_queue'); setQueue(q.error ? null : q.data as QueueItem[]); } else setQueue(null);
     } catch {
       setUnavailable(true);
       setLoading(false);
     }
-  }, [client, auth.user?.id, limit]);
+  }, [client, auth.user?.id, limit, local]);
   useEffect(() => { void refresh(); }, [refresh]);
-  useEffect(() => { if (!auth.user?.id) setFeedScope('all'); }, [auth.user?.id]);
-  const visiblePosts = selectCommunityFeed(posts, comments, { query: search, scope: feedScope, sort: feedSort, userId: auth.user?.id || null });
+  useEffect(() => { if (!auth.user?.id && feedScope === 'mine') setFeedScope('all'); }, [auth.user?.id, feedScope]);
+  const visiblePosts = selectCommunityFeed(posts, comments, { query: search, bookmarks, names, scope: feedScope, sort: feedSort, userId: auth.user?.id || null });
   const commentsByPost = new Map<string, Comment[]>();
   for (const comment of comments) {
     const postComments = commentsByPost.get(comment.post_id) || [];
@@ -89,32 +114,47 @@ export default function CommunityPage({ lang, initialDraft = '' }: { lang: Suppo
   return <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
     <section aria-label={t.write} aria-busy={loading} className="min-w-0 space-y-4">
       <div className="surface p-5 sm:p-6"><p className="text-sm leading-relaxed text-ink-2">{t.intro}</p>
-        {auth.user ? <form onSubmit={sendPost} className="mt-4 space-y-3"><label htmlFor="community-post" className="block text-sm font-medium">{t.write}</label><textarea id="community-post" className={field} value={body} onChange={e => setBody(e.target.value)} maxLength={2000} rows={4} required /><p className="text-right text-xs text-ink-3">{body.length}/2000 {t.characters}</p><button className={button} disabled={busy || !body.trim()}>{t.publish}</button></form> : <><button className={`${button} mt-4`} onClick={() => setShowAuth(!showAuth)}>{t.sign}</button>{showAuth && <div className="mt-4"><AuthPanel onAuthenticated={() => setShowAuth(false)} /></div>}</>}
+        {auth.user ? <form onSubmit={sendPost} className="mt-4 space-y-3"><label htmlFor="community-post" className="block text-sm font-medium">{t.write}</label><textarea id="community-post" className={field} value={body} onChange={e => setBody(e.target.value)} maxLength={2000} rows={4} required />
+          {!body && <button type="button" className="inline-flex items-center gap-2 text-sm text-sky-200"
+            onClick={() => { setBody(labels.prompt); document.getElementById('community-post')?.focus(); }}>
+            <NotebookPen size={15}/>{labels.template}
+          </button>}
+          <p className="text-right text-xs text-ink-3">{body.length}/2000 {t.characters}</p><button className={button} disabled={busy || !body.trim()}>{t.publish}</button></form> : <><button className={`${button} mt-4`} onClick={() => setShowAuth(!showAuth)}>{t.sign}</button>{showAuth && <div className="mt-4"><AuthPanel onAuthenticated={() => setShowAuth(false)} /></div>}</>}
       </div>
       {client && <ScienceGroups client={client} userId={auth.user?.id || null} lang={lang} onChanged={() => void refresh()} />}
       {message && <p role="status" className="surface p-4 text-sm">{message}</p>}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center" aria-busy={loading}>
-        <label className="block min-w-0 flex-1"><span className="sr-only">{t.search}</span><input className={field} value={search} onChange={e => setSearch(e.target.value)} placeholder={t.search} /></label>
+      <div className="surface flex flex-wrap items-center gap-3 p-4" aria-busy={loading}>
+        <label className="block w-full"><span className="sr-only">{t.search}</span><input className={field} value={search} onChange={e => setSearch(e.target.value)} placeholder={t.search} /></label>
         <div className="flex flex-wrap gap-2" role="group" aria-label={t.feedFilters}>
           <button type="button" className={`${button} ${feedScope === 'all' ? 'border-sky-300/40 bg-sky-400/15 text-sky-100' : ''}`} aria-pressed={feedScope === 'all'} onClick={() => setFeedScope('all')}>{t.allPosts}</button>
           {auth.user && <button type="button" className={`${button} ${feedScope === 'mine' ? 'border-sky-300/40 bg-sky-400/15 text-sky-100' : ''}`} aria-pressed={feedScope === 'mine'} onClick={() => setFeedScope('mine')}>{t.myPosts}</button>}
+          <button type="button" className={button} aria-pressed={feedScope === 'bookmarks'} onClick={() => setFeedScope('bookmarks')}>{labels.bookmarks}</button>
         </div>
-        <label className="flex items-center gap-2"><span className="sr-only">{t.sortPosts}</span><select className={`${field} w-full sm:w-auto`} value={feedSort} onChange={e => setFeedSort(e.target.value as CommunityFeedSort)}><option value="latest">{t.latest}</option><option value="discussed">{t.mostCommented}</option></select></label>
+        <label className="flex min-w-0 items-center gap-2"><span className="sr-only">{t.sortPosts}</span><select className={`${field} w-full sm:w-auto`} value={feedSort} onChange={e => setFeedSort(e.target.value as CommunityFeedSort)}><option value="latest">{t.latest}</option><option value="discussed">{t.mostCommented}</option></select></label>
         <button type="button" className={button} disabled={loading} onClick={() => void refresh()}>{t.refreshFeed}</button>
       </div>
       {posts.length === 0 && <p className="surface p-6 text-sm text-ink-2">{t.empty}</p>}
       {posts.length > 0 && visiblePosts.length === 0 && <div className="surface flex flex-wrap items-center justify-between gap-3 p-5 text-sm text-ink-2"><p>{t.noMatches}</p><button type="button" className={button} onClick={() => { setSearch(''); setFeedScope('all'); }}>{t.clearFilters}</button></div>}
-      {visiblePosts.map(p => <article key={p.id} className="surface space-y-4 p-5 sm:p-6">
-        <header className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-3"><span>{p.author_id === auth.user?.id ? t.you : names[p.author_id] || t.member}</span><time dateTime={p.created_at}>{new Date(p.created_at).toLocaleDateString(lang)}</time></header>
-        {p.status !== 'approved' && <p className="text-xs text-amber-300">{p.status === 'pending' ? t.pending : t.rejected}</p>}
+      {visiblePosts.map(p => <article key={p.id} className="surface min-w-0 space-y-4 p-5 sm:p-6">
+        <header className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-3"><span>{names[p.author_id] || (p.author_id === auth.user?.id ? t.you : t.member)}</span><time dateTime={p.created_at}>{new Date(p.created_at).toLocaleDateString(lang)}</time></header>
+        {p.status !== 'approved' && !(local && p.status === 'local') && <p className="text-xs text-amber-300">{p.status === 'pending' ? t.pending : t.rejected}</p>}
         {editing === p.id ? <form onSubmit={e => { e.preventDefault(); if (!client || !draft.trim()) return; void action(async () => { const r = await client.from('community_posts').update({ body: draft.trim() }).eq('id', p.id); if (!r.error) setEditing(null); return r; }, t.saved); }} className="space-y-2"><label className="sr-only" htmlFor={`edit-${p.id}`}>{t.edit}</label><textarea id={`edit-${p.id}`} className={field} value={draft} onChange={e => setDraft(e.target.value)} maxLength={2000} required /><p className="text-right text-xs text-ink-3">{draft.length}/2000 {t.characters}</p><button className={button} disabled={busy || !draft.trim()}>{t.save}</button> <button type="button" className={button} onClick={() => setEditing(null)}>{t.cancel}</button></form> : <p className="whitespace-pre-wrap break-words text-sm leading-7">{p.body}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={button + ' inline-flex items-center gap-2'} aria-pressed={bookmarks.includes(p.id)} onClick={() => toggleBookmark(p.id)}>
+            <Bookmark size={15} fill={bookmarks.includes(p.id) ? 'currentColor' : 'none'}/>{bookmarks.includes(p.id) ? labels.unmark : labels.bookmark}
+          </button>
+          <button type="button" className={button + ' inline-flex items-center gap-2'} onClick={async () => {
+            try { await navigator.clipboard.writeText(p.body); setMessage(labels.copied); }
+            catch { setMessage(t.error); }
+          }}><Copy size={15}/>{labels.copy}</button>
+        </div>
         {auth.user && <div className="flex flex-wrap gap-2">{p.author_id === auth.user.id ? <><button className={button} onClick={() => { setEditing(p.id); setDraft(p.body); }}>{t.edit}</button><button className={button} disabled={busy} onClick={() => { if (client && window.confirm(t.confirm)) void action(() => client.from('community_posts').delete().eq('id', p.id)); }}>{t.remove}</button></> : p.status === 'approved' && <><button className={button} disabled={busy} aria-pressed={likes.includes(p.id)} onClick={() => { if (!client) return; void action(() => likes.includes(p.id) ? client.from('community_likes').delete().eq('post_id', p.id) : client.from('community_likes').insert({ post_id: p.id })); }}>{likes.includes(p.id) ? t.unlike : t.like}</button><button className={button} onClick={() => { setReporting(p.id); setReason(''); }}>{t.report}</button></>}</div>}
         {reporting === p.id && <form className="space-y-2" onSubmit={e => { e.preventDefault(); if (!client) return; void action(async () => { const r = await client.from('community_reports').insert({ post_id: p.id, reason: reason.trim() }); if (!r.error) setReporting(null); return r; }, t.reported); }}><label htmlFor={`report-${p.id}`} className="block text-sm">{t.reason}</label><textarea id={`report-${p.id}`} className={field} minLength={5} maxLength={500} required value={reason} onChange={e => setReason(e.target.value)} /><button className={button} disabled={busy}>{t.submit}</button> <button type="button" className={button} onClick={() => setReporting(null)}>{t.cancel}</button></form>}
         <div className="space-y-3 border-t border-white/10 pt-4"><h3 className="text-sm font-medium">{t.comments} <span className="text-ink-3">({(commentsByPost.get(p.id) || []).length})</span></h3>{(commentsByPost.get(p.id) || []).map(c => <p key={c.id} className="rounded-xl bg-white/5 p-3 text-sm whitespace-pre-wrap break-words">{c.body} {c.status === 'pending' && <span className="text-xs text-amber-300">· {t.pending}</span>}</p>)}
-        {auth.user && p.status === 'approved' && <form className="space-y-2" onSubmit={e => { e.preventDefault(); const value = (commentDraft[p.id] || '').trim(); if (!client || !value) return; void action(async () => { const r = await client.from('community_comments').insert({ post_id: p.id, body: value }); if (!r.error) setCommentDraft(old => ({ ...old, [p.id]: '' })); return r; }, t.saved); }}><label className="sr-only" htmlFor={`comment-${p.id}`}>{t.comment}</label><textarea id={`comment-${p.id}`} className={field} maxLength={1000} required placeholder={t.comment} value={commentDraft[p.id] || ''} onChange={e => setCommentDraft(old => ({ ...old, [p.id]: e.target.value }))} /><p className="text-right text-xs text-ink-3">{(commentDraft[p.id] || '').length}/1000 {t.characters}</p><button className={button} disabled={busy || !(commentDraft[p.id] || '').trim()}>{t.send}</button></form>}</div>
+        {auth.user && (p.status === 'approved' || (local && p.status === 'local')) && <form className="space-y-2" onSubmit={e => { e.preventDefault(); const value = (commentDraft[p.id] || '').trim(); if (!client || !value) return; void action(async () => { const r = await client.from('community_comments').insert({ post_id: p.id, body: value }); if (!r.error) setCommentDraft(old => ({ ...old, [p.id]: '' })); return r; }, t.saved); }}><label className="sr-only" htmlFor={`comment-${p.id}`}>{t.comment}</label><textarea id={`comment-${p.id}`} className={field} maxLength={1000} required placeholder={t.comment} value={commentDraft[p.id] || ''} onChange={e => setCommentDraft(old => ({ ...old, [p.id]: e.target.value }))} /><p className="text-right text-xs text-ink-3">{(commentDraft[p.id] || '').length}/1000 {t.characters}</p><button className={button} disabled={busy || !(commentDraft[p.id] || '').trim()}>{t.send}</button></form>}</div>
       </article>)}
       {posts.length >= limit && <button className={button} onClick={() => setLimit(n => n + 20)}>{t.more}</button>}
     </section>
-    <aside className="space-y-4">{client && auth.user && <CommunityNotifications key={`notifications-${auth.user.id}`} client={client} userId={auth.user.id} lang={lang} />}{client && auth.user && <CommunityProfile key={auth.user.id} client={client} userId={auth.user.id} lang={lang} onSaved={() => void refresh()} />}<div className="surface p-5 text-sm text-ink-2">{t.privateNotice}</div>{queue && client && <CommunityReports client={client} lang={lang} onResolved={() => void refresh()} />}{queue && <section className="surface space-y-3 p-5"><h2 className="font-medium">{t.moderation}</h2>{queue.length === 0 && <p className="text-sm text-ink-2">{t.noqueue}</p>}{queue.map(item => <div key={`${item.kind}-${item.id}`} className="space-y-2 border-t border-white/10 pt-3"><p className="text-xs text-ink-3">{(moderationKinds[lang] || moderationKinds.en)[item.kind]}</p><p className="break-words whitespace-pre-wrap text-sm">{item.body}</p><div className="flex gap-2"><button className={button} disabled={busy} onClick={() => client && void action(() => client.rpc('community_review', { item_id: item.id, item_kind: item.kind, decision: 'approved', expected_body: item.body }))}>{t.approve}</button><button className={button} disabled={busy} onClick={() => client && void action(() => client.rpc('community_review', { item_id: item.id, item_kind: item.kind, decision: 'rejected', expected_body: item.body }))}>{t.reject}</button></div></div>)}</section>}</aside>
+    <aside className="space-y-4">{!local && client && auth.user && <CommunityNotifications key={`notifications-${auth.user.id}`} client={client} userId={auth.user.id} lang={lang} />}{client && auth.user && <CommunityProfile key={auth.user.id} client={client} userId={auth.user.id} lang={lang} onSaved={() => void refresh()} />}<div className="surface p-5 text-sm text-ink-2">{t.privateNotice}</div>{queue && client && <CommunityReports client={client} lang={lang} onResolved={() => void refresh()} />}{queue && <section className="surface space-y-3 p-5"><h2 className="font-medium">{t.moderation}</h2>{queue.length === 0 && <p className="text-sm text-ink-2">{t.noqueue}</p>}{queue.map(item => <div key={`${item.kind}-${item.id}`} className="space-y-2 border-t border-white/10 pt-3"><p className="text-xs text-ink-3">{(moderationKinds[lang] || moderationKinds.en)[item.kind]}</p><p className="break-words whitespace-pre-wrap text-sm">{item.body}</p><div className="flex gap-2"><button className={button} disabled={busy} onClick={() => client && void action(() => client.rpc('community_review', { item_id: item.id, item_kind: item.kind, decision: 'approved', expected_body: item.body }))}>{t.approve}</button><button className={button} disabled={busy} onClick={() => client && void action(() => client.rpc('community_review', { item_id: item.id, item_kind: item.kind, decision: 'rejected', expected_body: item.body }))}>{t.reject}</button></div></div>)}</section>}</aside>
   </div>;
 }

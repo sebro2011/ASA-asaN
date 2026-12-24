@@ -86,6 +86,7 @@ import ProvenancePanel from './earth/ProvenancePanel';
 /* Heavy map + 3D modules: separate chunks, loaded on demand. */
 const ImageryMap = lazyWithRetry(() => import('./earth/ImageryMap'));
 const Globe3D = lazyWithRetry(() => import('./earth/Globe3D'));
+const CosmoraV3 = lazyWithRetry(() => import('./earth/CosmoraV3'));
 const AiEarthViewer = lazyWithRetry(() => import('./earth/AiEarthViewer'));
 
 /**
@@ -165,6 +166,7 @@ const MODES = [
   { key: 'trends', labelKey: 'earthModeTrends', icon: Activity },
   { key: 'compare', labelKey: 'earthModeCompare', icon: GitCompare },
   { key: 'srilanka', labelKey: 'earthModeSriLanka', icon: Leaf },
+  { key: 'cosmora-v3', labelKey: 'earthModeV3', icon: Activity },
   { key: 'analyst', labelKey: 'earthModeAnalyst', icon: Sparkles },
   { key: 'ai-viewer', labelKey: 'earthModeAiViewer', icon: Wand2 },
   { key: 'research', labelKey: 'earthModeResearch', icon: Layers }
@@ -218,7 +220,15 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
   const isOnline = useOnlineStatus();
   const { isOptimizedModeActive, reason: hardwareReason } = useDevicePerformance();
 
-  const [mode, setMode] = useState('overview');
+  const [mode, setMode] = useState(() => typeof location !== 'undefined' && location.hash === '#cosmora-v3' ? 'cosmora-v3' : 'overview');
+  useEffect(() => {
+    if (mode === 'cosmora-v3') {
+      document.getElementById('cosmora-v3')?.scrollIntoView?.({ block: 'start' });
+      if (window.location.hash !== '#cosmora-v3') window.history.replaceState(window.history.state, '', '#cosmora-v3');
+    } else if (window.location.hash === '#cosmora-v3') {
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    }
+  }, [mode]);
   const [layerId, setLayerId] = useState(DEFAULT_LAYER_ID);
   const [category, setCategory] = useState('all');
   const [date, setDate] = useState(() => addDays(toIsoDate(new Date()), -1));
@@ -742,11 +752,19 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
       </nav>
       <div className="earth-guide-active" role="status" aria-live="polite">
         <span className="earth-guide-active-icon"><Info className="h-4 w-4" aria-hidden="true" /></span>
-        <p><strong>{t(MODES.find((item) => item.key === mode)?.labelKey || 'earthModeOverview')}</strong> <span>{t({ overview: 'earthGuideOverviewStep', trends: 'earthGuideTrendsStep', compare: 'earthGuideCompareStep', srilanka: 'earthGuideSriLankaStep', analyst: 'earthGuideAnalystStep', 'ai-viewer': 'earthGuideViewerStep', research: 'earthGuideResearchStep' }[mode])}</span></p>
+        <p><strong>{t(MODES.find((item) => item.key === mode)?.labelKey || 'earthModeOverview')}</strong> <span>{t({ overview: 'earthGuideOverviewStep', trends: 'earthGuideTrendsStep', compare: 'earthGuideCompareStep', srilanka: 'earthGuideSriLankaStep', 'cosmora-v3': 'earthGuideV3Step', analyst: 'earthGuideAnalystStep', 'ai-viewer': 'earthGuideViewerStep', research: 'earthGuideResearchStep' }[mode])}</span></p>
       </div>
 
       {/* ============================ Global Geographic Navigation Bar ============================ */}
-      <Panel className="space-y-3" id="earth-place-section" tabIndex={-1}>
+      {mode === 'cosmora-v3' ? (
+        <div id="cosmora-v3" className="scroll-mt-24">
+          <PanelRetryBoundary name="Cosmora AI v3">
+            <Suspense fallback={<p role="status">Cosmora AI v3…</p>}>
+              <CosmoraV3 lang={lang} area={area} />
+            </Suspense>
+          </PanelRetryBoundary>
+        </div>
+      ) : <Panel className="space-y-3" id="earth-place-section" tabIndex={-1}>
         <SectionHeading icon={Search} title={t('earthSearchLabel')} subtitle={mode === 'ai-viewer' ? t('earthGuideViewerLocation') : t('earthGuideChoosePlace')} />
         <p className="earth-guide-selection"><MapPin className="h-4 w-4" aria-hidden="true" /> {t('earthGuideCurrentPlace')}: <strong>{area.label}</strong></p>
         <form
@@ -835,7 +853,7 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
             ))}
           </ul>
         ) : null}
-      </Panel>
+      </Panel>}
 
       {powerSourced?.data && (mode === 'overview' || mode === 'trends') &&
         <ClimateCalendar key={locationKey} data={powerSourced.data} />}

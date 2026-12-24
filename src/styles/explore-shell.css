@@ -81,6 +81,13 @@
   background-color: #fff2;
 }
 .cosmora-menu-button { display: none; width: 40px; height: 40px; place-items: center; }
+.cosmora-updates-button { display:none; width:40px; place-items:center; }
+@media (min-width:1024px) {
+  .cosmora-updates-button { display:grid; }
+}
+@media (min-width:1024px) and (max-width:1130px) {
+  .cosmora-header .cosmora-workspace-link { font-size:0; gap:0; padding-inline:6px; }
+}
 .cosmora-status { display: none; }
 @media (min-width: 1450px) {
   .cosmora-status { display: block; }

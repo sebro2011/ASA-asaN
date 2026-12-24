@@ -351,7 +351,7 @@ export default function SpaceShortsPage() {
   useEffect(() => {
     if (!selected || !galleryPlayer.current) return;
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    galleryPlayer.current.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+    galleryPlayer.current.scrollIntoView?.({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
   }, [selected]);
 
   const tabs: Array<{ id: FeedTab; key: string; Icon: typeof Film }> = [

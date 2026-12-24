@@ -89,13 +89,30 @@ const StableModelViewerCanvas = memo(function StableModelViewerCanvas({
     const el = viewerRef?.current;
     if (!el) return undefined;
 
-    const ready = () => onReady(el);
-    const status = (e) => onArStatus(e.detail?.status);
+    let finished = false;
+    const timer = window.setTimeout(() => {
+      if (!finished && viewerRef.current === el) onError();
+    }, 25000);
+    const ready = () => {
+      finished = true;
+      window.clearTimeout(timer);
+      onReady(el);
+    };
+    const status = (e) => onArStatus(e.detail?.status, el);
+    // model-viewer probes WebXR asynchronously. Support can change after
+    // "load" without an ar-status event (including on native handoff).
+    const button = el.shadowRoot?.querySelector('.ar-button');
+    const observer = button && new MutationObserver(() => {
+      if (finished) onReady(el);
+    });
+    observer?.observe(button, { attributes: true, attributeFilter: ['class'] });
     el.addEventListener('error', onError);
     el.addEventListener('load', ready);
     el.addEventListener('ar-status', status);
     if (el.loaded) ready();
     return () => {
+      window.clearTimeout(timer);
+      observer?.disconnect();
       el.removeEventListener('error', onError);
       el.removeEventListener('load', ready);
       el.removeEventListener('ar-status', status);
@@ -129,16 +146,17 @@ const StableModelViewerCanvas = memo(function StableModelViewerCanvas({
       <button
         type="button"
         slot="ar-button"
-        className="absolute bottom-5 right-5 z-20 px-4 py-2.5 rounded-[14px] bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-mono text-xs font-bold shadow-2xl shadow-cyan-500/40 border border-cyan-300/40 flex items-center gap-2 cursor-pointer transition transform hover:scale-105 active:scale-95 glass"
+        aria-label="AR"
+        className="absolute bottom-4 right-4 z-20 px-3 py-2.5 rounded-[14px] bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-mono text-xs font-bold shadow-2xl shadow-cyan-500/40 border border-cyan-300/40 flex items-center gap-2 cursor-pointer transition transform hover:scale-105 active:scale-95 glass"
       >
         <Camera className="w-4 h-4 text-cyan-200" />
-        <span>PROJECT IN REAL SPACE (AR)</span>
+        <span>AR</span>
       </button>
 
       {/* AR Guidance Prompt Overlay with slot="ar-prompt" */}
       <div
         slot="ar-prompt"
-        className="absolute bottom-20 left-1/2 -translate-x-1/2 z-20 px-4 py-2 rounded-[14px] bg-abyss/85 border border-cyan-500/40 text-cyan-200 text-xs font-mono shadow-2xl pointer-events-none flex items-center gap-2 glass whitespace-nowrap"
+        className="absolute bottom-20 left-1/2 -translate-x-1/2 z-20 w-[90%] max-w-sm px-4 py-2 rounded-[14px] bg-abyss/85 border border-cyan-500/40 text-cyan-200 text-xs font-mono shadow-2xl pointer-events-none flex items-center gap-2 glass"
       >
         <Sparkles className="w-3.5 h-3.5 text-cyan-400 animate-spin" />
         <span>Point camera at a flat ground surface and move device gently</span>
@@ -232,10 +250,10 @@ export function ArModelViewer({
   const memoizedArModes = useMemo(() => arModes || STATIC_CONFIG.arModes, [arModes]);
 
   const handleModelError = useCallback(() => {
-    console.warn('[model-viewer] Failed to load GLB model:', memoizedSrc);
+    setIsArSupported(false);
     setLoadedUrl('');
     setHasModelError(true);
-  }, [memoizedSrc]);
+  }, []);
 
   // SSR-safe dynamic loading for bundled `@google/model-viewer` Web Component
   useEffect(() => {
@@ -276,14 +294,19 @@ export function ArModelViewer({
     setLoadedUrl(memoizedSrc);
     setIsArSupported(Boolean(viewer.canActivateAR));
   }, [memoizedSrc]);
-  const onArStatus = useCallback(status => setArFailed(status === 'failed'), []);
+  const onArStatus = useCallback((status, viewer) => {
+    if (modelViewerRef.current !== viewer) return;
+    setIsArSupported(Boolean(viewer.canActivateAR));
+    if (status === 'failed') setArFailed(true);
+    if (status === 'session-started' || status === 'object-placed') setArFailed(false);
+  }, []);
   const ready = loadedUrl === memoizedSrc && !hasModelError;
   const handleTriggerAR = async () => {
     const viewer = modelViewerRef.current;
     // Activate within the click. An awaited XR probe can consume the user's gesture.
     if (!ready || !viewer?.canActivateAR || !ar) {
-      setArFailed(true);
       if (!src && !isCustomActive) setShowQrModal(true);
+      else setArFailed(true);
       return;
     }
     setArFailed(false);
@@ -292,6 +315,7 @@ export function ArModelViewer({
   };
   useEffect(() => {
     setArFailed(false);
+    setShowQrModal(false);
     setCopiedLink(false);
     setCopyFailed(false);
     if (src || typeof window === 'undefined' || !location.pathname.startsWith('/explore/')) return;
@@ -301,7 +325,7 @@ export function ArModelViewer({
     window.history.replaceState(window.history.state, '', url);
   }, [src, selectedModel.id, isCustomActive, memoizedSrc]);
   useEffect(() => {
-    if (typeof location !== 'undefined' && location.pathname === '/explore/ar') {
+    if (typeof location !== 'undefined' && location.pathname.replace(/\/$/, '') === '/explore/ar') {
       document.getElementById('ar-room')?.scrollIntoView?.({ block: 'start' });
     }
   }, []);
@@ -378,6 +402,7 @@ export function ArModelViewer({
     if (!mobileArUrl || !navigator.clipboard) { setCopyFailed(true); return; }
     try {
       await navigator.clipboard.writeText(mobileArUrl);
+      setCopyFailed(false);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     } catch {
@@ -444,8 +469,8 @@ export function ArModelViewer({
           <button
             type="button"
             disabled={!ready}
-            hidden={viewerLoadError || hasModelError}
-            style={viewerLoadError || hasModelError ? {display: 'none'} : undefined}
+            hidden={!ar || viewerLoadError || hasModelError}
+            style={!ar || viewerLoadError || hasModelError ? {display: 'none'} : undefined}
             onClick={handleTriggerAR}
             className="px-4 py-2.5 rounded-[10px] bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-mono text-xs font-bold transition shadow-lg shadow-cyan-900/40 flex items-center gap-2 cursor-pointer active:scale-95 transform"
             title="Launch Augmented Reality camera mode"
@@ -458,13 +483,18 @@ export function ArModelViewer({
         </div>
       </div>
 
+      {ready && ar && !isArSupported && !arFailed && <p className="text-sm text-ink-2" role="status">{say(
+        '3D preview only on this device. For AR, open the link in Safari on iPhone or Chrome on a compatible Android phone over HTTPS.',
+        'මෙම උපාංගයේ 3D දර්ශනය භාවිත කරන්න. AR සඳහා iPhone එකක Safari හෝ සුදුසු Android දුරකථනයක Chrome තුළ HTTPS සබැඳිය විවෘත කරන්න.',
+        'இந்தச் சாதனத்தில் 3D காட்சியைப் பயன்படுத்தவும். AR க்கு iPhone Safari அல்லது இணக்கமான Android Chrome இல் HTTPS இணைப்பைத் திறக்கவும்.'
+      )}</p>}
       {arFailed && <p role="status" className="text-sm text-ink-2">{say(
         'AR is unavailable here. Open this model in Safari on iOS or Chrome on a compatible Android phone. You can keep using the 3D viewer.',
         'මෙහි AR විවෘත කළ නොහැක. සුදුසු දුරකථනයක Safari හෝ Chrome භාවිත කරන්න. මෙතැන 3D දර්ශනය දිගටම බලන්න පුළුවන්.',
         'இங்கே AR கிடைக்கவில்லை. இணக்கமான தொலைபேசியில் Safari அல்லது Chrome பயன்படுத்தவும். இங்கே 3D காட்சியைத் தொடரலாம்.'
       )}</p>}
 
-      {memoizedIosSrc && typeof document !== 'undefined' && document.createElement('a').relList?.supports?.('ar') &&
+      {ar && memoizedIosSrc && typeof document !== 'undefined' && document.createElement('a').relList?.supports?.('ar') &&
         <a rel="ar" className="lg-btn" href={memoizedIosSrc}><img alt="Quick Look" width="28" height="28" src="/brand/nova-mark.svg" /> Quick Look · {getModelTitle(selectedModel)}</a>}
 
       {/* 3D WebGL / WebXR Viewport */}
@@ -515,6 +545,9 @@ export function ArModelViewer({
                 ? 'தேர்ந்தெடுக்கப்பட்ட மாதிரியை ஏற்ற முடியவில்லை. பட்டியலில் முதல் விண்கல மாதிரிக்கு மீட்டமைக்கவும்.'
                 : 'The selected model could not be loaded. Reset to the first spacecraft in the catalog and try again.'}
             </p>
+            <button type="button" className="lg-btn" onClick={() => setHasModelError(false)}>
+              {say('Retry this model','මෙම ආකෘතිය නැවත පූරණය කරන්න','இதே மாதிரியை மீண்டும் ஏற்றுக')}
+            </button>
             <button
               type="button"
               onClick={handleResetToDefault}
@@ -543,8 +576,13 @@ export function ArModelViewer({
           />
         )}
 
+        {isScriptLoaded && !ready && !hasModelError && !viewerLoadError && (
+          <div role="status" className="absolute inset-0 grid place-items-center bg-abyss/75 text-sm text-ink-2 pointer-events-none">
+            {say('Loading model…','ආකෘතිය පූරණය වෙමින්…','மாதிரி ஏற்றப்படுகிறது…')}
+          </div>
+        )}
         {/* Viewport Floating Status */}
-        <div className="absolute top-4 left-4 z-10 flex items-center gap-2 flex-wrap pointer-events-none">
+        <div className="absolute top-4 left-4 right-4 z-10 flex items-center gap-2 flex-wrap pointer-events-none">
           <span
             className={`px-2.5 py-1 rounded-[10px] bg-abyss/70 border border-line text-[10px] font-mono glass flex items-center gap-1.5 shadow-md ${
               ready && isArSupported ? 'text-cyan-300' : 'text-ink-3'
@@ -568,7 +606,7 @@ export function ArModelViewer({
               : '3D VIEWER'}
           </span>
           <span className="px-2.5 py-1 rounded-[10px] bg-abyss/70 border border-line text-[10px] font-mono text-ink-2 glass">
-            DRAG TO ORBIT • PINCH TO ZOOM
+            {say('Drag to orbit · Pinch to zoom', 'කරකවන්න අදින්න · විශාලනයට ඇඟිලි දෙකක් යොදන්න', 'சுழற்ற இழுக்கவும் · பெரிதாக்க விரல்களை விரிக்கவும்')}
           </span>
         </div>
 

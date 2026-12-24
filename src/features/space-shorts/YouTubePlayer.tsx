@@ -127,9 +127,49 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
     setPlaying(false);
     setCurrent(0);
     setDuration(0);
+    setBuffered(0);
+    setScrubbing(null);
+    setCaptionMenuOpen(false);
+    setCaptionsAvailable(false);
+    setCaptionTracks([]);
+    setCaptionStateKnown(false);
+    setCaptionsOn(false);
+    setActiveCaption(null);
+    setMuted(true);
+    const release = () => {
+      cancelled = true;
+      clearTimeout(readyTimer);
+      playerRef.current = null;
+      try { instance?.destroy(); } catch { /* already gone */ }
+      instance = null;
+    };
+    const useNative = () => {
+      if (cancelled) return;
+      release();
+      setStandard(true);
+    };
+    const syncCaptions = (player: YouTubePlayerInstance) => {
+      if (cancelled || !player.setOption || !player.unloadModule) return;
+      try {
+        // getOptions normally lists option names, getOption reads their values.
+        const options = player.getOptions?.('captions');
+        const raw = Array.isArray(options) ? {
+          tracklist: player.getOption?.('captions', 'tracklist'),
+          tracks: [player.getOption?.('captions', 'track')]
+        } : options;
+        const tracks = readCaptionTracks(raw);
+        const active = readActiveCaptionCode(raw);
+        setCaptionsAvailable(true);
+        setCaptionTracks(tracks);
+        setActiveCaption(active);
+        setCaptionStateKnown(tracks.length > 0 || active !== null);
+        setCaptionsOn(active !== null);
+      } catch { /* onApiChange retries once the captions module loads */ }
+    };
 
     const fail = () => {
       if (cancelled) return;
+      release();
       setStatus('error');
       setPlaying(false);
     };
@@ -170,31 +210,11 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
               try {
                 setVolume(Math.round(event.target.getVolume()));
                 setMuted(event.target.isMuted());
-                setCaptionsAvailable(
-                  typeof event.target.setOption === 'function' && typeof event.target.unloadModule === 'function'
-                );
-                const captionOptions =
-                  typeof event.target.getOptions === 'function'
-                    ? (() => {
-                        try {
-                          return event.target.getOptions?.('captions');
-                        } catch {
-                          return undefined;
-                        }
-                      })()
-                    : undefined;
-                const tracks = readCaptionTracks(captionOptions);
-                setCaptionTracks(tracks);
-                setActiveCaption(readActiveCaptionCode(captionOptions));
-                // `undefined` means the API did not answer: keep the button honest by
-                // treating the state as unknown instead of claiming captions are off.
-                setCaptionStateKnown(captionOptions !== undefined);
-                if (captionOptions !== undefined) setCaptionsOn(readActiveCaptionCode(captionOptions) !== null);
-              } catch {
-                /* player surfaced but answered badly — the poll will retry reads */
-              }
+              } catch { /* hardware volume only */ }
+              syncCaptions(event.target);
               setStatus('ready');
             },
+            onApiChange: (event: { target: YouTubePlayerInstance }) => syncCaptions(event.target),
             onStateChange: (event: { data?: number }) => {
               if (cancelled) return;
               if (event.data === PLAYER_STATE.PLAYING) {
@@ -213,30 +233,21 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
           }
         });
         readyTimer = window.setTimeout(() => {
-          if (!cancelled && !playerRef.current) fail();
+          if (!playerRef.current) useNative();
         }, 15000);
       } catch {
-        fail();
+        // A blocked script does not mean the privacy-enhanced embed is blocked.
+        useNative();
       }
     };
     void mount();
 
-    return () => {
-      cancelled = true;
-      clearTimeout(readyTimer);
-      playerRef.current = null;
-      try {
-        instance?.destroy();
-      } catch {
-        /* already gone */
-      }
-      mountRef.current?.replaceChildren();
-    };
+    return release;
   }, [video.id, attempt, poke, standard]);
 
   /* --------------------------------------------------------- time / state polling */
   useEffect(() => {
-    if (status !== 'ready') return;
+    if (standard || status !== 'ready') return;
     const id = window.setInterval(() => {
       setIdleMs(Date.now() - lastActivity.current);
       const player = playerRef.current;
@@ -254,7 +265,7 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
       }
     }, 250);
     return () => window.clearInterval(id);
-  }, [status]);
+  }, [standard, status]);
 
   /* --------------------------------------------------------------------- fullscreen */
   useEffect(() => {
@@ -371,6 +382,13 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
   );
 
   const toggleCaptions = useCallback(() => {
+    if (!captionTracks.length && !captionsOn) {
+      // A player exposing only the module API must not send an empty track (off).
+      try { playerRef.current?.loadModule?.('captions'); }
+      catch { setCaptionsAvailable(false); }
+      setToast(t('cvCaptionsUnavailable'));
+      return;
+    }
     if (captionTracks.length > 1) {
       setCaptionMenuOpen((open) => !open);
       return;
@@ -380,7 +398,7 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
     } else {
       selectCaptionTrack(captionTracks[0]?.languageCode ?? null);
     }
-  }, [captionTracks, captionsOn, selectCaptionTrack]);
+  }, [captionTracks, captionsOn, selectCaptionTrack, t]);
 
   const toggleFullscreen = useCallback(async () => {
     const root = rootRef.current;
@@ -432,6 +450,8 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
         setCaptionMenuOpen(false);
         return;
       }
+      if ((event.key === ' ' || event.key === 'Enter') && target?.closest('button,a')) return;
+      if (standard && event.key !== 'Escape') return;
       const action = resolveShortcut(event.key, { hasClose: Boolean(onClose) });
       if (!action) return;
       event.preventDefault();
@@ -480,6 +500,7 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
       }
     },
     [
+      standard,
       applySeek,
       applyVolume,
       captionMenuOpen,
@@ -497,6 +518,8 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
   );
 
   const retry = () => {
+    setStandard(false);
+    setStatus('loading');
     setAttempt((value) => value + 1);
     poke();
   };
@@ -526,7 +549,7 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
       aria-roledescription={t('cvPlayer')}
       aria-label={video.title}
       tabIndex={0}
-      data-status={status}
+      data-status={standard ? 'native' : status}
       data-chrome={visible ? 'shown' : 'hidden'}
       data-playing={playing ? 'true' : 'false'}
       onPointerMove={poke}
@@ -535,12 +558,20 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
       onFocusCapture={() => setFocusWithin(true)}
       onBlurCapture={() => setFocusWithin(false)}
     >
-      {standard ? <iframe className="absolute inset-0 h-full w-full" title={video.title}
-        src={'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(video.id) + '?autoplay=1&mute=1&playsinline=1&rel=0'}
-        referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen />
-        : <div className="cv-engine" ref={mountRef} aria-hidden="true" />}
+      {standard ? (
+        <div className="cv-native">
+          <div className="cv-native-tools">
+            <button type="button" onClick={retry} aria-label={t('ssTryPlayer')} title={t('ssTryPlayer')}><RefreshCw size={16}/></button>
+            <a href={watchUrl} target="_blank" rel="noreferrer noopener">{t('ssOpenYouTube')} <ExternalLink size={14}/></a>
+            {onClose && <button type="button" onClick={onClose} aria-label={t('ssClosePlayer')}><X size={17}/></button>}
+          </div>
+          <iframe title={video.title}
+            src={'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(video.id) + '?autoplay=1&mute=1&playsinline=1&controls=1&rel=0'}
+            referrerPolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen />
+        </div>
+      ) : <div className="cv-engine" ref={mountRef} aria-hidden="true" />}
 
-      {status === 'ready' ? (
+      {!standard && status === 'ready' ? (
         <div
           className="cv-surface"
           aria-hidden="true"
@@ -556,18 +587,20 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
         />
       ) : null}
 
-      <div className="cv-top" data-compact={standard || status !== 'ready'} data-visible={standard || visible ? 'true' : 'false'}>
+      {!standard && <div className="cv-top" data-compact={status !== 'ready'} data-visible={visible ? 'true' : 'false'}>
         <p className="cv-title" title={video.title}>
           {video.title}
         </p>
+        {status === 'ready' && <button type="button" className="cv-glass cv-pill" onClick={() => setStandard(true)}
+          title={t('cvNative')} aria-label={t('cvNative')}>YouTube</button>}
         {onClose ? (
           <button type="button" className="cv-glass cv-icon" onClick={onClose} aria-label={t('ssClosePlayer')}>
             <X size={18} aria-hidden="true" />
           </button>
         ) : null}
-      </div>
+      </div>}
 
-      {status === 'loading' ? (
+      {!standard && status === 'loading' ? (
         <div className="cv-state" role="status">
           <span className="ss-spinner" aria-hidden="true" />
           <p>{t('ssPlayerLoading')}</p>
@@ -594,7 +627,7 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
         </div>
       ) : null}
 
-      {status === 'ready' ? (
+      {!standard && status === 'ready' ? (
         <>
           <div
             className="cv-bottom"
@@ -633,6 +666,8 @@ export default function YouTubePlayer({ video, onClose }: { video: SpaceVideo; o
                   applySeek(next);
                 }}
                 onPointerUp={() => setScrubbing(null)}
+                onPointerCancel={() => setScrubbing(null)}
+                onKeyUp={() => setScrubbing(null)}
                 onBlur={() => setScrubbing(null)}
                 aria-label={t('cvTimeline')}
                 aria-valuetext={timelineValueText(displayCurrent, duration)}

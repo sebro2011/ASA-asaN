@@ -9,6 +9,8 @@
 import type { EarthIntelligenceStrings } from '../earthIntelligence';
 
 export const earthIntelligenceSi: EarthIntelligenceStrings = {
+  earthModeV3: 'Cosmora AI v3',
+  earthGuideV3Step: 'ශ්‍රී ලංකාවේ නගර තුනකට මාසයක් ඉදිරියට AI ඇස්තමේන්තු NASA POWER දත්ත සමඟ සසඳන්න.',
   earthGuideTitle: 'අපේ පෘථිවිය තේරුම් ගනිමු',
   earthGuideIntro: 'ස්ථානයක් තෝරා චන්ද්‍රිකා රූප බලන්න, නැත්නම් එහි දේශගුණ ඉතිහාසය ගවේෂණය කරන්න. පහතින් ආරම්භයක් තෝරන්න.',
   earthGuideCurrentPlace: 'තෝරාගත් ස්ථානය',

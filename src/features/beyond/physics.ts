@@ -50,3 +50,21 @@ export function dock(s: typeof approach, impulse: number) {
     time: s.time + 2,
   };
 }
+
+/** Equal launch and landing heights, locally uniform gravity, no drag. */
+export function jump(speed: number, degrees: number, gravity: number) {
+  if (![speed, degrees, gravity].every(Number.isFinite) || speed < 0 || degrees < 0 || degrees > 90 || gravity <= 0) {
+    throw new RangeError('Invalid projectile parameters');
+  }
+  const angle = degrees * Math.PI / 180;
+  const vx = speed * Math.cos(angle);
+  const vy = speed * Math.sin(angle);
+  const time = 2 * vy / gravity;
+  return {
+    time, range: vx * time, height: vy ** 2 / (2 * gravity),
+    position(seconds: number) {
+      const t = Math.max(0, Math.min(seconds, time));
+      return [vx * t, Math.max(0, vy * t - gravity * t ** 2 / 2)];
+    }
+  };
+}

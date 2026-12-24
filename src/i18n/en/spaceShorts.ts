@@ -71,6 +71,7 @@ export const spaceShortsEn = {
     cvShareCopied: 'Video link copied.',
     cvShareUnavailable: 'Sharing is not available here. Copy the address from the Watch on YouTube link.',
     cvKeyboardHint: 'Space play · J/L ±15s · ←/→ ±5s · M mute · F fullscreen',
+    cvNative: 'Use YouTube controls',
     cvPlayer: 'video player',
     cvPlaying: 'Playing',
     cvPaused: 'Paused',

@@ -136,6 +136,13 @@ export default defineConfig(({ mode }) => {
             'assets/vendor-leaflet-*.js',
             // Heavy online tools stay on demand.
             'assets/EarthIntelligenceLabRoute-*.js',
+            // Lab-only assets use the existing on-demand route. Each city
+            // loads just its own network weights on first selection.
+            'assets/CosmoraV3-*.*',
+            'assets/colombo-*.js',
+            'assets/jaffna-*.js',
+            'assets/kandy-*.js',
+            'assets/GravityLab-*.js',
             'assets/ForgeSurfaceRoute-*.js',
             'assets/CommunityPage-*.js',
             'assets/IntelligenceSurface-*.js',
