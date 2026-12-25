@@ -101,6 +101,18 @@ export function normalisePath(pathname: string): string {
   return path || '/';
 }
 
+/**
+ * Normalise a navigation destination without throwing away its query or hash.
+ * `normalisePath` is intentionally pathname-only for route matching; a Link to
+ * `#gravity` still needs to reach the browser with that fragment intact.
+ */
+export function normaliseDestination(destination: string): string {
+  const value = String(destination || '/');
+  const suffixAt = value.search(/[?#]/);
+  const path = normalisePath(suffixAt === -1 ? value : value.slice(0, suffixAt));
+  return `${path}${suffixAt === -1 ? '' : value.slice(suffixAt)}`;
+}
+
 export function parseRoute(pathname: string): AppRoute {
   const path = normalisePath(pathname);
   if (path === '/') return { name: 'home', path: '/' };
@@ -218,16 +230,19 @@ export function readForgeReturnPath(): string {
 
 export function navigate(to: string, options: NavigateOptions = {}): void {
   if (typeof window === 'undefined') return;
-  const next = normalisePath(to);
+  const next = normaliseDestination(to);
+  const nextPath = normalisePath(next);
   const current = normalisePath(window.location.pathname);
-  if (next === current) {
+  const currentHash = window.location.hash;
+  const currentUrl = `${current}${window.location.search}${currentHash}`;
+  if (next === currentUrl) {
     // Same destination: still notify listeners so panels can reset (e.g. a
     // second press of the active nav item should not stack history entries).
-    window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: { path: next } }));
+    window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: { path: nextPath } }));
     return;
   }
-  const nextState: Record<string, unknown> = { ...(options.state || {}), novaRoute: next };
-  if (next === '/forge') {
+  const nextState: Record<string, unknown> = { ...(options.state || {}), novaRoute: nextPath };
+  if (nextPath === '/forge') {
     let returnPath: string | null = null;
     if (options.state && 'forgeReturnTo' in options.state) {
       const validated = resolveForgeReturnPath(options.state.forgeReturnTo);
@@ -246,7 +261,14 @@ export function navigate(to: string, options: NavigateOptions = {}): void {
   }
   const method = options.replace ? 'replaceState' : 'pushState';
   window.history[method](nextState, '', next);
-  window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: { path: next } }));
+  window.dispatchEvent(new CustomEvent(NAVIGATE_EVENT, { detail: { path: nextPath } }));
+
+  // pushState does not emit hashchange. Same-path fragment navigation still
+  // needs it: Science Labs and the Earth lab use that event to select a panel.
+  const nextHash = next.includes('#') ? next.slice(next.indexOf('#')) : '';
+  if (nextPath === current && nextHash !== currentHash) {
+    window.dispatchEvent(new Event('hashchange'));
+  }
 }
 
 const RouterContext = createContext<{ path: string; route: AppRoute } | null>(null);

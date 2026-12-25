@@ -229,6 +229,14 @@ export default function EarthIntelligenceLab({ lang = 'en' }) {
       window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
     }
   }, [mode]);
+  useEffect(() => {
+    const syncHashMode = () => {
+      if (window.location.hash === '#cosmora-v3') setMode('cosmora-v3');
+      else setMode((current) => current === 'cosmora-v3' ? 'overview' : current);
+    };
+    window.addEventListener('hashchange', syncHashMode);
+    return () => window.removeEventListener('hashchange', syncHashMode);
+  }, []);
   const [layerId, setLayerId] = useState(DEFAULT_LAYER_ID);
   const [category, setCategory] = useState('all');
   const [date, setDate] = useState(() => addDays(toIsoDate(new Date()), -1));

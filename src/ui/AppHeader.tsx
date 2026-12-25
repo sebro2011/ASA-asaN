@@ -31,7 +31,7 @@ import type { SupportedLanguage } from '../i18n/translations';
 import { NAV_ENTRIES, NAV_GROUPS, type TabId } from './navigation';
 import { cx } from './primitives';
 import { useBodyScrollLock, useEscape, useFocusTrap, useMediaQuery } from '../app/hooks';
-import UpdateViewer, { updatesLabel } from './UpdateViewer';
+import UpdateViewer, { updateDialogId, updatesLabel } from './UpdateViewer';
 import { CosmoraMark } from './CosmoraMark';
 import AmbientSoundscapeControl from '../components/AmbientSoundscapeControl';
 import { LANGUAGES, selectLanguage } from './languages';
@@ -242,7 +242,8 @@ export default function AppHeader({
         <div className="cosmora-actions">
           {dataStatus ? <div className="cosmora-status">{dataStatus}</div> : null}
 
-          <button type="button" aria-haspopup="dialog" title={updatesLabel[lang]} aria-label={updatesLabel[lang]}
+          <button type="button" aria-haspopup="dialog" aria-expanded={updatesOpen} aria-controls={updatesOpen ? updateDialogId : undefined}
+            title={updatesLabel[lang]} aria-label={updatesLabel[lang]}
             onClick={() => setUpdatesOpen(true)} className="cosmora-updates-button shrink-0 rounded-lg border border-line bg-surface/60 text-ink-2 hover:text-ink">
             <Newspaper size={17}/>
           </button>
@@ -377,7 +378,7 @@ export default function AppHeader({
                 <Search className="h-4 w-4 text-ink-3" strokeWidth={1.7} />
               </button>
 
-              <button type="button" aria-haspopup="dialog"
+              <button type="button" aria-haspopup="dialog" aria-expanded={updatesOpen} aria-controls={updatesOpen ? updateDialogId : undefined}
                 onClick={() => { setMobileOpen(false); setUpdatesOpen(true); }}
                 className="mt-2 flex w-full items-center justify-between rounded-xl border border-line bg-surface/70 px-3.5 py-3 text-left text-sm text-ink">
                 {updatesLabel[lang]} <Newspaper size={16}/>
