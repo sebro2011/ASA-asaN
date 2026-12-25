@@ -3,6 +3,39 @@
 Newest first. Every entry states what changed, which files, and how it was verified.
 Nothing here is a plan; if it was not executed it is not listed.
 
+## 2026-12-25 — README screenshot gallery and a reproducible capture script (branch `arena/cd7d5683-sebro2011-cosmora`)
+
+### What changed
+
+- The README now opens with an eight-frame **Screenshots** gallery: welcome
+  overlay, home (3D Earth hero), Science Labs — Universe X, Earth Intelligence
+  Lab, orbital tracking, 3D Space Lab, NOVA workspace (dark theme) and mobile
+  home at 390 px. Images live in `docs/screenshots/*.webp` (600 KB total) with
+  descriptive `alt` text and one-line captions.
+- New `scripts/screenshots.mjs` (+ `npm run screenshots`) regenerates that
+  gallery from a running build, so the published images cannot drift from the
+  UI. It mirrors the `scripts/e2e/run-browser-qa.mjs` convention: browser
+  tooling stays optional, nothing is downloaded automatically, and a missing
+  runtime prints "NOT CAPTURED" instead of writing placeholder images.
+  `BASE_URL`, `SHOT_OUT` and `SHOT_ONLY` select target, output folder and subset.
+- Capture state is deterministic: `nova_theme=dark`, `i18nextLng=en` and the
+  welcome preference are seeded per page, so the gallery does not depend on the
+  operator's browser profile.
+- The README verification table no longer says "no visual claim made" — it now
+  points at the gallery, which is captured in headless Chromium.
+
+### How it was verified
+
+- `npm run dev` (Vite + API on :3000) plus `npm run screenshots` with a headless
+  Chromium build: 8/8 shots written to `docs/screenshots/`; each frame was read
+  back and inspected, including the mobile 390×844 layout and the light/dark
+  theme default (dark is forced for consistency).
+- `npm run test:docs-links`, `npm run test:hygiene` and `npm run test:brand` pass
+  (relative image paths resolve, no stray artefacts, brand rules unaffected).
+- Not verified: live NASA/Gemini reachability during capture — egress was
+  restricted, so panels needing a feed show their documented offline states.
+  `docs/API_STATUS_REPORT.md` remains the source of truth for live status.
+
 ## 2026-12-18 — NOVA Workspace: cloud library, search, document route and account gate (branch `arena/7f52dc5d-asa-asan`)
 
 ### What changed

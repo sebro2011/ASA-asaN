@@ -26,6 +26,57 @@ volume and preference for interaction sounds persist across visits.
 
 ---
 
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/welcome.webp" alt="First-visit welcome screen with the Earth-from-orbit artwork and language picker" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/home.webp" alt="Home page: 'Our home in orbit' hero with the live 3D Earth, Earth/Moon/Mars switcher and Moon calendar" width="100%"></td>
+  </tr>
+  <tr>
+    <td><sub><b>First visit</b> — welcome overlay, English / සිංහල / தமிழ், one tap to enter.</sub></td>
+    <td><sub><b>Home</b> — 3D Earth hero, switchable to the Moon and Mars, with tonight's Moon phase.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/science-labs.webp" alt="Science Labs, Universe X tab: Newtonian N-body sandbox with orbit canvas and initial-condition controls" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/earth-lab.webp" alt="Earth Intelligence Lab with place picker, satellite imagery, climate history and compare tools" width="100%"></td>
+  </tr>
+  <tr>
+    <td><sub><b>Science Labs</b> — Universe X N-body sandbox, with black holes, telescope, NOVA Scientist and Mars labs behind it.</sub></td>
+    <td><sub><b>Earth Intelligence Lab</b> — NASA POWER climate history, GIBS imagery and place comparison for any coordinates.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/orbital-tracking.webp" alt="Orbital tracking: spacecraft selector and interactive map showing the ISS over Africa, with its live card" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/space-lab-3d.webp" alt="3D Space Lab: Planet Earth (Terra) model with orbital velocity, distance, diameter and period cards" width="100%"></td>
+  </tr>
+  <tr>
+    <td><sub><b>Orbital tracking</b> — ISS and tracked satellites on an interactive map; propagates the orbit when upstream is unreachable.</sub></td>
+    <td><sub><b>3D Space Lab</b> — planets, NASA spacecraft, 360° sky star map and phone AR, each with plain-language facts.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/nova-workspace.webp" alt="NOVA workspace Mission Control in dark theme with the chat composer and quick actions" width="100%"></td>
+    <td width="50%"><img src="docs/screenshots/mobile-home.webp" alt="Mobile home page at 390 px wide: Earth hero, actions and bottom navigation" width="100%"></td>
+  </tr>
+  <tr>
+    <td><sub><b>NOVA workspace</b> — Mission Control chat, Reality Lab, Forge and Guardian in one dark-theme shell.</sub></td>
+    <td><sub><b>Mobile</b> — the same explorer at 390 px: bottom navigation, no horizontal scroll.</sub></td>
+  </tr>
+</table>
+
+The gallery is generated, not hand-taken: run `npm run dev` in one terminal and
+`npm run screenshots` in another, and `scripts/screenshots.mjs` rewrites every
+file in `docs/screenshots/` (Playwright or `puppeteer-core`; nothing is
+downloaded automatically). Set `BASE_URL=https://cosmorax.vercel.app` to capture
+the deployment instead, or `SHOT_ONLY=home,earth-lab` to retake a subset.
+
+These frames were captured at 1440×900 (mobile 390×844) from a local build whose
+outbound network was restricted. Panels that need a live feed therefore show
+their documented "unavailable" states — the Earth Lab climate cards, for example
+— instead of NASA values. Capture against a networked build when the published
+gallery should show live data.
+
+---
+
 ## Quick start
 
 ```bash
@@ -56,6 +107,7 @@ transform TypeScript parameter properties.
 | `npm run lint` | `tsc --noEmit` |
 | `npm test` | lint + every suite (API, APOD, Earth, NOVA, videos, news, community, workspace, NASA, Guardian, Forge, rate limiting) |
 | `npm run test:guardian` | Fleet diagnostics suite only (56 tests) |
+| `npm run screenshots` | Regenerate `docs/screenshots/` for the README (needs `npm run dev` plus Playwright or `puppeteer-core`) |
 | `npm run check:apis` · `verify:earth` · `verify:explore` | Optional live probes (need outbound network) |
 
 ## How the API is organised
@@ -83,7 +135,7 @@ See the [V4 test report](docs/v4/TESTS.md) for current results.
 | Guardian fleet behaviour (breakers, budgets, lease, recovery) | verified with two coordinators over one store — not multi-region |
 | Live NASA / Gemini / OpenRouter / Supabase reachability | **not verified here** (egress restricted); see `docs/API_STATUS_REPORT.md` |
 | Supabase migration for the Guardian | written, **not applied** (needs approval) |
-| Browser-level rendering | jsdom only; no visual claim made |
+| Browser-level rendering | jsdom in the suites; the gallery above is captured in headless Chromium — see `docs/screenshots/` |
 
 ## Documentation
 
