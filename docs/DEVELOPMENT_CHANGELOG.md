@@ -3,6 +3,34 @@
 Newest first. Every entry states what changed, which files, and how it was verified.
 Nothing here is a plan; if it was not executed it is not listed.
 
+## 2026-12-25 — Update Viewer release fixes and deep-link navigation
+
+### What changed
+
+- `src/ui/UpdateViewer.tsx` now has a trilingual **Fixed in this update** section for
+  reliable update checks, deep-link navigation and dialog accessibility. Feature
+  links use the client router, stay in the current tab, and close the dialog on a
+  normal click; modified clicks retain the browser's new-tab behaviour.
+- An already-waiting service worker is surfaced before another network check.
+  Checks are single-flight, announce progress, and ignore completion after the
+  dialog has unmounted.
+- `src/app/router.tsx` preserves query strings and fragment anchors during
+  navigation and emits `hashchange` for same-path fragment changes. The Earth
+  lab responds to that event so `#cosmora-v3` selects the correct panel.
+- `src/ui/AppHeader.tsx` and `src/ui/GlassModal.tsx` give the update dialog a
+  stable id and expose its expanded/controlled state to assistive technology.
+- Added `scripts/test-update-viewer.mjs` and `npm run test:update-viewer`.
+  Regenerated `api/index.js` so the committed Vercel bundle matches the current
+  package metadata, including the existing screenshots script.
+
+### Verification
+
+- `npm test` — passed, including the three new Update Viewer regression tests.
+- `npm run build` — passed; PWA check passed with 149 precached entries.
+- `npm run lint` — passed.
+- Real-browser service-worker lifecycle behaviour remains unverified; the new
+  coverage uses router and jsdom DOM tests.
+
 ## 2026-12-25 — README screenshot gallery and a reproducible capture script (branch `arena/cd7d5683-sebro2011-cosmora`)
 
 ### What changed

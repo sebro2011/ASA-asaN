@@ -42,6 +42,8 @@ export interface GlassModalProps {
   size?: GlassModalSize;
   /** Set false to render completely custom header markup inside `children`. */
   showHeader?: boolean;
+  /** Optional DOM id, useful for aria-controls on the trigger. */
+  id?: string;
   /** Additional classes on the modal dialog panel. */
   className?: string;
   children: React.ReactNode;
@@ -57,6 +59,7 @@ export function GlassModal({
   closeLabel = 'Close',
   size = 'lg',
   showHeader = true,
+  id,
   className,
   children,
 }: GlassModalProps) {
@@ -91,6 +94,7 @@ export function GlassModal({
     >
       <div
         ref={panelRef}
+        id={id}
         role="dialog"
         aria-modal="true"
         aria-labelledby={showHeader && title ? titleId : undefined}
