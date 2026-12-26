@@ -33,6 +33,12 @@ export interface NewsItem {
   summary: string;
   url: string;
   imageUrl: string | null;
+  /**
+   * The story's own video, when the source published one: a YouTube watch URL
+   * (normalised) or a direct video file. `null` means "this story has no
+   * video" — the hub never attaches a video a source did not send.
+   */
+  videoUrl: string | null;
   sourceId: NewsSourceId;
   sourceLabel: string;
   publishedAt: string | null;
@@ -97,7 +103,7 @@ export const GUARDIAN_NEWS_KEY_LEGACY_ENV = 'GUARDIAN_API_KEY';
  * degrades to a dropped article rather than a malformed one.
  */
 interface SpaceflightArticleResponse {
-  results?: { url?: string; title?: string; summary?: string; image_url?: string; news_site?: string; published_at?: string }[];
+  results?: { url?: string; title?: string; summary?: string; image_url?: string; video_url?: string; news_site?: string; published_at?: string }[];
 }
 interface GNewsArticleResponse {
   articles?: { url?: string; title?: string; description?: string; image?: string; publishedAt?: string; source?: { name?: string } }[];
@@ -218,6 +224,7 @@ async function fetchSpaceflight(topic: NewsTopic, query: string, limit: number):
       summary: capped(stripHtml(entry?.summary ?? ''), 600),
       url,
       imageUrl: httpUrl(entry?.image_url),
+      videoUrl: httpUrl(entry?.video_url),
       sourceId: 'spaceflight',
       sourceLabel: capped(stripHtml(entry?.news_site ?? ''), 80) || 'Spaceflight News',
       publishedAt: isoDate(entry?.published_at),
@@ -247,6 +254,9 @@ async function fetchGNews(topic: NewsTopic, query: string, limit: number): Promi
       summary: capped(stripHtml(entry?.description ?? ''), 600),
       url,
       imageUrl: httpUrl(entry?.image),
+      // No JSON news provider in this set publishes a per-article video, so the
+      // field stays null rather than being guessed from the article page.
+      videoUrl: null,
       sourceId: 'gnews',
       sourceLabel: capped(stripHtml(entry?.source?.name ?? ''), 80) || 'GNews',
       publishedAt: isoDate(entry?.publishedAt),
@@ -279,6 +289,9 @@ async function fetchNewsApi(topic: NewsTopic, query: string, limit: number): Pro
       summary: capped(stripHtml(entry?.description ?? ''), 600),
       url,
       imageUrl: httpUrl(entry?.urlToImage),
+      // No JSON news provider in this set publishes a per-article video, so the
+      // field stays null rather than being guessed from the article page.
+      videoUrl: null,
       sourceId: 'newsapi',
       sourceLabel: capped(stripHtml(entry?.source?.name ?? ''), 80) || 'NewsAPI',
       publishedAt: isoDate(entry?.publishedAt),
@@ -310,6 +323,9 @@ async function fetchGuardian(topic: NewsTopic, query: string, limit: number): Pr
       summary: capped(stripHtml(entry?.fields?.trailText ?? ''), 600),
       url,
       imageUrl: httpUrl(entry?.fields?.thumbnail),
+      // No JSON news provider in this set publishes a per-article video, so the
+      // field stays null rather than being guessed from the article page.
+      videoUrl: null,
       sourceId: 'guardian',
       sourceLabel: capped(stripHtml(entry?.sectionName ?? ''), 80) || 'The Guardian',
       publishedAt: isoDate(entry?.webPublicationDate),
@@ -430,9 +446,9 @@ function rssField(item: string, tag: string): string {
 }
 
 /**
- * Every `url="…"` (or `src="…"`) inside the tags of one kind, in document
- * order. Tags are matched on their full name so `media:content` is never
- * confused with an unrelated `<content>`.
+ * Every `url="…"`, `href="…"` or `src="…"` inside the tags of one kind, in
+ * document order. Tags are matched on their full name so `media:content` is
+ * never confused with an unrelated `<content>`.
  */
 function tagUrls(xml: string, tag: string): string[] {
   const urls: string[] = [];
@@ -443,20 +459,23 @@ function tagUrls(xml: string, tag: string): string[] {
   return urls;
 }
 
-/** Media RSS tags that declare an image, tested against the tag's own markup. */
-function imageMediaUrls(xml: string, tag: string): { images: string[]; others: string[] } {
+/**
+ * Media RSS tags, split by what they declare themselves to be. An unlabelled
+ * `<enclosure>` might be audio, so it is only ever a last resort.
+ */
+function mediaTagUrls(xml: string, tag: string): { images: string[]; videos: string[]; others: string[] } {
   const images: string[] = [];
+  const videos: string[] = [];
   const others: string[] = [];
   for (const match of xml.matchAll(new RegExp(`<${tag}\\b[^>]*>`, 'gi'))) {
     const element = match[0];
     const url = element.match(/\burl\s*=\s*["']([^"']+)["']/i)?.[1];
     if (!url) continue;
-    // `type="image/jpeg"` or `medium="image"` says this is a picture; an
-    // unlabelled enclosure might be audio, so it is only a fallback.
-    const declaredImage = /\btype\s*=\s*["']image\//i.test(element) || /\bmedium\s*=\s*["']image["']/i.test(element);
-    (declaredImage ? images : others).push(url);
+    if (/\btype\s*=\s*["']video\//i.test(element) || /\bmedium\s*=\s*["']video["']/i.test(element)) videos.push(url);
+    else if (/\btype\s*=\s*["']image\//i.test(element) || /\bmedium\s*=\s*["']image["']/i.test(element)) images.push(url);
+    else others.push(url);
   }
-  return { images, others };
+  return { images, videos, others };
 }
 
 /**
@@ -478,8 +497,8 @@ function imageMediaUrls(xml: string, tag: string): { images: string[]; others: s
  * as a labelled placeholder rather than an invented image.
  */
 export function rssItemImage(item: string): string | null {
-  const media = imageMediaUrls(item, 'media:content');
-  const enclosures = imageMediaUrls(item, 'enclosure');
+  const media = mediaTagUrls(item, 'media:content');
+  const enclosures = mediaTagUrls(item, 'enclosure');
   const candidates = [
     ...media.images,
     ...enclosures.images,
@@ -495,6 +514,58 @@ export function rssItemImage(item: string): string | null {
   return null;
 }
 
+/** A YouTube id is exactly 11 characters of the URL-safe alphabet. */
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+
+/**
+ * Canonical YouTube watch URL for any YouTube link shape, or `null`.
+ *
+ * Feeds paste videos as watch links, `youtu.be` short links, `/embed/` URLs or
+ * `/shorts/` links, often inside HTML. Only an 11-character id is accepted, so
+ * a channel link or a malformed URL degrades to "no video" instead of an
+ * iframe pointed at something else.
+ */
+export function youTubeWatchUrl(value: string): string | null {
+  const id = value.match(
+    /(?:youtube\.com\/(?:watch\?(?:[^"'\s]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[^A-Za-z0-9_-]|$)/,
+  )?.[1];
+  return id && YOUTUBE_ID.test(id) ? `https://www.youtube.com/watch?v=${id}` : null;
+}
+
+/** Direct video files, the only non-YouTube media worth embedding. */
+const VIDEO_FILE = /\.(?:mp4|webm|ogv|mov)(?:[?#]|$)/i;
+
+/**
+ * The video a feed item carries, or `null`.
+ *
+ *  1. `<media:content>` / `<enclosure>` declared as `video/*`
+ *  2. a YouTube link anywhere in the item body (the usual way agency feeds
+ *     publish a video: a link inside `<content:encoded>`)
+ *  3. an enclosure that is plainly a video file, even if unlabelled
+ *
+ * YouTube links are normalised to `https://www.youtube.com/watch?v=<id>` so the
+ * client has one shape to embed. Nothing is inferred: a story without a video
+ * gets `null`, and the hub shows no player for it.
+ */
+export function rssItemVideo(item: string): string | null {
+  const media = mediaTagUrls(item, 'media:content');
+  const enclosures = mediaTagUrls(item, 'enclosure');
+  const candidates = [
+    ...media.videos,
+    ...enclosures.videos,
+    ...[...item.matchAll(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\/[^\s"'<>]+/gi)].map((match) => match[0]),
+    ...media.others,
+    ...enclosures.others,
+  ];
+  for (const candidate of candidates) {
+    const youtube = youTubeWatchUrl(candidate);
+    if (youtube) return youtube;
+    const url = httpUrl(candidate);
+    if (url && VIDEO_FILE.test(url)) return url;
+  }
+  return null;
+}
+
 export function parseRssFeed(xml: string, sourceId: NewsSourceId, sourceLabel: string): NewsItem[] {
   const items = xml.match(/<item[\s>][\s\S]*?<\/item>/g) || [];
   return items.slice(0, RSS_ITEM_LIMIT).flatMap((item): NewsItem[] => {
@@ -503,12 +574,14 @@ export function parseRssFeed(xml: string, sourceId: NewsSourceId, sourceLabel: s
     if (!url || !title) return [];
     const summary = capped(stripHtml(rssField(item, 'description')), 600);
     const imageUrl = rssItemImage(item);
+    const videoUrl = rssItemVideo(item);
     return [{
       id: articleId(sourceId, url),
       title,
       summary,
       url,
       imageUrl,
+      videoUrl,
       sourceId,
       sourceLabel,
       publishedAt: isoDate(rssField(item, 'pubDate')),

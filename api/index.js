@@ -147,10 +147,12 @@ __export(spaceNews_exports, {
   parseRssFeed: () => parseRssFeed,
   parseTopic: () => parseTopic,
   rssItemImage: () => rssItemImage,
+  rssItemVideo: () => rssItemVideo,
   searchNovaEvidence: () => searchNovaEvidence,
   sortAndDedupe: () => sortAndDedupe,
   spaceNewsRouter: () => spaceNewsRouter,
-  stripHtml: () => stripHtml
+  stripHtml: () => stripHtml,
+  youTubeWatchUrl: () => youTubeWatchUrl
 });
 import { createHash as createHash3 } from "node:crypto";
 import { Router as Router4 } from "express";
@@ -214,6 +216,7 @@ async function fetchSpaceflight(topic, query, limit) {
       summary: capped(stripHtml(entry?.summary ?? ""), 600),
       url,
       imageUrl: httpUrl(entry?.image_url),
+      videoUrl: httpUrl(entry?.video_url),
       sourceId: "spaceflight",
       sourceLabel: capped(stripHtml(entry?.news_site ?? ""), 80) || "Spaceflight News",
       publishedAt: isoDate2(entry?.published_at),
@@ -242,6 +245,9 @@ async function fetchGNews(topic, query, limit) {
       summary: capped(stripHtml(entry?.description ?? ""), 600),
       url,
       imageUrl: httpUrl(entry?.image),
+      // No JSON news provider in this set publishes a per-article video, so the
+      // field stays null rather than being guessed from the article page.
+      videoUrl: null,
       sourceId: "gnews",
       sourceLabel: capped(stripHtml(entry?.source?.name ?? ""), 80) || "GNews",
       publishedAt: isoDate2(entry?.publishedAt),
@@ -272,6 +278,9 @@ async function fetchNewsApi(topic, query, limit) {
       summary: capped(stripHtml(entry?.description ?? ""), 600),
       url,
       imageUrl: httpUrl(entry?.urlToImage),
+      // No JSON news provider in this set publishes a per-article video, so the
+      // field stays null rather than being guessed from the article page.
+      videoUrl: null,
       sourceId: "newsapi",
       sourceLabel: capped(stripHtml(entry?.source?.name ?? ""), 80) || "NewsAPI",
       publishedAt: isoDate2(entry?.publishedAt),
@@ -302,6 +311,9 @@ async function fetchGuardian(topic, query, limit) {
       summary: capped(stripHtml(entry?.fields?.trailText ?? ""), 600),
       url,
       imageUrl: httpUrl(entry?.fields?.thumbnail),
+      // No JSON news provider in this set publishes a per-article video, so the
+      // field stays null rather than being guessed from the article page.
+      videoUrl: null,
       sourceId: "guardian",
       sourceLabel: capped(stripHtml(entry?.sectionName ?? ""), 80) || "The Guardian",
       publishedAt: isoDate2(entry?.webPublicationDate),
@@ -351,21 +363,23 @@ function tagUrls(xml, tag) {
   }
   return urls;
 }
-function imageMediaUrls(xml, tag) {
+function mediaTagUrls(xml, tag) {
   const images = [];
+  const videos = [];
   const others = [];
   for (const match of xml.matchAll(new RegExp(`<${tag}\\b[^>]*>`, "gi"))) {
     const element = match[0];
     const url = element.match(/\burl\s*=\s*["']([^"']+)["']/i)?.[1];
     if (!url) continue;
-    const declaredImage = /\btype\s*=\s*["']image\//i.test(element) || /\bmedium\s*=\s*["']image["']/i.test(element);
-    (declaredImage ? images : others).push(url);
+    if (/\btype\s*=\s*["']video\//i.test(element) || /\bmedium\s*=\s*["']video["']/i.test(element)) videos.push(url);
+    else if (/\btype\s*=\s*["']image\//i.test(element) || /\bmedium\s*=\s*["']image["']/i.test(element)) images.push(url);
+    else others.push(url);
   }
-  return { images, others };
+  return { images, videos, others };
 }
 function rssItemImage(item) {
-  const media = imageMediaUrls(item, "media:content");
-  const enclosures = imageMediaUrls(item, "enclosure");
+  const media = mediaTagUrls(item, "media:content");
+  const enclosures = mediaTagUrls(item, "enclosure");
   const candidates = [
     ...media.images,
     ...enclosures.images,
@@ -380,6 +394,30 @@ function rssItemImage(item) {
   }
   return null;
 }
+function youTubeWatchUrl(value) {
+  const id = value.match(
+    /(?:youtube\.com\/(?:watch\?(?:[^"'\s]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[^A-Za-z0-9_-]|$)/
+  )?.[1];
+  return id && YOUTUBE_ID.test(id) ? `https://www.youtube.com/watch?v=${id}` : null;
+}
+function rssItemVideo(item) {
+  const media = mediaTagUrls(item, "media:content");
+  const enclosures = mediaTagUrls(item, "enclosure");
+  const candidates = [
+    ...media.videos,
+    ...enclosures.videos,
+    ...[...item.matchAll(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\/[^\s"'<>]+/gi)].map((match) => match[0]),
+    ...media.others,
+    ...enclosures.others
+  ];
+  for (const candidate of candidates) {
+    const youtube = youTubeWatchUrl(candidate);
+    if (youtube) return youtube;
+    const url = httpUrl(candidate);
+    if (url && VIDEO_FILE.test(url)) return url;
+  }
+  return null;
+}
 function parseRssFeed(xml, sourceId, sourceLabel) {
   const items = xml.match(/<item[\s>][\s\S]*?<\/item>/g) || [];
   return items.slice(0, RSS_ITEM_LIMIT).flatMap((item) => {
@@ -388,12 +426,14 @@ function parseRssFeed(xml, sourceId, sourceLabel) {
     if (!url || !title) return [];
     const summary = capped(stripHtml(rssField(item, "description")), 600);
     const imageUrl = rssItemImage(item);
+    const videoUrl = rssItemVideo(item);
     return [{
       id: articleId(sourceId, url),
       title,
       summary,
       url,
       imageUrl,
+      videoUrl,
       sourceId,
       sourceLabel,
       publishedAt: isoDate2(rssField(item, "pubDate")),
@@ -763,7 +803,7 @@ function createSpaceNewsRouter() {
   });
   return router;
 }
-var GUARDIAN_NEWS_KEY_ENV, GUARDIAN_NEWS_KEY_LEGACY_ENV, NEWS_API_VERSION, TOPICS, MAX_LIMIT, DEFAULT_LIMIT, UPSTREAM_TIMEOUT_MS, CACHE_TTL_MS, PAPERS_TTL_MS, MAX_CACHE_ENTRIES, RATE_WINDOW_MS2, RATE_MAX, ARXIV_DOCS, ENTITIES, RSS_FEEDS, RSS_HEADERS, NEWS_SOURCES, RSS_ITEM_LIMIT, ARXIV_HEADERS, NOVA_EVIDENCE_CACHE_TTL_MS, NOVA_EVIDENCE_CACHE_MAX, novaEvidenceCache, SNAPSHOT_LIMIT, SNAPSHOT_RETENTION_DAYS, NEWS_TOPICS, spaceNewsRouter;
+var GUARDIAN_NEWS_KEY_ENV, GUARDIAN_NEWS_KEY_LEGACY_ENV, NEWS_API_VERSION, TOPICS, MAX_LIMIT, DEFAULT_LIMIT, UPSTREAM_TIMEOUT_MS, CACHE_TTL_MS, PAPERS_TTL_MS, MAX_CACHE_ENTRIES, RATE_WINDOW_MS2, RATE_MAX, ARXIV_DOCS, ENTITIES, RSS_FEEDS, RSS_HEADERS, NEWS_SOURCES, RSS_ITEM_LIMIT, YOUTUBE_ID, VIDEO_FILE, ARXIV_HEADERS, NOVA_EVIDENCE_CACHE_TTL_MS, NOVA_EVIDENCE_CACHE_MAX, novaEvidenceCache, SNAPSHOT_LIMIT, SNAPSHOT_RETENTION_DAYS, NEWS_TOPICS, spaceNewsRouter;
 var init_spaceNews = __esm({
   "server/spaceNews.ts"() {
     "use strict";
@@ -854,6 +894,8 @@ var init_spaceNews = __esm({
       }))
     ];
     RSS_ITEM_LIMIT = 60;
+    YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+    VIDEO_FILE = /\.(?:mp4|webm|ogv|mov)(?:[?#]|$)/i;
     ARXIV_HEADERS = { "User-Agent": "NOVA-workspace/1.0 (astronomy reader)" };
     NOVA_EVIDENCE_CACHE_TTL_MS = 3 * 6e4;
     NOVA_EVIDENCE_CACHE_MAX = 100;

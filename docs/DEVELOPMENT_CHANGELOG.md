@@ -3,6 +3,57 @@
 Newest first. Every entry states what changed, which files, and how it was verified.
 Nothing here is a plan; if it was not executed it is not listed.
 
+## 2026-12-26 — Videos in the news hub: per-story playback and a space video collection
+
+### What changed
+
+- `server/spaceNews.ts` gained `rssItemVideo` and `youTubeWatchUrl`. A story now
+  carries `videoUrl` when its source published one: a `<media:content>` or
+  `<enclosure>` declared `video/*`, a YouTube link inside the story body
+  (`watch`, `youtu.be`, `embed`, `shorts`, `live` all normalise to
+  `https://www.youtube.com/watch?v=<id>`), or a plainly video-shaped enclosure.
+  Spaceflight News’ optional `video_url` is passed through; the JSON providers
+  that publish no per-article video report `null` rather than guessing one.
+- `src/workspace/news/NewsSurface.tsx`: a headline whose source sent a video
+  gets a play button on its photo and a `Video` chip in its meta. Pressing play
+  swaps the photo for an inline player — a `youtube-nocookie.com` iframe (the
+  existing CSP already allows that host) or a `<video>` element for a direct
+  file — and the ticker marks video headlines the same way. `describeNewsVideo`
+  returns `null` for anything unplayable, so the button only exists where
+  playback can work.
+- New `src/workspace/news/NewsVideos.tsx` and a **Videos** collection in the hub.
+  It reads `/api/space-videos?mode=videos` — the endpoint CosmoVision already
+  uses — revalidates every 11-character id, rebuilds the thumbnail from that id
+  instead of trusting a payload URL, and plays in place. A curated answer says
+  it is curated, a failure says so with a retry, and an empty answer says it is
+  empty. The header Refresh button now covers this collection too.
+- `src/workspace/news/newsFormat.ts` holds `fillTemplate`/`formatDate`, which
+  both collections need; `NewsSurface` re-exports them so its public shape is
+  unchanged and the lazy component does not import the surface back.
+- Trilingual copy (`wsNewsTabVideos`, `wsNewsVideos*`, `wsNewsVideoBadge`,
+  `wsNewsVideoAgency`, `wsNewsPlayVideo`, `wsNewsVideoPrompt`) added to en/si/ta;
+  `src/styles/workspace.css` gained the media slot, play button, 16:9 player
+  frame, `Video` chip and duration badge, all on existing tokens.
+
+### Verification
+
+- `npm run test:space-news` — 23 tests pass, including a new one for the six
+  YouTube link shapes, video enclosures, Media RSS video, audio/relative/data:
+  rejection, "no video means null" and the Spaceflight `video_url` passthrough.
+- `npm run test:workspace-news` — 16 tests pass, including new coverage that the
+  play button and `Video` chip appear only for video stories, that playback
+  starts in the card with a named `youtube-nocookie` frame, that the Videos
+  collection lists validated ids with rebuilt thumbnails, durations, the curated
+  note, the Ask NOVA prompt, and the failed-feed retry.
+- `npm run lint`, `test:phase8c` (en/si/ta key parity), `test:design`,
+  `test:contrast`, `test:a11y`, `test:space-videos`, `test:security-headers`,
+  `test:api-routes` — passed.
+- `npm run build` — passed; `api/index.js` regenerated for Vercel.
+- The running app was checked against the live curated catalogue
+  (`/api/space-videos` returns valid ids), but YouTube playback itself is
+  unreachable from this sandbox, so actual video rendering is unverified in a
+  browser and still owes a real-browser pass.
+
 ## 2026-12-26 — News hub shows the publisher's photo on every headline
 
 ### What changed

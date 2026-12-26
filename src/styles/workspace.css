@@ -1713,6 +1713,100 @@ button.nova-chip:hover {
   color: var(--color-ws-accent-ink);
 }
 
+/* Media slot: the story photo, with a play button when the source also
+   published a video. The wrapper is what the button is positioned against. */
+.nova-news-card__media {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+}
+button.nova-news-card__media {
+  cursor: pointer;
+}
+button.nova-news-card__media:focus-visible {
+  outline: 2px solid var(--color-ws-accent-ink);
+  outline-offset: -2px;
+}
+.nova-news-card__play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, #ffffff 26%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, #061019 74%, transparent);
+  color: #f4f8ff;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 42%);
+  transition: transform 160ms var(--ease-out-expo), background 160ms var(--ease-out-expo);
+}
+button.nova-news-card__play {
+  cursor: pointer;
+}
+button.nova-news-card__play:hover {
+  background: color-mix(in srgb, #061019 88%, transparent);
+  transform: translate(-50%, -50%) scale(1.06);
+}
+button.nova-news-card__play:focus-visible {
+  outline: 2px solid var(--color-ws-accent-ink);
+  outline-offset: 2px;
+}
+/* Inline player. Same 16:9 frame as the photo, so swapping one for the other
+   does not jump the card's layout. */
+.nova-news-card__video {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-bottom: 1px solid var(--color-ws-line);
+  background: #000;
+}
+.nova-news-card__video iframe,
+.nova-news-card__video video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+/* “Video” / “agency” chip shared by the ticker and the cards. */
+.nova-news-video-flag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--color-ws-accent) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-ws-accent) 14%, transparent);
+  color: var(--color-ws-accent-ink);
+  font-family: var(--font-mono);
+  font-size: 0.5rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.nova-video-card__duration {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  padding: 0.1rem 0.35rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, #061019 82%, transparent);
+  color: #f4f8ff;
+  font-family: var(--font-mono);
+  font-size: 0.5625rem;
+  letter-spacing: 0.04em;
+}
+
 .nova-paper {
   min-width: 0;
   padding-top: 0.75rem;

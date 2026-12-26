@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import express from 'express';
-import { createSpaceNewsRouter, parseArxivFeed, parseRssFeed, rssItemImage, searchNovaEvidence, stripHtml } from '../server/spaceNews.ts';
+import { createSpaceNewsRouter, parseArxivFeed, parseRssFeed, rssItemImage, rssItemVideo, searchNovaEvidence, stripHtml, youTubeWatchUrl } from '../server/spaceNews.ts';
 
 const realFetch = globalThis.fetch;
 // Both Guardian news names: the canonical one and its deprecated alias must be
@@ -65,6 +65,7 @@ const spaceflightBody = {
       title: 'Webb spots a <b>watery</b> world &amp; more',
       url: 'https://spaceflight.example/webb-water',
       image_url: 'https://spaceflight.example/webb.jpg',
+      video_url: 'https://youtu.be/dQw4w9WgXcQ',
       news_site: 'Spaceflight Now',
       summary: '<p>JWST found <script>alert(1)</script>water vapour.</p>',
       published_at: '2026-11-06T10:00:00Z',
@@ -213,6 +214,9 @@ test('unconfigured providers are skipped, configured ones are merged, deduped an
     assert.equal(webb.title, 'Webb spots a watery world & more');
     assert.match(webb.summary, /water vapour/);
     assert.equal(/<[a-z]/i.test(webb.summary), false);
+    // A provider that does publish a video keeps it; the others stay null.
+    assert.equal(webb.videoUrl, 'https://youtu.be/dQw4w9WgXcQ');
+    assert.equal(body.items[0].videoUrl, null, 'no video is invented for a provider that sends none');
 
     // Unconfigured providers are never called, and no key appears anywhere.
     assert.equal(calls.some((call) => call.url.startsWith('https://newsapi.org')), false);
@@ -521,6 +525,61 @@ test('RSS photos come from enclosures, Media RSS tags or an inline <img>, never 
   assert.equal(items[0].summary, 'Wide field.', 'the inline markup never leaks into the summary');
 });
 
+test('RSS videos come from video enclosures, Media RSS tags or a YouTube link, normalised to a watch URL', () => {
+  assert.equal(
+    rssItemVideo('<item><enclosure url="https://www.nasa.gov/clip.mp4" type="video/mp4"/></item>'),
+    'https://www.nasa.gov/clip.mp4',
+  );
+  assert.equal(
+    rssItemVideo('<item><media:content medium="video" url="https://www.esa.int/clip.webm"/></item>'),
+    'https://www.esa.int/clip.webm',
+  );
+  // The usual agency shape: a YouTube link pasted into the story body.
+  assert.equal(
+    rssItemVideo('<item><content:encoded><![CDATA[<p>Watch <a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ">this</a></p>]]></content:encoded></item>'),
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+  );
+  assert.equal(
+    rssItemVideo('<item><description>https://youtu.be/dQw4w9WgXcQ?t=30</description></item>'),
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+  );
+  assert.equal(
+    rssItemVideo('<item><description>https://www.youtube.com/shorts/dQw4w9WgXcQ</description></item>'),
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+  );
+
+  // Nothing usable: a channel link is not a video, an audio enclosure is not a
+  // video, and a relative path or a data: payload is refused outright.
+  assert.equal(rssItemVideo('<item><description>https://www.youtube.com/@NASA</description></item>'), null);
+  assert.equal(rssItemVideo('<item><enclosure url="https://x.example/a.mp3" type="audio/mpeg"/></item>'), null);
+  assert.equal(rssItemVideo('<item><media:content type="video/mp4" url="/clip.mp4"/></item>'), null);
+  assert.equal(rssItemVideo('<item><enclosure url="data:video/mp4;base64,AAAA"/></item>'), null);
+  assert.equal(rssItemVideo('<item><title>Text only</title></item>'), null, 'no video means null, not a guess');
+
+  // An unlabelled enclosure that is plainly a video file still counts.
+  assert.equal(rssItemVideo('<item><enclosure url="https://x.example/b.mp4"/></item>'), 'https://x.example/b.mp4');
+
+  // Every YouTube shape collapses to one canonical URL the client can embed.
+  for (const link of [
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    'https://youtu.be/dQw4w9WgXcQ',
+    'https://www.youtube.com/embed/dQw4w9WgXcQ',
+    'https://www.youtube.com/shorts/dQw4w9WgXcQ',
+    'https://www.youtube.com/live/dQw4w9WgXcQ',
+    'https://www.youtube.com/watch?feature=share&v=dQw4w9WgXcQ',
+  ]) {
+    assert.equal(youTubeWatchUrl(link), 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', link);
+  }
+  assert.equal(youTubeWatchUrl('https://www.youtube.com/watch?v=short'), null, 'an id is exactly 11 characters');
+
+  // The parser attaches the video to the story that carries it.
+  const xml = `<rss><channel><item><title>Launch replay</title><link>https://www.nasa.gov/launch/</link><description><![CDATA[<p>Replay.</p><a href="https://youtu.be/dQw4w9WgXcQ">video</a>]]></description></item></channel></rss>`;
+  const items = parseRssFeed(xml, 'nasa', 'NASA');
+  assert.equal(items[0].videoUrl, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  assert.equal(items[0].summary, 'Replay. video', 'tag stripping keeps the link text, never the markup');
+  assert.equal(/https?:|<[a-z]/i.test(items[0].summary), false, 'the raw URL never reaches the summary');
+});
+
 /* ------------------------------------------------------ daily snapshots */
 
 const CRON = 'cron-secret-TEST-321';
@@ -584,7 +643,7 @@ test('refresh reports store failure honestly instead of claiming success', async
 
 test('when every provider fails, the feed serves the last snapshot, marked, instead of an empty error', async () => {
   const snapshotRow = {
-    items: [{ id: 'snap-1', title: 'Snapshot story', summary: '', url: 'https://www.nasa.gov/snap/', imageUrl: null, sourceId: 'spaceflight', sourceLabel: 'Spaceflight News', publishedAt: '2026-11-29T00:00:00.000Z', kind: 'news' }],
+    items: [{ id: 'snap-1', title: 'Snapshot story', summary: '', url: 'https://www.nasa.gov/snap/', imageUrl: null, sourceId: 'spaceflight', sourceLabel: 'Spaceflight News', publishedAt: '2026-11-29T00:00:00.000Z', videoUrl: null, kind: 'news' }],
     sources: [{ id: 'spaceflight', label: 'Spaceflight News', kind: 'news', envVar: null, docs: '', configured: true, state: 'ok', count: 1 }],
     fetched_at: '2026-11-29T03:00:00.000Z',
   };

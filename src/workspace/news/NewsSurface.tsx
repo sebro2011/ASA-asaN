@@ -24,6 +24,7 @@ import {
   ChevronRight,
   CalendarDays,
   ExternalLink,
+  Film,
   Loader2,
   MessageSquare,
   Newspaper,
@@ -35,14 +36,19 @@ import {
 } from 'lucide-react';
 import { navigate } from '../../app/router';
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
+import { fillTemplate, formatDate } from './newsFormat';
+
+// Re-exported so the surface's public shape is unchanged for existing callers.
+export { fillTemplate, formatDate } from './newsFormat';
 import { queuePrompt, queueThinking } from '../chat/pendingPrompt';
 
 const NasaLiveFeed = lazyWithRetry(() => import('../../components/NasaNewsFeed.jsx'));
 const NasaArchiveExplorer = lazyWithRetry(() => import('../../components/NASANewsExplorer.jsx'));
 const CosmicCalendar = lazyWithRetry(() => import('../../components/CosmicCalendar.jsx'));
+const NewsVideos = lazyWithRetry(() => import('./NewsVideos'));
 
 export type NewsTopic = 'all' | 'missions' | 'universe' | 'earth';
-type NewsView = 'headlines' | 'nasa' | 'archive' | 'papers' | 'events';
+type NewsView = 'headlines' | 'videos' | 'nasa' | 'archive' | 'papers' | 'events';
 
 export interface NewsItem {
   id: string;
@@ -50,6 +56,8 @@ export interface NewsItem {
   summary: string;
   url: string;
   imageUrl: string | null;
+  /** The story's own video, or `null`. Older cached payloads may omit it. */
+  videoUrl?: string | null;
   sourceId: string;
   sourceLabel: string;
   publishedAt: string | null;
@@ -93,6 +101,7 @@ const NEWS_TICKER_INTERVAL_MS = 7000;
 
 const NEWS_VIEWS: Array<{ id: NewsView; labelKey: string; icon: typeof Newspaper }> = [
   { id: 'headlines', labelKey: 'wsNewsTabHeadlines', icon: Newspaper },
+  { id: 'videos', labelKey: 'wsNewsTabVideos', icon: Film },
   { id: 'nasa', labelKey: 'wsNewsTabNasa', icon: Radio },
   { id: 'archive', labelKey: 'wsNewsTabArchive', icon: Archive },
   { id: 'papers', labelKey: 'wsNewsTabPapers', icon: BookOpen },
@@ -105,23 +114,6 @@ const TOPICS: { id: NewsTopic; labelKey: string }[] = [
   { id: 'universe', labelKey: 'wsNewsTopicUniverse' },
   { id: 'earth', labelKey: 'wsNewsTopicEarth' },
 ];
-
-export function fillTemplate(template: string, values: Record<string, string>): string {
-  return template.replace(/\{\{(\w+)\}\}/g, (match, key: string) =>
-    Object.prototype.hasOwnProperty.call(values, key) ? values[key] : match,
-  );
-}
-
-export function formatDate(value: string | null, language: string): string {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  try {
-    return date.toLocaleDateString(language, { year: 'numeric', month: 'short', day: 'numeric' });
-  } catch {
-    return date.toISOString().slice(0, 10);
-  }
-}
 
 function askNova(prompt: string) {
   if (!queuePrompt(prompt)) return;
@@ -168,6 +160,73 @@ function SourceChip({ source }: { source: SourceReport }) {
  * degrades to the placeholder instead of a broken frame — the placeholder
  * names the source, it never stands in for a picture that does not exist.
  */
+/**
+ * What can actually be embedded for a story: a YouTube id (played in a
+ * `youtube-nocookie` iframe, which the CSP allows) or a direct video file.
+ *
+ * Anything else — a publisher page, an audio enclosure, a `javascript:` string
+ * — returns `null`, so the play button only exists where playback can work. A
+ * story whose source sent no video therefore renders exactly as it did before.
+ */
+export type NewsVideo = { kind: 'youtube'; id: string } | { kind: 'file'; url: string };
+
+export function describeNewsVideo(url: string | null | undefined): NewsVideo | null {
+  if (!url) return null;
+  const id = url.match(
+    /(?:youtube\.com\/(?:watch\?(?:[^"'\s]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[^A-Za-z0-9_-]|$)/,
+  )?.[1];
+  if (id) return { kind: 'youtube', id };
+  if (/^https?:\/\//i.test(url) && /\.(?:mp4|webm|ogv|mov)(?:[?#]|$)/i.test(url)) return { kind: 'file', url };
+  return null;
+}
+
+/** The inline player. `title` is the story headline, so the frame is named. */
+function NewsVideoFrame({ video, title }: { video: NewsVideo; title: string }) {
+  return (
+    <div className="nova-news-card__video">
+      {video.kind === 'youtube' ? (
+        <iframe
+          src={`https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&rel=0`}
+          title={title}
+          loading="lazy"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowFullScreen
+        />
+      ) : (
+        <video src={video.url} controls autoPlay playsInline preload="metadata" />
+      )}
+    </div>
+  );
+}
+
+/**
+ * A headline's media slot: its photo, with a play button when the source also
+ * published a video. Playback starts in place, so the reader never leaves the
+ * hub to find out whether the story has a video.
+ */
+function NewsCardMedia({ item, playLabel }: { item: NewsItem; playLabel: string }) {
+  const [playing, setPlaying] = useState(false);
+  const video = describeNewsVideo(item.videoUrl);
+
+  if (playing && video) return <NewsVideoFrame video={video} title={item.title} />;
+
+  return (
+    <div className="nova-news-card__media">
+      <NewsPhoto item={item} variant="card" />
+      {video ? (
+        <button type="button" className="nova-news-card__play" onClick={() => setPlaying(true)} aria-label={playLabel}>
+          <Play size={18} strokeWidth={0} fill="currentColor" aria-hidden="true" />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** “Video” chip used by the ticker meta and the card meta. */
+function VideoFlag({ label }: { label: string }) {
+  return <span className="nova-news-video-flag">{label}</span>;
+}
+
 function NewsPhoto({ item, variant }: { item: NewsItem; variant: 'card' | 'ticker' }) {
   const [failed, setFailed] = useState(false);
   const base = variant === 'card' ? 'nova-news-card__image' : 'nova-news-ticker__photo';
@@ -252,6 +311,7 @@ function NewsTicker({ items, language }: { items: NewsItem[]; language: string }
             <time dateTime={activeItem.publishedAt ?? undefined}>
               {formatDate(activeItem.publishedAt, language) || '—'}
             </time>
+            {describeNewsVideo(activeItem.videoUrl ?? null) ? <VideoFlag label={t('wsNewsVideoBadge')} /> : null}
           </p>
           <a className="nova-news-ticker__title" href={activeItem.url} target="_blank" rel="noopener noreferrer">
             <span>{activeItem.title}</span>
@@ -410,7 +470,7 @@ export default function NewsSurface() {
           </h1>
           <p className="mt-2 max-w-[46rem] text-[13px] leading-relaxed text-ws-text-2">{t('wsNewsSubtitle')}</p>
         </div>
-        {(view === 'headlines' || view === 'papers') ? (
+        {(view === 'headlines' || view === 'papers' || view === 'videos') ? (
           <button type="button" className="nova-btn nova-btn--secondary" onClick={retry} disabled={news.status === 'loading'}>
             <RefreshCw size={13} strokeWidth={2} aria-hidden="true" />
             {t('wsNewsRefresh')}
@@ -541,12 +601,13 @@ export default function NewsSurface() {
             });
             return (
               <li key={item.id} className="nova-news-card">
-                <NewsPhoto item={item} variant="card" />
+                <NewsCardMedia item={item} playLabel={t('wsNewsPlayVideo')} />
                 <div className="nova-news-card__body">
                   <p className="nova-news-card__meta">
                     <span>{item.sourceLabel || item.sourceId}</span>
                     <span aria-hidden="true">·</span>
                     <time dateTime={item.publishedAt ?? undefined}>{formatDate(item.publishedAt, language)}</time>
+                    {describeNewsVideo(item.videoUrl) ? <VideoFlag label={t('wsNewsVideoBadge')} /> : null}
                   </p>
                   <a className="nova-news-card__title" href={item.url} target="_blank" rel="noopener noreferrer">
                     {item.title}
@@ -568,6 +629,12 @@ export default function NewsSurface() {
           })}
         </ul>
       ) : null}
+      </section>}
+
+      {view === 'videos' && <section id="nova-news-panel-videos" aria-label={t('wsNewsTabVideos')} className="mt-4">
+        <Suspense fallback={<p className="nova-card flex items-center gap-2 p-5 text-[12.5px] text-ws-text-3" role="status"><Loader2 size={13} className="nova-spin" aria-hidden="true" />{t('wsNewsVideosLoading')}</p>}>
+          <NewsVideos attempt={attempt} onAsk={askNova} />
+        </Suspense>
       </section>}
 
       {view === 'papers' && <section id="nova-news-panel-papers" aria-labelledby="nova-papers-heading" className="nova-card mt-4 p-5">
