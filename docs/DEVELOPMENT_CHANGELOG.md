@@ -32,6 +32,19 @@ Nothing here is a plan; if it was not executed it is not listed.
 `test:phase8b` 6/6, `test:security-performance` 8/8, `test:brand` 4/4,
 `test:workspace` 11 + 5.
 
+### Deployed
+
+- Vercel `cosmora.` now builds: `dpl_Doq4uF5xzky9pqsu5JHG1BQMdyb7` (commit
+  `374940d`) went `READY` after the previous three commits had all ended
+  `ERROR` with `BUILD_UTILS_SPAWN_1`.
+- `NOVA_LIFE_LOCAL_OWNER=1` was added to the project's production, preview and
+  development environments and both environments were redeployed
+  (`dpl_DTrbWFukTvGXEoyGbJhk95fbWqwy` production, `dpl_5Y2JwhtL6SZjVCG6vrwnH1PXic7`
+  preview). Until this branch
+  reaches `main`, the production alias still runs `main`'s auth code, where the
+  variable is inert and `/api/nova/life/*` still answers 503
+  `LIFE_AUTH_NOT_CONFIGURED`.
+
 ## 2026-12-26 — NOVA Intelligence: approvals that land, honest auth copy, real tabs
 
 ### What changed
