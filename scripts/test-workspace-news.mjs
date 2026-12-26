@@ -67,7 +67,7 @@ const NEWS_BODY = {
       title: 'Webb measures a rocky exoplanet atmosphere',
       summary: 'Transmission spectra hint at a thin atmosphere around a nearby super-Earth.',
       url: 'https://example.org/webb-exoplanet',
-      imageUrl: null,
+      imageUrl: 'https://cdn.example.org/webb.jpg',
       sourceId: 'spaceflight',
       sourceLabel: 'Spaceflight Now',
       publishedAt: '2026-11-07T09:00:00Z',
@@ -215,6 +215,73 @@ test('stories render with their publisher, an outbound link and a grounded Ask N
     assert.match(prompt, /Transmission spectra/);
     assert.equal(window.sessionStorage.getItem('nova_pending_thinking'), 'thinking');
     assert.equal(window.location.pathname, '/chat');
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('every story shows its publisher photo, and a photo-less story shows a labelled frame', async () => {
+  const dom = installDom();
+  try {
+    stubFetch();
+    const app = await mountNews();
+
+    const cards = [...document.querySelectorAll('.nova-news-card')];
+    assert.equal(cards.length, 2);
+
+    // A story with a photo renders it in a lazy, referrer-free <img>.
+    const photo = cards[0].querySelector('img[data-news-photo="spaceflight-1"]');
+    assert.ok(photo, 'the delivered imageUrl is rendered');
+    assert.equal(photo.getAttribute('src'), 'https://cdn.example.org/webb.jpg');
+    assert.equal(photo.getAttribute('loading'), 'lazy');
+    assert.equal(photo.getAttribute('decoding'), 'async');
+    assert.equal(photo.getAttribute('referrerpolicy'), 'no-referrer');
+    assert.equal(photo.getAttribute('alt'), '', 'the adjacent headline carries the text alternative');
+    assert.match(photo.className, /nova-news-card__image/);
+
+    // A story the publisher sent without a picture keeps the same frame and
+    // names the source instead of showing a broken image.
+    assert.equal(cards[1].querySelector('img'), null, 'no image element is invented');
+    const frame = cards[1].querySelector('.nova-news-card__image--fallback');
+    assert.ok(frame, 'the empty photo slot is filled with a labelled frame');
+    assert.match(frame.textContent, /The Guardian/);
+    assert.equal(frame.getAttribute('aria-hidden'), 'true', 'the source name is not announced twice');
+
+    // A URL that stops answering degrades to that frame instead of a broken icon.
+    await app.act(async () => {
+      photo.dispatchEvent(new window.Event('error', { bubbles: false }));
+    });
+    const swapped = cards[0].querySelector('.nova-news-card__image--fallback');
+    assert.ok(swapped, 'a failed load falls back to the labelled frame');
+    assert.match(swapped.textContent, /Spaceflight Now/);
+    assert.equal(cards[0].querySelector('img'), null);
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('the ticker shows the active story photo and swaps it with the headline', async () => {
+  const dom = installDom();
+  try {
+    stubFetch();
+    const app = await mountNews();
+    const ticker = document.querySelector('.nova-news-ticker');
+    assert.ok(ticker);
+
+    const first = ticker.querySelector('img.nova-news-ticker__photo');
+    assert.ok(first, 'the featured headline carries its photo');
+    assert.equal(first.getAttribute('src'), 'https://cdn.example.org/webb.jpg');
+    assert.equal(first.getAttribute('referrerpolicy'), 'no-referrer');
+
+    const next = ticker.querySelector('[aria-label="Next headline"]');
+    await app.act(async () => next.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    assert.match(ticker.textContent, /Black hole jet traced to its launch point/);
+    assert.equal(ticker.querySelector('img.nova-news-ticker__photo'), null, 'the second story has no photo');
+    const frame = ticker.querySelector('.nova-news-ticker__photo--fallback');
+    assert.ok(frame, 'the photo slot is kept for a story without one');
+    assert.equal(frame.getAttribute('aria-hidden'), 'true');
     await app.unmount();
   } finally {
     dom.window.close();

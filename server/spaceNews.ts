@@ -429,6 +429,72 @@ function rssField(item: string, tag: string): string {
   return match[1].replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, '$1').trim();
 }
 
+/**
+ * Every `url="…"` (or `src="…"`) inside the tags of one kind, in document
+ * order. Tags are matched on their full name so `media:content` is never
+ * confused with an unrelated `<content>`.
+ */
+function tagUrls(xml: string, tag: string): string[] {
+  const urls: string[] = [];
+  for (const match of xml.matchAll(new RegExp(`<${tag}\\b[^>]*>`, 'gi'))) {
+    const value = match[0].match(/\b(?:url|href|src)\s*=\s*["']([^"']+)["']/i)?.[1];
+    if (value) urls.push(value);
+  }
+  return urls;
+}
+
+/** Media RSS tags that declare an image, tested against the tag's own markup. */
+function imageMediaUrls(xml: string, tag: string): { images: string[]; others: string[] } {
+  const images: string[] = [];
+  const others: string[] = [];
+  for (const match of xml.matchAll(new RegExp(`<${tag}\\b[^>]*>`, 'gi'))) {
+    const element = match[0];
+    const url = element.match(/\burl\s*=\s*["']([^"']+)["']/i)?.[1];
+    if (!url) continue;
+    // `type="image/jpeg"` or `medium="image"` says this is a picture; an
+    // unlabelled enclosure might be audio, so it is only a fallback.
+    const declaredImage = /\btype\s*=\s*["']image\//i.test(element) || /\bmedium\s*=\s*["']image["']/i.test(element);
+    (declaredImage ? images : others).push(url);
+  }
+  return { images, others };
+}
+
+/**
+ * The picture a feed item carries, or `null`.
+ *
+ * Feeds describe their photo in at least four different ways and none of them
+ * is mandatory, which is why agency feeds used to reach the hub with an empty
+ * image slot. Tried in order, first valid http(s) URL wins:
+ *
+ *   1. `<media:content>` / `<enclosure>` declared as an image
+ *   2. `<media:thumbnail>` — Media RSS
+ *   3. the first `<img src>` inside `<content:encoded>` or `<description>`
+ *      (what WordPress-based NASA feeds actually publish)
+ *   4. any remaining enclosure URL, including an unlabelled one
+ *
+ * `httpUrl` is the filter: `data:` payloads, relative paths, `javascript:` and
+ * malformed strings are dropped, so a card can never render a broken or
+ * hostile source. `null` means "this story has no photo", which the UI shows
+ * as a labelled placeholder rather than an invented image.
+ */
+export function rssItemImage(item: string): string | null {
+  const media = imageMediaUrls(item, 'media:content');
+  const enclosures = imageMediaUrls(item, 'enclosure');
+  const candidates = [
+    ...media.images,
+    ...enclosures.images,
+    ...tagUrls(item, 'media:thumbnail'),
+    ...[...item.matchAll(/<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)].map((match) => match[1]),
+    ...media.others,
+    ...enclosures.others,
+  ];
+  for (const candidate of candidates) {
+    const url = httpUrl(candidate);
+    if (url) return url;
+  }
+  return null;
+}
+
 export function parseRssFeed(xml: string, sourceId: NewsSourceId, sourceLabel: string): NewsItem[] {
   const items = xml.match(/<item[\s>][\s\S]*?<\/item>/g) || [];
   return items.slice(0, RSS_ITEM_LIMIT).flatMap((item): NewsItem[] => {
@@ -436,13 +502,13 @@ export function parseRssFeed(xml: string, sourceId: NewsSourceId, sourceLabel: s
     const url = httpUrl(stripHtml(rssField(item, 'link')));
     if (!url || !title) return [];
     const summary = capped(stripHtml(rssField(item, 'description')), 600);
-    const enclosure = item.match(/<enclosure[^>]*url="([^"]+)"/)?.[1] ?? null;
+    const imageUrl = rssItemImage(item);
     return [{
       id: articleId(sourceId, url),
       title,
       summary,
       url,
-      imageUrl: httpUrl(enclosure),
+      imageUrl,
       sourceId,
       sourceLabel,
       publishedAt: isoDate(rssField(item, 'pubDate')),

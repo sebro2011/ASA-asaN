@@ -3,6 +3,48 @@
 Newest first. Every entry states what changed, which files, and how it was verified.
 Nothing here is a plan; if it was not executed it is not listed.
 
+## 2026-12-26 — News hub shows the publisher's photo on every headline
+
+### What changed
+
+- `server/spaceNews.ts` gained `rssItemImage`: agency RSS feeds used to reach the
+  hub with an empty picture slot because only `<enclosure url>` was read. It now
+  also reads `<media:content>` (image-declared first), `<media:thumbnail>` and
+  the first `<img src>` inside `<content:encoded>`/`<description>` — the shape
+  WordPress-based NASA feeds actually publish. `httpUrl` still filters, so a
+  `data:` payload, a relative path or a `javascript:` URL is dropped instead of
+  being pointed at an `<img>`.
+- `src/workspace/news/NewsSurface.tsx` renders photos through one `NewsPhoto`
+  component used by both the headline cards and the featured ticker. It keeps
+  `loading="lazy"`, adds `decoding="async"`, keeps `referrerPolicy="no-referrer"`
+  (hotlink-protected CDNs answer 403 otherwise) and `alt=""` because the
+  headline beside it is the text alternative.
+- The featured ticker now shows the active story's photo, and swaps it with the
+  headline when the reader moves through the ticker.
+- A story with no photo, or one whose URL stops answering, now keeps the same
+  frame with the publisher's name and a newspaper glyph instead of leaving a
+  gap or a broken-image icon. The frame is `aria-hidden` — the source is
+  already named in the card meta line, so nothing is announced twice.
+- `src/styles/workspace.css`: the card photo moved from a fixed `8rem` strip to
+  a `16 / 9` frame, and the ticker gained a square photo (3.25rem under 640px),
+  with shared styles for the labelled fallback frame. No new colour tokens.
+
+### Verification
+
+- `npm run test:space-news` — 22 tests pass, including a new one for the four
+  photo shapes, image-over-audio preference, rejected `data:`/relative/script
+  URLs and "no photo means null".
+- `npm run test:workspace-news` — 12 tests pass, including new coverage that a
+  delivered `imageUrl` renders with lazy/async/no-referrer/empty-alt, that a
+  photo-less story shows the labelled frame, that a load error swaps to it, and
+  that the ticker photo follows the active headline.
+- `npm run lint`, `npm run test:design`, `npm run test:contrast`,
+  `npm run test:a11y` — passed.
+- Photos were verified through jsdom rendering and the Vite dev-server
+  transform; no live publisher fetch was possible from this environment, so
+  the upstream image coverage of NASA/ESA is reasoned from feed formats rather
+  than observed from the real feeds. A real-browser visual pass is still owed.
+
 ## 2026-12-26 — Update Viewer orders notes by posting date and retires them after 10 days
 
 ### What changed

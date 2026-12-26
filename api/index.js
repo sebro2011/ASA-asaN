@@ -146,6 +146,7 @@ __export(spaceNews_exports, {
   parseQuery: () => parseQuery,
   parseRssFeed: () => parseRssFeed,
   parseTopic: () => parseTopic,
+  rssItemImage: () => rssItemImage,
   searchNovaEvidence: () => searchNovaEvidence,
   sortAndDedupe: () => sortAndDedupe,
   spaceNewsRouter: () => spaceNewsRouter,
@@ -342,6 +343,43 @@ function rssField(item, tag) {
   if (!match) return "";
   return match[1].replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, "$1").trim();
 }
+function tagUrls(xml, tag) {
+  const urls = [];
+  for (const match of xml.matchAll(new RegExp(`<${tag}\\b[^>]*>`, "gi"))) {
+    const value = match[0].match(/\b(?:url|href|src)\s*=\s*["']([^"']+)["']/i)?.[1];
+    if (value) urls.push(value);
+  }
+  return urls;
+}
+function imageMediaUrls(xml, tag) {
+  const images = [];
+  const others = [];
+  for (const match of xml.matchAll(new RegExp(`<${tag}\\b[^>]*>`, "gi"))) {
+    const element = match[0];
+    const url = element.match(/\burl\s*=\s*["']([^"']+)["']/i)?.[1];
+    if (!url) continue;
+    const declaredImage = /\btype\s*=\s*["']image\//i.test(element) || /\bmedium\s*=\s*["']image["']/i.test(element);
+    (declaredImage ? images : others).push(url);
+  }
+  return { images, others };
+}
+function rssItemImage(item) {
+  const media = imageMediaUrls(item, "media:content");
+  const enclosures = imageMediaUrls(item, "enclosure");
+  const candidates = [
+    ...media.images,
+    ...enclosures.images,
+    ...tagUrls(item, "media:thumbnail"),
+    ...[...item.matchAll(/<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)].map((match) => match[1]),
+    ...media.others,
+    ...enclosures.others
+  ];
+  for (const candidate of candidates) {
+    const url = httpUrl(candidate);
+    if (url) return url;
+  }
+  return null;
+}
 function parseRssFeed(xml, sourceId, sourceLabel) {
   const items = xml.match(/<item[\s>][\s\S]*?<\/item>/g) || [];
   return items.slice(0, RSS_ITEM_LIMIT).flatMap((item) => {
@@ -349,13 +387,13 @@ function parseRssFeed(xml, sourceId, sourceLabel) {
     const url = httpUrl(stripHtml(rssField(item, "link")));
     if (!url || !title) return [];
     const summary = capped(stripHtml(rssField(item, "description")), 600);
-    const enclosure = item.match(/<enclosure[^>]*url="([^"]+)"/)?.[1] ?? null;
+    const imageUrl = rssItemImage(item);
     return [{
       id: articleId(sourceId, url),
       title,
       summary,
       url,
-      imageUrl: httpUrl(enclosure),
+      imageUrl,
       sourceId,
       sourceLabel,
       publishedAt: isoDate2(rssField(item, "pubDate")),

@@ -159,6 +159,42 @@ function SourceChip({ source }: { source: SourceReport }) {
   );
 }
 
+/**
+ * A story’s photo, or a labelled placeholder when the publisher shipped none.
+ *
+ * The image is decorative (`alt=""`): the headline sits beside it, so a text
+ * alternative here would be announced twice. `referrerPolicy="no-referrer"`
+ * stops hotlink-protected CDNs answering 403, and a failed or expired URL
+ * degrades to the placeholder instead of a broken frame — the placeholder
+ * names the source, it never stands in for a picture that does not exist.
+ */
+function NewsPhoto({ item, variant }: { item: NewsItem; variant: 'card' | 'ticker' }) {
+  const [failed, setFailed] = useState(false);
+  const base = variant === 'card' ? 'nova-news-card__image' : 'nova-news-ticker__photo';
+
+  if (!item.imageUrl || failed) {
+    return (
+      <div className={`${base} ${base}--fallback`} aria-hidden="true">
+        <Newspaper size={variant === 'card' ? 17 : 14} strokeWidth={1.6} />
+        {variant === 'card' ? <span>{item.sourceLabel || item.sourceId}</span> : null}
+      </div>
+    );
+  }
+
+  return (
+    <img
+      className={base}
+      src={item.imageUrl}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      data-news-photo={item.id}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 function NewsTicker({ items, language }: { items: NewsItem[]; language: string }) {
   const { t } = useTranslation();
   const [activeIndex, setActiveIndex] = useState(0);
@@ -208,18 +244,21 @@ function NewsTicker({ items, language }: { items: NewsItem[]; language: string }
       </div>
 
       <div className="nova-news-ticker__story" key={activeItem.id} aria-live="off">
-        <p className="nova-news-ticker__meta">
-          <span>{activeItem.sourceLabel || activeItem.sourceId}</span>
-          <span aria-hidden="true">·</span>
-          <time dateTime={activeItem.publishedAt ?? undefined}>
-            {formatDate(activeItem.publishedAt, language) || '—'}
-          </time>
-        </p>
-        <a className="nova-news-ticker__title" href={activeItem.url} target="_blank" rel="noopener noreferrer">
-          <span>{activeItem.title}</span>
-          <ArrowUpRight size={15} strokeWidth={1.9} aria-hidden="true" />
-        </a>
-        {activeItem.summary ? <p className="nova-news-ticker__summary">{activeItem.summary}</p> : null}
+        <NewsPhoto item={activeItem} variant="ticker" />
+        <div className="nova-news-ticker__copy">
+          <p className="nova-news-ticker__meta">
+            <span>{activeItem.sourceLabel || activeItem.sourceId}</span>
+            <span aria-hidden="true">·</span>
+            <time dateTime={activeItem.publishedAt ?? undefined}>
+              {formatDate(activeItem.publishedAt, language) || '—'}
+            </time>
+          </p>
+          <a className="nova-news-ticker__title" href={activeItem.url} target="_blank" rel="noopener noreferrer">
+            <span>{activeItem.title}</span>
+            <ArrowUpRight size={15} strokeWidth={1.9} aria-hidden="true" />
+          </a>
+          {activeItem.summary ? <p className="nova-news-ticker__summary">{activeItem.summary}</p> : null}
+        </div>
       </div>
 
       <div className="nova-news-ticker__controls" role="group" aria-label={t('wsNewsTickerEyebrow')}>
@@ -502,18 +541,7 @@ export default function NewsSurface() {
             });
             return (
               <li key={item.id} className="nova-news-card">
-                {item.imageUrl ? (
-                  <img
-                    className="nova-news-card__image"
-                    src={item.imageUrl}
-                    alt=""
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                    onError={(event) => {
-                      event.currentTarget.style.display = 'none';
-                    }}
-                  />
-                ) : null}
+                <NewsPhoto item={item} variant="card" />
                 <div className="nova-news-card__body">
                   <p className="nova-news-card__meta">
                     <span>{item.sourceLabel || item.sourceId}</span>

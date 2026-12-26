@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import express from 'express';
-import { createSpaceNewsRouter, parseArxivFeed, parseRssFeed, searchNovaEvidence, stripHtml } from '../server/spaceNews.ts';
+import { createSpaceNewsRouter, parseArxivFeed, parseRssFeed, rssItemImage, searchNovaEvidence, stripHtml } from '../server/spaceNews.ts';
 
 const realFetch = globalThis.fetch;
 // Both Guardian news names: the canonical one and its deprecated alias must be
@@ -477,6 +477,48 @@ test('RSS feed parser reads agency items: CDATA, entities, enclosure image, attr
   assert.equal(items[0].sourceId, 'nasa');
   assert.equal(items[0].sourceLabel, 'NASA');
   assert.equal(items[0].kind, 'news');
+});
+
+test('RSS photos come from enclosures, Media RSS tags or an inline <img>, never from data: or relative URLs', () => {
+  // The four shapes real agency feeds use. NASA's WordPress feed ships the
+  // photo inside content:encoded, ESA's uses Media RSS.
+  assert.equal(
+    rssItemImage('<item><enclosure url="https://www.nasa.gov/enclosure.jpg" type="image/jpeg"/></item>'),
+    'https://www.nasa.gov/enclosure.jpg',
+  );
+  assert.equal(
+    rssItemImage('<item><media:content medium="image" url="https://www.esa.int/media.jpg"/></item>'),
+    'https://www.esa.int/media.jpg',
+  );
+  assert.equal(
+    rssItemImage('<item><media:thumbnail url="https://www.esa.int/thumb.jpg"/></item>'),
+    'https://www.esa.int/thumb.jpg',
+  );
+  assert.equal(
+    rssItemImage('<item><content:encoded><![CDATA[<p><img class="wp-image" src="https://www.nasa.gov/uploads/inline.jpg"/></p>]]></content:encoded></item>'),
+    'https://www.nasa.gov/uploads/inline.jpg',
+  );
+
+  // A declared image outranks an unlabelled enclosure (which may be audio),
+  // and a later image still wins over an audio-only enclosure.
+  assert.equal(
+    rssItemImage('<item><media:content url="https://x.example/audio.mp3"/><media:content type="image/png" url="https://x.example/pic.png"/></item>'),
+    'https://x.example/pic.png',
+  );
+
+  // Anything that is not a usable http(s) URL is refused, so the card can
+  // never point an <img> at a data: payload, a script or a broken path.
+  assert.equal(rssItemImage('<item><img src="data:image/png;base64,AAAA"/></item>'), null);
+  assert.equal(rssItemImage('<item><img src="/relative/picture.jpg"/></item>'), null);
+  assert.equal(rssItemImage('<item><enclosure url="javascript:alert(1)"/></item>'), null);
+  assert.equal(rssItemImage('<item><title>Text only</title></item>'), null, 'no photo means null, not a guess');
+
+  // The parser attaches that photo to the story it belongs to.
+  const xml = `<rss><channel><item><title>Galaxy survey</title><link>https://www.esa.int/galaxy/</link><description><![CDATA[<p>Wide field.</p><img src="https://www.esa.int/galaxy.jpg"/>]]></description><pubDate>Mon, 30 Nov 2026 10:00:00 GMT</pubDate></item></channel></rss>`;
+  const items = parseRssFeed(xml, 'esa', 'ESA');
+  assert.equal(items.length, 1);
+  assert.equal(items[0].imageUrl, 'https://www.esa.int/galaxy.jpg');
+  assert.equal(items[0].summary, 'Wide field.', 'the inline markup never leaks into the summary');
 });
 
 /* ------------------------------------------------------ daily snapshots */

@@ -1335,7 +1335,25 @@
   animation: nova-news-ticker-pulse 1.8s ease-out infinite;
 }
 .nova-news-ticker__story {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
   animation: nova-news-ticker-enter 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.nova-news-ticker__copy {
+  min-width: 0;
+  flex: 1;
+}
+/* The photo the active headline carries. Square so a portrait or landscape
+   crop of the publisher's image still sits evenly against the copy. */
+.nova-news-ticker__photo {
+  width: 4.25rem;
+  height: 4.25rem;
+  flex: 0 0 auto;
+  border: 1px solid var(--color-ws-line);
+  border-radius: 12px;
+  object-fit: cover;
+  background: color-mix(in srgb, var(--color-ws-text) 6%, transparent);
 }
 .nova-news-ticker__meta {
   display: flex;
@@ -1487,6 +1505,11 @@
   .nova-news-ticker__summary {
     -webkit-line-clamp: 2;
   }
+  .nova-news-ticker__photo,
+  .nova-news-ticker__photo--fallback {
+    width: 3.25rem;
+    height: 3.25rem;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .nova-news-ticker::before,
@@ -1583,12 +1606,50 @@ button.nova-chip:hover {
   transform: translateY(-2px);
   border-color: color-mix(in srgb, var(--color-ws-accent) 35%, transparent);
 }
+/* The story photo. A 16:9 frame is what publishers send and what makes a card
+   read as a picture rather than a coloured strip. */
 .nova-news-card__image {
+  display: block;
   width: 100%;
-  height: 8rem;
+  aspect-ratio: 16 / 9;
+  height: auto;
   object-fit: cover;
   border-bottom: 1px solid var(--color-ws-line);
   background: color-mix(in srgb, var(--color-ws-text) 6%, transparent);
+}
+/* No photo from the source, or the URL stopped answering: same frame, the
+   publisher's name, no invented image. */
+.nova-news-card__image--fallback,
+.nova-news-ticker__photo--fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0 0.75rem;
+  border: 0 solid transparent;
+  border-bottom: 1px solid var(--color-ws-line);
+  border-radius: 0;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--color-ws-accent) 12%, transparent), transparent 62%),
+    color-mix(in srgb, var(--color-ws-text) 5%, transparent);
+  color: var(--color-ws-text-3);
+  font-family: var(--font-mono);
+  font-size: 0.5625rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-align: center;
+}
+.nova-news-card__image--fallback span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nova-news-ticker__photo--fallback {
+  width: 4.25rem;
+  height: 4.25rem;
+  padding: 0;
+  border: 1px solid var(--color-ws-line);
+  border-radius: 12px;
 }
 .nova-news-card__body {
   display: flex;
