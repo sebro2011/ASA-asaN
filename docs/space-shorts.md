@@ -163,10 +163,10 @@ does not answer, the button simply stops claiming a state.
 
 ## Local development and tests
 
-Use Node.js 22 or newer for the server and Supabase client. The checked-in
-`bun.lock` is refreshed for the optional community dependencies and supports a
-frozen Bun install. Alternatively, the existing npm peer dependency conflict
-requires the flag below:
+Use Node.js 22 or newer for the server and Supabase client. `package-lock.json`
+is the only committed lockfile (audit m7; `test:hygiene` fails if a second graph
+appears, and `.gitignore` keeps a local `bun install` from adding one). The
+existing npm peer dependency conflict requires the flag below:
 
 ```sh
 npm install --no-package-lock --legacy-peer-deps

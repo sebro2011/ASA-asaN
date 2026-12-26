@@ -3,6 +3,29 @@
 Newest first. Every entry states what changed, which files, and how it was verified.
 Nothing here is a plan; if it was not executed it is not listed.
 
+## 2026-12-26 — A stale `bun.lock` was failing CI on `main`
+
+### What changed
+
+- **`test:hygiene` fails on `main` and on every branch cut from it.** `5365f29`
+  ("chore: update lockfile and clean up artifact files") re-added a tracked
+  `bun.lock` that audit m7 had removed in November; `scripts/test-hygiene.mjs`
+  exists precisely to refuse a second dependency graph, so `npm test` stops there
+  and the `Verify` workflow ends red (run 51939772226 on `main`).
+- The file was not just redundant, it was stale boilerplate: its root package is
+  **`react-example`** — the identity audit m8 removed — and its ranges
+  (`@google/genai ^2.4.0`) disagree with the installed graph. Nothing installs
+  from it.
+- `bun.lock` is deleted rather than kept, `bun.lock`/`bun.lockb` are now in
+  `.gitignore` so a local `bun install` cannot commit one back, and
+  `docs/space-shorts.md` no longer claims a checked-in `bun.lock` supports a
+  frozen Bun install.
+
+### Verified
+
+Full `npm test` after the removal: every suite green, `api/index.js` still in
+sync, `npm run build` (with `check:pwa`) exit 0.
+
 ## 2026-12-26 — Production builds were failing on the PWA precache budget
 
 ### What changed
