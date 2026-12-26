@@ -1,64 +1,49 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowUpRight, Atom, Box, BrainCircuit, Clapperboard, Link2, RefreshCw, Sparkles, UsersRound, Wrench } from 'lucide-react';
+import { ArrowUpRight, RefreshCw, Sparkles } from 'lucide-react';
 import type { SupportedLanguage } from '../i18n/translations';
 import { Link } from '../app/router';
 import { applyPendingPwaUpdate, getPwaLifecycleState, notifyWaitingWorker, subscribePwaLifecycle } from '../lib/pwaUpdate';
+import {
+  RELEASE_NOTE_TTL_DAYS,
+  formatPostedDate,
+  msUntilNextExpiry,
+  recentReleaseNotes,
+  releaseNotes,
+  type ReleaseNote,
+} from '../lib/releaseNotes';
 import { GlassModal } from './GlassModal';
 
 export const updatesLabel = { en: 'What’s new', si: 'අලුත් දේ', ta: 'புதியவை' };
 export const updateDialogId = 'cosmora-update-viewer';
 
-const changes = [
-  [BrainCircuit, 'Cosmora AI v3', '/explore/earth#cosmora-v3',
-    'Compare monthly temperature and rainfall estimates for three cities against NASA POWER.',
-    'නගර තුනක මාසික උෂ්ණත්වය හා වැසි ඇස්තමේන්තු NASA POWER සමඟ සසඳන්න.',
-    'மூன்று நகரங்களுக்கான வெப்பநிலை, மழை மதிப்பீடுகளை NASA POWER உடன் ஒப்பிடுக.'],
-  [Atom, 'Science Labs', '/explore/labs#gravity',
-    'Test a jump on different worlds and compare the flight paths.',
-    'විවිධ ලෝකවල පැනීමක් අත්හදා බලා ගමන් මාර්ග සසඳන්න.',
-    'வெவ்வேறு உலகங்களில் குதித்துப் பாதைகளை ஒப்பிடுக.'],
-  [Clapperboard, 'CosmoVision', '/cosmovision',
-    'Switch to YouTube controls if the custom player stalls.',
-    'වාදකය නතර වුණොත් YouTube පාලක වෙත මාරු වන්න.',
-    'காணொளி நின்றுவிட்டால் YouTube கட்டுப்பாடுகளுக்கு மாறுங்கள்.'],
-  [Box, '3D Space Lab', '/explore/ar',
-    'Retry a model or scan its QR code on an AR-capable phone.',
-    'ආකෘතිය නැවත පූරණය කරන්න හෝ AR සහිත දුරකථනයකින් QR කේතය කියවන්න.',
-    'மாதிரியை மீண்டும் ஏற்றுக அல்லது AR உள்ள தொலைபேசியில் QR குறியீட்டை ஸ்கேன் செய்க.'],
-  [UsersRound, 'Community', '/explore/community',
-    'Bookmark observations and search posts, names and comments on this device.',
-    'නිරීක්ෂණ සුරකින්න. මෙම උපාංගයේ පළ කිරීම්, නම් සහ අදහස් සොයන්න.',
-    'குறிப்புகளைச் சேமித்து இந்தச் சாதனத்தில் பதிவுகள், பெயர்கள், கருத்துகளைத் தேடுக.']
-] as const;
+/** Fallback tick when a note boundary is far away; keeps the timer sane. */
+const MAX_CLOCK_WAIT_MS = 6 * 60 * 60 * 1000;
 
-// Keep the release notes next to the behaviour they describe. These are the
-// fixes shipped by this pass, rather than a separate changelog the reader has
-// to find elsewhere.
-const fixes = [
-  [RefreshCw, 'update-checks',
-    'Reliable update checks', 'විශ්වාසනීය යාවත්කාලීන පරීක්ෂණ', 'நம்பகமான புதுப்பிப்பு சரிபார்ப்புகள்',
-    'An update already waiting in the browser is recognised before another network check.',
-    'වෙබ් පිවිසුමේ දැනටමත් බලා සිටින යාවත්කාලීනයක් ජාල පරීක්ෂණයකට පෙර හඳුනා ගනී.',
-    'உலாவியில் ஏற்கனவே காத்திருக்கும் புதுப்பிப்பு, மற்றொரு பிணையச் சரிபார்ப்புக்கு முன் கண்டறியப்படும்.'],
-  [Link2, 'deep-links',
-    'Deep-link navigation', 'ආழ සබැඳි සංචාලනය', 'ஆழ இணைப்பு வழிசெலுத்தல்',
-    'What’s New feature links stay in this tab and preserve their section anchors.',
-    '“අලුත් දේ” විශේෂාංග සබැඳි මේ ටැබ් එකේම රැඳී, අදාළ කොටසේ සබැඳිය රැක ගනී.',
-    '“புதியவை” அம்ச இணைப்புகள் இந்த தாவலிலேயே தங்கி, பிரிவு இணைப்புகளைப் பாதுகாக்கும்.'],
-  [Wrench, 'dialog-controls',
-    'Update dialog accessibility', 'යාවත්කාලීන සංවාදය ප්‍රවේශීයකරණය', 'புதுப்பிப்பு உரையாடல் அணுகல்தன்மை',
-    'The dialog exposes its open state and announces update-check progress.',
-    'සංවාදය විවෘත තත්ත්වය පෙන්වන අතර යාවත්කාලීන පරීක්ෂාවේ ප්‍රගතිය නිවේදනය කරයි.',
-    'உரையாடல் அதன் திறந்த நிலையை வெளியிட்டு, புதுப்பிப்பு சரிபார்ப்பு முன்னேற்றத்தை அறிவிக்கும்.']
-] as const;
-
-export default function UpdateViewer({ lang, close }: { lang: SupportedLanguage; close: () => void }) {
+/**
+ * The Update Viewer.
+ *
+ * Notes come from `src/lib/releaseNotes.ts`, which orders them by posting date
+ * and drops anything older than 10 days. This component only renders that
+ * list: it never sorts or filters by hand, so “delete after 10 days” has one
+ * implementation instead of two.
+ */
+export default function UpdateViewer({ lang, close, now }: {
+  lang: SupportedLanguage;
+  close: () => void;
+  /**
+   * Injectable clock (ms since epoch). Production omits it and the panel
+   * advances on its own; tests pass a fixed value to make the 10-day window
+   * deterministic.
+   */
+  now?: number;
+}) {
   const { t } = useTranslation();
   const [pwa, setPwa] = useState(getPwaLifecycleState);
   const [checking, setChecking] = useState(false);
   const [notice, setNotice] = useState('');
+  const [clock, setClock] = useState(() => now ?? Date.now());
   const mountedRef = useRef(true);
   const checkingRef = useRef(false);
   const index = lang === 'si' ? 1 : lang === 'ta' ? 2 : 0;
@@ -69,6 +54,23 @@ export default function UpdateViewer({ lang, close }: { lang: SupportedLanguage;
     return () => { mountedRef.current = false; };
   }, []);
   useEffect(() => subscribePwaLifecycle(setPwa), []);
+
+  // A fixed clock (tests) does not move. A live one wakes exactly when the
+  // next note retires, so a panel left open never shows an expired note.
+  useEffect(() => {
+    if (now !== undefined) {
+      setClock(now);
+      return undefined;
+    }
+    const wait = msUntilNextExpiry(releaseNotes, clock);
+    if (wait === null) return undefined;
+    const timer = setTimeout(() => { if (mountedRef.current) setClock(Date.now()); }, Math.min(wait + 1000, MAX_CLOCK_WAIT_MS));
+    return () => clearTimeout(timer);
+  }, [now, clock]);
+
+  // One date-ordered list: `recentReleaseNotes` sorts newest first and has
+  // already dropped anything past its 10-day window.
+  const visible = recentReleaseNotes(releaseNotes, clock);
 
   function showNotice(message: string) {
     if (mountedRef.current) setNotice(message);
@@ -127,6 +129,13 @@ export default function UpdateViewer({ lang, close }: { lang: SupportedLanguage;
     if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) close();
   }
 
+  const postedLabel = (note: ReleaseNote) => (
+    <time dateTime={note.postedAt} data-posted={note.postedAt}
+      className="shrink-0 text-xs font-normal tabular-nums text-[var(--lg-text-muted)]">
+      {formatPostedDate(note.postedAt, lang)}
+    </time>
+  );
+
   return createPortal(<GlassModal id={updateDialogId} open onClose={close} title={updatesLabel[lang]} closeLabel={t('navClose')}
     description="COSMORA · V4" icon={<Sparkles size={18}/>} size="md">
     <div className="min-h-0 space-y-4 overflow-y-auto p-4 sm:p-5">
@@ -141,27 +150,65 @@ export default function UpdateViewer({ lang, close }: { lang: SupportedLanguage;
             onClick={check}><RefreshCw size={15} className={checking ? 'animate-spin' : ''}/>{tr('Check for updates','යාවත්කාලීන සොයන්න','புதுப்பிப்புகளைச் சரிபார்')}</button>}
       </div>
 
-      <section aria-labelledby="cosmora-release-fixes" className="space-y-2">
-        <h3 id="cosmora-release-fixes" className="px-1 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--lg-text-muted)]">
-          {tr('Fixed in this update', 'මෙම යාවත්කාලීනයේ නිවැරදි කිරීම්', 'இந்தப் புதுப்பிப்பின் திருத்தங்கள்')}
-        </h3>
-        <div className="grid gap-2">
-          {fixes.map(([Icon, id, titleEn, titleSi, titleTa, ...description]) =>
-            <div key={id} data-update-fix={id} className="flex items-start gap-3 rounded-xl border border-[var(--lg-border-strong)] p-3">
-              <Icon className="mt-1 shrink-0 text-[var(--lg-accent)]" size={19} aria-hidden="true"/>
-              <span className="min-w-0 flex-1 text-sm text-[var(--lg-text)]"><strong>{tr(titleEn, titleSi, titleTa)}</strong><span className="mt-1 block text-sm leading-relaxed text-[var(--lg-text-muted)]">{description[index]}</span></span>
-            </div>)}
+      {visible.length === 0 && (
+        <div data-update-empty className="rounded-xl border border-[var(--lg-border-strong)] p-3 text-sm text-[var(--lg-text)]">
+          <strong>{tr('No recent updates', 'මෑත යාවත්කාලීන නැත', 'சமீபத்திய புதுப்பிப்புகள் இல்லை')}</strong>
+          <p className="mt-1 leading-relaxed text-[var(--lg-text-muted)]">
+            {tr(`Notes retire ${RELEASE_NOTE_TTL_DAYS} days after they are posted, so this space stays clear until the next release.`,
+              `සටහන් පළ කළ දින සිට දින ${RELEASE_NOTE_TTL_DAYS}කට පසු ස්වයංක්‍රීයව ඉවත් වේ. ඊළඟ නිකුතුව දක්වා මෙම ඉඩ හිස්ව පවතී.`,
+              `குறிப்புகள் வெளியிட்ட ${RELEASE_NOTE_TTL_DAYS} நாட்களுக்குப் பிறகு தானாக நீக்கப்படும். அடுத்த வெளியீடு வரை இந்த இடம் காலியாக இருக்கும்.`)}
+          </p>
         </div>
-      </section>
+      )}
 
-      <div className="space-y-2">
-        {changes.map(([Icon, title, href, ...description]) =>
-          <Link key={href} to={href} onClick={handleChangeClick} className="flex items-start gap-3 rounded-xl border border-[var(--lg-border-strong)] p-3 hover:bg-[var(--lg-accent-bg)]">
-            <Icon className="mt-1 shrink-0 text-[var(--lg-accent)]" size={19} aria-hidden="true"/>
-            <span className="min-w-0 flex-1 text-sm text-[var(--lg-text)]"><strong>{title}</strong><span className="mt-1 block text-sm leading-relaxed text-[var(--lg-text-muted)]">{description[index]}</span></span>
-            <ArrowUpRight size={16} className="mt-1 shrink-0 text-[var(--lg-text-muted)]" aria-hidden="true"/>
-          </Link>)}
-      </div>
+      {visible.length > 0 && (
+        <section aria-labelledby="cosmora-release-list" className="space-y-2">
+          <h3 id="cosmora-release-list" className="px-1 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--lg-text-muted)]">
+            {tr('Recent updates', 'මෑත යාවත්කාලීන', 'சமீபத்திய புதுப்பிப்புகள்')}
+          </h3>
+          <div className="grid gap-2">
+            {visible.map((note) => {
+              const Icon = note.icon;
+              const body = (
+                <>
+                  <Icon className="mt-1 shrink-0 text-[var(--lg-accent)]" size={19} aria-hidden="true"/>
+                  <span className="min-w-0 flex-1 text-sm text-[var(--lg-text)]">
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <strong>{note.title[lang]}</strong>
+                        {note.kind === 'fix' && (
+                          <span data-update-badge="fix" className="rounded-full border border-[var(--lg-border-strong)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[var(--lg-text-muted)]">
+                            {tr('Fix', 'නිවැරදි කිරීම', 'திருத்தம்')}
+                          </span>
+                        )}
+                      </span>
+                      {postedLabel(note)}
+                    </span>
+                    <span className="mt-1 block text-sm leading-relaxed text-[var(--lg-text-muted)]">{note.description[lang]}</span>
+                  </span>
+                </>
+              );
+              const href = note.href;
+              return href
+                ? <Link key={note.id} to={href} onClick={handleChangeClick} data-update-note={note.id} data-update-kind={note.kind}
+                    className="flex items-start gap-3 rounded-xl border border-[var(--lg-border-strong)] p-3 hover:bg-[var(--lg-accent-bg)]">
+                    {body}
+                    <ArrowUpRight size={16} className="mt-1 shrink-0 text-[var(--lg-text-muted)]" aria-hidden="true"/>
+                  </Link>
+                : <div key={note.id} data-update-note={note.id} data-update-kind={note.kind}
+                    className="flex items-start gap-3 rounded-xl border border-[var(--lg-border-strong)] p-3">
+                    {body}
+                  </div>;
+            })}
+          </div>
+        </section>
+      )}
+
+      <p className="px-1 text-xs leading-relaxed text-[var(--lg-text-muted)]">
+        {tr(`Ordered by posting date. Notes are kept for ${RELEASE_NOTE_TTL_DAYS} days, then removed automatically.`,
+          `පළ කළ දින අනුව සකසා ඇත. සටහන් දින ${RELEASE_NOTE_TTL_DAYS}ක් රඳවා ඉන්පසු ස්වයංක්‍රීයව ඉවත් කෙරේ.`,
+          `வெளியிட்ட தேதி வரிசையில். குறிப்புகள் ${RELEASE_NOTE_TTL_DAYS} நாட்கள் வைக்கப்பட்டு பின்னர் தானாக நீக்கப்படும்.`)}
+      </p>
     </div>
   </GlassModal>, document.body);
 }

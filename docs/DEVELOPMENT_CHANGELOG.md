@@ -3,6 +3,47 @@
 Newest first. Every entry states what changed, which files, and how it was verified.
 Nothing here is a plan; if it was not executed it is not listed.
 
+## 2026-12-26 — Update Viewer orders notes by posting date and retires them after 10 days
+
+### What changed
+
+- New `src/lib/releaseNotes.ts` owns the “What’s new” notes, their posting
+  dates, the trilingual copy and the retention rule. `RELEASE_NOTE_TTL_DAYS` is
+  10; posting dates are calendar days (`YYYY-MM-DD`) read as UTC midnight, so a
+  note posted on the 20th is visible through the 29th and gone on the 30th for
+  every timezone.
+- Order comes from `postedAt`, never from the order of the array:
+  `sortByPostedAt` puts the newest note first and keeps declaration order for
+  notes posted on the same day. `recentReleaseNotes` filters out expired notes
+  and sorts in one call, so expiry has exactly one implementation.
+- The panel is now a single date-ordered list instead of a separate “Fixed in
+  this update” section above the features: a fix posted today would otherwise
+  sit below a feature posted yesterday. Fix notes carry a `Fix` badge and still
+  do not link anywhere; feature notes keep their same-tab deep links.
+- Every row shows its posting day in a `<time dateTime>` element, and a footer
+  line states the ordering and retention rule in en/si/ta. When nothing is left
+  inside the window the panel explains itself instead of rendering blank.
+- `src/ui/UpdateViewer.tsx` gained an optional `now` clock. Production omits it
+  and the open dialog schedules a re-render on the next retirement boundary
+  (`msUntilNextExpiry`), so a panel left open cannot show an expired note.
+- `scripts/test-update-viewer.mjs` now pins that clock: it asserts newest-first
+  order, the rendered posting dates, the exact 10-day boundary (visible at
+  TTL − 1 ms, gone at TTL), that a malformed date hides a note instead of
+  pinning it, and the empty state once every note has retired.
+
+### Verification
+
+- `npm run test:update-viewer` — passed, 4 tests including the new date/expiry
+  coverage.
+- `npm run lint` and `npm run build` — passed; PWA output unchanged at 149
+  precached entries.
+- `npm run test:any-budget`, `test:a11y`, `test:contrast`, `test:design` and
+  `test:phase8c` — passed.
+- `npm run test:hygiene` still fails on `bun.lock`, which is tracked at the
+  branch point and unrelated to this change; it was left untouched.
+- No real-browser visual pass was made: the dialog was verified through jsdom
+  rendering plus a Vite dev-server compile of the changed modules.
+
 ## 2026-12-25 — Update Viewer release fixes and deep-link navigation
 
 ### What changed
