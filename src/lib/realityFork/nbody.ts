@@ -28,6 +28,16 @@ export const MAX_BODIES = 12;
 export const MAX_STEPS = 2_000_000;
 export const MAX_SAMPLES = 5_000;
 
+/**
+ * Gravity multiplier the integrator accepts: the run uses G × factor.
+ *
+ * Bounded on both sides because this is a "what if gravity were different"
+ * experiment, not a free parameter: 0.01–10 × G keeps the step size physically
+ * meaningful for this synthetic system, and a value outside it is refused
+ * rather than integrated into nonsense.
+ */
+export const GRAVITY_SCALE_LIMITS = { min: 0.01, max: 10 } as const;
+
 export const UNSUPPORTED_EFFECTS: readonly string[] = [
   'General relativity (e.g. Mercury perihelion precession, ~43 arcsec per century, is absent).',
   'Planetary oblateness (J2 and higher gravitational harmonics).',
@@ -310,8 +320,11 @@ function firstContact(r: Float64Array, v: Float64Array, radii: Float64Array, dt:
 export function integrate(bodies: readonly BodyInput[], settingsInput: SimulationSettings,
   options: { gravityScale?: number; stopAtContact?: boolean } = {}): RunResult {
   const scale = options.gravityScale ?? 1;
-  if (!(scale >= 0.01 && scale <= 10 && Number.isFinite(scale))) {
-    throw new RealityForkError('INVALID_INPUT', 'Choose gravity between 0.01 and 10 × G.');
+  if (!(scale >= GRAVITY_SCALE_LIMITS.min && scale <= GRAVITY_SCALE_LIMITS.max && Number.isFinite(scale))) {
+    throw new RealityForkError(
+      'INVALID_INPUT',
+      `Choose gravity between ${GRAVITY_SCALE_LIMITS.min} and ${GRAVITY_SCALE_LIMITS.max} × G.`,
+    );
   }
   const gravity = G_SI * scale;
   validateBodies(bodies);

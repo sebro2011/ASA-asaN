@@ -146,10 +146,13 @@ __export(spaceNews_exports, {
   parseQuery: () => parseQuery,
   parseRssFeed: () => parseRssFeed,
   parseTopic: () => parseTopic,
+  rssItemImage: () => rssItemImage,
+  rssItemVideo: () => rssItemVideo,
   searchNovaEvidence: () => searchNovaEvidence,
   sortAndDedupe: () => sortAndDedupe,
   spaceNewsRouter: () => spaceNewsRouter,
-  stripHtml: () => stripHtml
+  stripHtml: () => stripHtml,
+  youTubeWatchUrl: () => youTubeWatchUrl
 });
 import { createHash as createHash3 } from "node:crypto";
 import { Router as Router4 } from "express";
@@ -213,6 +216,7 @@ async function fetchSpaceflight(topic, query, limit) {
       summary: capped(stripHtml(entry?.summary ?? ""), 600),
       url,
       imageUrl: httpUrl(entry?.image_url),
+      videoUrl: httpUrl(entry?.video_url),
       sourceId: "spaceflight",
       sourceLabel: capped(stripHtml(entry?.news_site ?? ""), 80) || "Spaceflight News",
       publishedAt: isoDate2(entry?.published_at),
@@ -241,6 +245,9 @@ async function fetchGNews(topic, query, limit) {
       summary: capped(stripHtml(entry?.description ?? ""), 600),
       url,
       imageUrl: httpUrl(entry?.image),
+      // No JSON news provider in this set publishes a per-article video, so the
+      // field stays null rather than being guessed from the article page.
+      videoUrl: null,
       sourceId: "gnews",
       sourceLabel: capped(stripHtml(entry?.source?.name ?? ""), 80) || "GNews",
       publishedAt: isoDate2(entry?.publishedAt),
@@ -271,6 +278,9 @@ async function fetchNewsApi(topic, query, limit) {
       summary: capped(stripHtml(entry?.description ?? ""), 600),
       url,
       imageUrl: httpUrl(entry?.urlToImage),
+      // No JSON news provider in this set publishes a per-article video, so the
+      // field stays null rather than being guessed from the article page.
+      videoUrl: null,
       sourceId: "newsapi",
       sourceLabel: capped(stripHtml(entry?.source?.name ?? ""), 80) || "NewsAPI",
       publishedAt: isoDate2(entry?.publishedAt),
@@ -301,6 +311,9 @@ async function fetchGuardian(topic, query, limit) {
       summary: capped(stripHtml(entry?.fields?.trailText ?? ""), 600),
       url,
       imageUrl: httpUrl(entry?.fields?.thumbnail),
+      // No JSON news provider in this set publishes a per-article video, so the
+      // field stays null rather than being guessed from the article page.
+      videoUrl: null,
       sourceId: "guardian",
       sourceLabel: capped(stripHtml(entry?.sectionName ?? ""), 80) || "The Guardian",
       publishedAt: isoDate2(entry?.webPublicationDate),
@@ -342,6 +355,69 @@ function rssField(item, tag) {
   if (!match) return "";
   return match[1].replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, "$1").trim();
 }
+function tagUrls(xml, tag) {
+  const urls = [];
+  for (const match of xml.matchAll(new RegExp(`<${tag}\\b[^>]*>`, "gi"))) {
+    const value = match[0].match(/\b(?:url|href|src)\s*=\s*["']([^"']+)["']/i)?.[1];
+    if (value) urls.push(value);
+  }
+  return urls;
+}
+function mediaTagUrls(xml, tag) {
+  const images = [];
+  const videos = [];
+  const others = [];
+  for (const match of xml.matchAll(new RegExp(`<${tag}\\b[^>]*>`, "gi"))) {
+    const element = match[0];
+    const url = element.match(/\burl\s*=\s*["']([^"']+)["']/i)?.[1];
+    if (!url) continue;
+    if (/\btype\s*=\s*["']video\//i.test(element) || /\bmedium\s*=\s*["']video["']/i.test(element)) videos.push(url);
+    else if (/\btype\s*=\s*["']image\//i.test(element) || /\bmedium\s*=\s*["']image["']/i.test(element)) images.push(url);
+    else others.push(url);
+  }
+  return { images, videos, others };
+}
+function rssItemImage(item) {
+  const media = mediaTagUrls(item, "media:content");
+  const enclosures = mediaTagUrls(item, "enclosure");
+  const candidates = [
+    ...media.images,
+    ...enclosures.images,
+    ...tagUrls(item, "media:thumbnail"),
+    ...[...item.matchAll(/<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi)].map((match) => match[1]),
+    ...media.others,
+    ...enclosures.others
+  ];
+  for (const candidate of candidates) {
+    const url = httpUrl(candidate);
+    if (url) return url;
+  }
+  return null;
+}
+function youTubeWatchUrl(value) {
+  const id = value.match(
+    /(?:youtube\.com\/(?:watch\?(?:[^"'\s]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[^A-Za-z0-9_-]|$)/
+  )?.[1];
+  return id && YOUTUBE_ID.test(id) ? `https://www.youtube.com/watch?v=${id}` : null;
+}
+function rssItemVideo(item) {
+  const media = mediaTagUrls(item, "media:content");
+  const enclosures = mediaTagUrls(item, "enclosure");
+  const candidates = [
+    ...media.videos,
+    ...enclosures.videos,
+    ...[...item.matchAll(/https?:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\/[^\s"'<>]+/gi)].map((match) => match[0]),
+    ...media.others,
+    ...enclosures.others
+  ];
+  for (const candidate of candidates) {
+    const youtube = youTubeWatchUrl(candidate);
+    if (youtube) return youtube;
+    const url = httpUrl(candidate);
+    if (url && VIDEO_FILE.test(url)) return url;
+  }
+  return null;
+}
 function parseRssFeed(xml, sourceId, sourceLabel) {
   const items = xml.match(/<item[\s>][\s\S]*?<\/item>/g) || [];
   return items.slice(0, RSS_ITEM_LIMIT).flatMap((item) => {
@@ -349,13 +425,15 @@ function parseRssFeed(xml, sourceId, sourceLabel) {
     const url = httpUrl(stripHtml(rssField(item, "link")));
     if (!url || !title) return [];
     const summary = capped(stripHtml(rssField(item, "description")), 600);
-    const enclosure = item.match(/<enclosure[^>]*url="([^"]+)"/)?.[1] ?? null;
+    const imageUrl = rssItemImage(item);
+    const videoUrl = rssItemVideo(item);
     return [{
       id: articleId(sourceId, url),
       title,
       summary,
       url,
-      imageUrl: httpUrl(enclosure),
+      imageUrl,
+      videoUrl,
       sourceId,
       sourceLabel,
       publishedAt: isoDate2(rssField(item, "pubDate")),
@@ -725,7 +803,7 @@ function createSpaceNewsRouter() {
   });
   return router;
 }
-var GUARDIAN_NEWS_KEY_ENV, GUARDIAN_NEWS_KEY_LEGACY_ENV, NEWS_API_VERSION, TOPICS, MAX_LIMIT, DEFAULT_LIMIT, UPSTREAM_TIMEOUT_MS, CACHE_TTL_MS, PAPERS_TTL_MS, MAX_CACHE_ENTRIES, RATE_WINDOW_MS2, RATE_MAX, ARXIV_DOCS, ENTITIES, RSS_FEEDS, RSS_HEADERS, NEWS_SOURCES, RSS_ITEM_LIMIT, ARXIV_HEADERS, NOVA_EVIDENCE_CACHE_TTL_MS, NOVA_EVIDENCE_CACHE_MAX, novaEvidenceCache, SNAPSHOT_LIMIT, SNAPSHOT_RETENTION_DAYS, NEWS_TOPICS, spaceNewsRouter;
+var GUARDIAN_NEWS_KEY_ENV, GUARDIAN_NEWS_KEY_LEGACY_ENV, NEWS_API_VERSION, TOPICS, MAX_LIMIT, DEFAULT_LIMIT, UPSTREAM_TIMEOUT_MS, CACHE_TTL_MS, PAPERS_TTL_MS, MAX_CACHE_ENTRIES, RATE_WINDOW_MS2, RATE_MAX, ARXIV_DOCS, ENTITIES, RSS_FEEDS, RSS_HEADERS, NEWS_SOURCES, RSS_ITEM_LIMIT, YOUTUBE_ID, VIDEO_FILE, ARXIV_HEADERS, NOVA_EVIDENCE_CACHE_TTL_MS, NOVA_EVIDENCE_CACHE_MAX, novaEvidenceCache, SNAPSHOT_LIMIT, SNAPSHOT_RETENTION_DAYS, NEWS_TOPICS, spaceNewsRouter;
 var init_spaceNews = __esm({
   "server/spaceNews.ts"() {
     "use strict";
@@ -816,6 +894,8 @@ var init_spaceNews = __esm({
       }))
     ];
     RSS_ITEM_LIMIT = 60;
+    YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+    VIDEO_FILE = /\.(?:mp4|webm|ogv|mov)(?:[?#]|$)/i;
     ARXIV_HEADERS = { "User-Agent": "NOVA-workspace/1.0 (astronomy reader)" };
     NOVA_EVIDENCE_CACHE_TTL_MS = 3 * 6e4;
     NOVA_EVIDENCE_CACHE_MAX = 100;
@@ -20733,6 +20813,7 @@ function createLifeEngine({
 // server/life/auth.js
 import { createHash as createHash8 } from "node:crypto";
 var AUTH_TIMEOUT_MS = 5e3;
+var LOCAL_DEVICE_TOKEN = /^local-access-[0-9A-Za-z-]{8,}$/;
 var MAX_PENDING_AUTH_CHECKS = 128;
 function lifeAuthError(status, code, message) {
   return Object.assign(new Error(message), { status, code });
@@ -20796,6 +20877,15 @@ function createLifeAuthenticator({ env = process.env, fetchImpl = (...args) => f
     const token = bearerToken(request);
     if (!token) throw lifeAuthError(401, "LIFE_AUTH_REQUIRED", "Sign in to use NOVA Intelligence.");
     const ownerId = String(env.NOVA_LIFE_OWNER_ID || "").trim();
+    const localOwnerMode = String(env.NOVA_LIFE_LOCAL_OWNER || "") === "1";
+    if (localOwnerMode && !ownerId) {
+      if (LOCAL_DEVICE_TOKEN.test(token)) return { id: "local", local: true };
+      throw lifeAuthError(
+        401,
+        "LIFE_AUTH_INVALID",
+        "This NOVA Intelligence instance accepts only the local workspace session of its single user."
+      );
+    }
     if (!ownerId) {
       throw lifeAuthError(503, "LIFE_AUTH_NOT_CONFIGURED", "NOVA Intelligence owner authentication is not configured.");
     }
@@ -23371,7 +23461,7 @@ var package_default = {
     start: "tsx server.ts",
     "test:v4": "node --import tsx --test --test-force-exit scripts/test-v4.mjs scripts/test-lab-integration.mjs",
     "test:v4:browser": "node scripts/e2e/v4.mjs",
-    test: "npm run lint && npm run test:v4 && npm run test:3d-foundation && npm run test:hero-earth && npm run test:lab-3d && npm run test:spacecraft-ar && npm run test:exoplanet-final3d && npm run test:phase4-webgl-perf && npm run test:phase4-2-remediation && npm run test:phase5 && npm run test:phase6 && npm run test:phase7 && npm run test:phase7-1 && npm run test:phase8a && npm run test:phase8b && npm run test:phase8c && npm run test:phase8d && npm run test:phase8e && npm run test:stats && npm run test:method-consistency && npm run test:api-routes && npm run test:apod && npm run test:earth && npm run test:earth-v2 && npm run test:earth-space-apps && npm run test:nova-chat && npm run test:nova-local-inference && npm run test:nova-diagnostics && npm run test:nova-resilience && npm run test:nova-routes && npm run test:home-cards && npm run test:earth-rate-memory && npm run test:hygiene && npm run test:docs-links && npm run test:any-budget && npm run test:security-headers && npm run test:process-guards && npm run test:space-videos && npm run test:cosmovision && npm run test:resilience && npm run test:charts && npm run test:brand && npm run test:design && npm run test:space-news && npm run test:community && npm run test:ai-viewer && npm run test:update-viewer && npm run test:welcome && npm run test:earth-server && npm run test:earth-analyst && npm run test:earth-analyst-ui && npm run test:space-build-security && npm run test:security-performance && npm run test:workspace && npm run test:nasa && npm run test:orbital-tracker && npm run test:a11y && npm run test:contrast && npm run test:focus-trap && npm run test:rate-limit && npm run test:guardian && npm run test:forge && npm run test:reality-fork && npm run test:lazy-retry",
+    test: "npm run lint && npm run test:v4 && npm run test:3d-foundation && npm run test:hero-earth && npm run test:lab-3d && npm run test:spacecraft-ar && npm run test:exoplanet-final3d && npm run test:phase4-webgl-perf && npm run test:phase4-2-remediation && npm run test:phase5 && npm run test:phase6 && npm run test:phase7 && npm run test:phase7-1 && npm run test:phase8a && npm run test:phase8b && npm run test:phase8c && npm run test:phase8d && npm run test:phase8e && npm run test:stats && npm run test:method-consistency && npm run test:api-routes && npm run test:apod && npm run test:earth && npm run test:earth-v2 && npm run test:earth-space-apps && npm run test:nova-chat && npm run test:nova-local-inference && npm run test:nova-diagnostics && npm run test:nova-resilience && npm run test:nova-routes && npm run test:home-cards && npm run test:earth-rate-memory && npm run test:hygiene && npm run test:docs-links && npm run test:any-budget && npm run test:security-headers && npm run test:process-guards && npm run test:space-videos && npm run test:cosmovision && npm run test:resilience && npm run test:charts && npm run test:brand && npm run test:design && npm run test:space-news && npm run test:community && npm run test:ai-viewer && npm run test:update-viewer && npm run test:welcome && npm run test:earth-server && npm run test:earth-analyst && npm run test:earth-analyst-ui && npm run test:space-build-security && npm run test:security-performance && npm run test:workspace && npm run test:nasa && npm run test:orbital-tracker && npm run test:a11y && npm run test:contrast && npm run test:focus-trap && npm run test:rate-limit && npm run test:guardian && npm run test:forge && npm run test:reality-fork && npm run test:reality-lab && npm run test:reality-lab-ui && npm run test:lazy-retry",
     "test:e2e": "node scripts/e2e/run-browser-qa.mjs",
     screenshots: "node scripts/screenshots.mjs",
     "test:phase8a": "node --import tsx --test --test-force-exit scripts/test-phase8a-security-e2e.mjs",
@@ -23468,7 +23558,8 @@ var package_default = {
     "test:forge": "node --import tsx --test scripts/test-forge-engine.mjs && node --import tsx --test --test-force-exit scripts/test-forge-api.mjs && node --import tsx --test scripts/test-forge-ui.mjs && node --import tsx --test --test-force-exit scripts/test-forge-dom.mjs && node --import tsx --test --test-force-exit scripts/test-forge-scroll.mjs && node --import tsx --test scripts/test-forge-science.mjs && node --import tsx --test scripts/test-forge-science-connectors.mjs && node --import tsx --test scripts/test-forge-research.mjs && node --import tsx --test --test-force-exit scripts/test-forge-science-dom.mjs && node --import tsx --test scripts/test-forge-assistant.mjs && node --import tsx --test --test-force-exit scripts/test-forge-research-workspace.mjs && node --import tsx --test --test-force-exit scripts/test-forge-study.mjs",
     "test:reality-fork": "node --import tsx --test --test-force-exit scripts/test-reality-fork.mjs",
     "test:lazy-retry": "node --import tsx --test --test-force-exit scripts/test-lazy-with-retry.mjs",
-    "test:reality-lab": "node --import tsx --test --test-force-exit scripts/test-reality-lab.mjs"
+    "test:reality-lab": "node --import tsx --test --test-force-exit scripts/test-reality-lab.mjs",
+    "test:reality-lab-ui": "node --import tsx --test --test-force-exit scripts/test-reality-lab-ui.mjs"
   },
   dependencies: {
     "@fontsource-variable/inter": "^5.3.0",

@@ -282,6 +282,8 @@ export function describeModification(mod: Modification): string {
       return `duration = ${mod.value} ${mod.unit}`;
     case 'timeStep':
       return `time step = ${mod.value} ${mod.unit}`;
+    case 'gravity':
+      return `gravity = ${mod.factor} × G`;
     default:
       return 'modification';
   }

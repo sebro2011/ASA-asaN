@@ -6,7 +6,7 @@
  * came from the engine in this session; a failed call renders the engine's own
  * error code, never a placeholder value.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Activity,
@@ -34,6 +34,7 @@ import {
   type LifeBenchmarkRun,
   type LifeExperience,
   type LifeMemory,
+  type LifeRunOutcome,
   type LifeSkill,
   type LifeStatus,
   type LifeTask,
@@ -66,8 +67,13 @@ const CATEGORY_KEYS: Record<string, string> = {
   personal: 'wsIntelCategory_personal',
 };
 
+/**
+ * Category label for a memory. An unknown category is shown as the engine spelled
+ * it: silently mapping it to "semantic" would state something the record does not.
+ */
 function categoryLabel(t: (key: string) => string, category: string): string {
-  return t(CATEGORY_KEYS[category] ?? 'wsIntelCategory_semantic');
+  const key = CATEGORY_KEYS[category];
+  return key ? t(key) : category;
 }
 
 interface AsyncState<T> {
@@ -78,21 +84,32 @@ interface AsyncState<T> {
 
 function useAsync<T>(loader: () => Promise<T>, deps: unknown[] = []) {
   const [state, setState] = useState<AsyncState<T>>({ data: null, error: null, loading: true });
+  // A panel is unmounted whenever the reader switches tab. A late response must
+  // not touch the unmounted tree, and a retry fired from a button must not leave
+  // a second request running unobserved.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
   const reload = useCallback(() => {
     let cancelled = false;
-    setState((previous) => ({ ...previous, loading: true, error: null }));
+    const usable = () => alive.current && !cancelled;
+    setState((previous) => (alive.current ? { ...previous, loading: true, error: null } : previous));
     loader()
       .then((data) => {
-        if (!cancelled) setState({ data, error: null, loading: false });
+        if (usable()) setState({ data, error: null, loading: false });
       })
       .catch((error: unknown) => {
-        if (!cancelled) {
-          setState({
-            data: null,
-            error: error instanceof LifeApiError ? error : new LifeApiError(String(error), 'CLIENT_ERROR', 0),
-            loading: false,
-          });
-        }
+        if (!usable()) return;
+        setState({
+          data: null,
+          error: error instanceof LifeApiError ? error : new LifeApiError(String(error), 'CLIENT_ERROR', 0),
+          loading: false,
+        });
       });
     return () => {
       cancelled = true;
@@ -104,8 +121,27 @@ function useAsync<T>(loader: () => Promise<T>, deps: unknown[] = []) {
   return { ...state, reload };
 }
 
+/**
+ * Which guidance an error deserves. An account problem is not the reader's fault
+ * and cannot be retried away, so it gets its own sentence instead of "try again".
+ */
+function authGuidanceKey(error: LifeApiError): string | null {
+  if (error.code === 'LIFE_AUTH_NOT_CONFIGURED') return 'wsIntelAuthNotConfigured';
+  if (error.code === 'LIFE_OWNER_ONLY') return 'wsIntelAuthOwnerOnly';
+  // A 403 from a capability is a grant/approval problem, not an identity one; only
+  // the auth codes get the sign-in guidance above.
+  if (error.status === 401 || error.code.startsWith('LIFE_AUTH')) return 'wsIntelAuthRequired';
+  return null;
+}
+
 function ErrorState({ error, onRetry }: { error: LifeApiError; onRetry: () => void }) {
   const { t } = useTranslation();
+  const guidance = authGuidanceKey(error);
+  // `activate` answers 403 with the exact capabilities it still needs; naming them
+  // turns a dead end into the two clicks that fix it.
+  const missing = Array.isArray((error.details as { missing?: unknown })?.missing)
+    ? ((error.details as { missing: unknown[] }).missing).map(String)
+    : null;
   return (
     <div className="nova-error" role="alert">
       <AlertTriangle size={14} strokeWidth={2} aria-hidden="true" />
@@ -116,6 +152,12 @@ function ErrorState({ error, onRetry }: { error: LifeApiError; onRetry: () => vo
           {error.status ? ` · HTTP ${error.status}` : ''}
         </p>
         <p className="mt-1 text-[11px] leading-relaxed text-ws-text-3">{error.message}</p>
+        {guidance ? <p className="mt-1 text-[11px] leading-relaxed text-ws-text-2">{t(guidance)}</p> : null}
+        {missing?.length ? (
+          <p className="mt-1 text-[11px] leading-relaxed text-ws-text-2">
+            {t('wsIntelMissingPermissions', { list: missing.join(', ') })}
+          </p>
+        ) : null}
         <button type="button" className="nova-btn nova-btn--secondary mt-2" onClick={onRetry}>
           <RefreshCw size={12} strokeWidth={2} aria-hidden="true" />
           {t('wsIntelRetry')}
@@ -151,13 +193,27 @@ function OverviewPanel() {
   const status = useAsync<LifeStatus>(() => lifeApi.status());
   const tasks = useAsync(() => lifeApi.tasks());
   const [objective, setObjective] = useState('');
+  const [allowTests, setAllowTests] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<LifeApiError | null>(null);
-  const [paused, setPaused] = useState<string | null>(null);
+  /** A task that stopped on a capability approval, with the pending request the engine returned. */
+  const [paused, setPaused] = useState<{ taskId: string; capability: string; tool: string; approvalNote: string | null } | null>(null);
+  /** The most recent run, so its plan and per-step outcome are visible instead of implied. */
+  const [lastRun, setLastRun] = useState<LifeRunOutcome | null>(null);
 
   if (status.loading) return <Loading />;
   if (status.error) return <ErrorState error={status.error} onRetry={status.reload} />;
   const data = status.data!;
+
+  const notePaused = (outcome: LifeRunOutcome, taskId: string) => {
+    if (!outcome.paused) return;
+    setPaused({
+      taskId,
+      capability: outcome.capability ?? 'APPROVAL_REQUIRED',
+      tool: outcome.approval?.note ?? '—',
+      approvalNote: outcome.approval?.note ?? null,
+    });
+  };
 
   const createAndRun = async () => {
     if (!objective.trim()) return;
@@ -165,10 +221,32 @@ function OverviewPanel() {
     setActionError(null);
     setPaused(null);
     try {
-      const task = await lifeApi.createTask(objective.trim());
+      // The execute-level tool is never implicit: it is requested only when the
+      // reader asked for it, and the engine still pauses for a per-call approval.
+      const task = await lifeApi.createTask(objective.trim(), allowTests ? ['tests.run'] : undefined);
       const outcome = await lifeApi.runTask(task.id);
-      if (outcome.paused) setPaused(outcome.capability ?? 'APPROVAL_REQUIRED');
+      setLastRun(outcome);
+      notePaused(outcome, task.id);
       setObjective('');
+      tasks.reload();
+    } catch (error) {
+      setActionError(error instanceof LifeApiError ? error : new LifeApiError(String(error), 'CLIENT_ERROR', 0));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Decide the pending request, then resume the same task with that exact approval. */
+  const approveAndContinue = async () => {
+    if (!paused) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      const decision = await lifeApi.approve('task', paused.taskId, 'approved', paused.approvalNote ?? undefined);
+      const outcome = await lifeApi.runTask(paused.taskId, { [paused.tool]: decision.id });
+      setLastRun(outcome);
+      setPaused(null);
+      notePaused(outcome, paused.taskId);
       tasks.reload();
     } catch (error) {
       setActionError(error instanceof LifeApiError ? error : new LifeApiError(String(error), 'CLIENT_ERROR', 0));
@@ -226,12 +304,45 @@ function OverviewPanel() {
             {t('wsIntelRunTask')}
           </button>
         </div>
+        <label className="mt-2 flex items-start gap-2 text-[11.5px] leading-relaxed text-ws-text-2">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={allowTests}
+            onChange={(event) => setAllowTests(event.target.checked)}
+          />
+          <span>
+            {t('wsIntelAllowTests')}
+            <span className="block text-[11px] text-ws-text-3">{t('wsIntelAllowTestsNote')}</span>
+          </span>
+        </label>
         {paused ? (
-          <p className="nova-error mt-2" role="alert">
-            {t('wsIntelTaskPaused', { capability: paused })}
-          </p>
+          <div className="nova-error mt-2" role="alert">
+            <AlertTriangle size={14} strokeWidth={2} aria-hidden="true" />
+            <div className="min-w-0">
+              <p>{t('wsIntelTaskPaused', { capability: paused.capability, tool: paused.tool })}</p>
+              <button type="button" className="nova-btn nova-btn--primary mt-2" onClick={approveAndContinue} disabled={busy}>
+                <CheckCircle2 size={12} strokeWidth={2} aria-hidden="true" />
+                {t('wsIntelApproveContinue')}
+              </button>
+            </div>
+          </div>
         ) : null}
         {actionError ? <ErrorState error={actionError} onRetry={() => setActionError(null)} /> : null}
+        {lastRun ? (
+          <div className="mt-3">
+            <h3 className="text-[12px] font-semibold text-ws-text">{t('wsIntelSteps')}</h3>
+            <ul className="mt-1 grid list-none gap-1 p-0">
+              {(lastRun.task.steps ?? []).map((step) => (
+                <li key={step.id} className="flex flex-wrap items-baseline gap-2 text-[11px] text-ws-text-2">
+                  <StatusChip status={step.status} />
+                  <span>{step.title}</span>
+                  {step.error ? <span className="text-[10.5px] text-ws-text-3">{step.error}</span> : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </section>
 
       <section className="nova-card p-4">
@@ -446,13 +557,23 @@ function SkillsPanel() {
     }
   };
 
+  /**
+   * Approve the version that `activate` will use, then activate it.
+   *
+   * The approval is recorded through the skill's own endpoint
+   * (`POST /skills/:id/approve`), because the engine scopes an approval to
+   * `<skillId>:v<version>`. Deciding through `/security/approvals` with the bare
+   * skill id recorded an approval the activate step could never find, so the
+   * button failed with APPROVAL_REQUIRED while the page claimed it had worked.
+   */
   const approveAndActivate = async (id: string) => {
     setBusyId(id);
     setError(null);
     try {
-      await lifeApi.approve('skill', id, 'approved', 'approved in NOVA Intelligence');
+      const approval = await lifeApi.skillAction(id, 'approve', { decision: 'approved', note: 'approved in NOVA Intelligence' });
       setApproved((previous) => ({ ...previous, [id]: true }));
-      await lifeApi.skillAction(id, 'activate');
+      const activated = approval.skill;
+      if (activated?.status !== 'active') await lifeApi.skillAction(id, 'activate');
       skills.reload();
     } catch (caught) {
       setError(caught instanceof LifeApiError ? caught : new LifeApiError(String(caught), 'CLIENT_ERROR', 0));
@@ -485,8 +606,8 @@ function SkillsPanel() {
             </p>
             {checks[skill.id]?.length ? (
               <ul className="mt-1 list-none space-y-1 p-0">
-                {checks[skill.id].map((check) => (
-                  <li key={check.name} className="flex items-start gap-1.5 text-[11px] text-ws-text-2">
+                {checks[skill.id].map((check, index) => (
+                  <li key={`${index}-${check.name}`} className="flex items-start gap-1.5 text-[11px] text-ws-text-2">
                     {check.passed ? (
                       <CheckCircle2 size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
                     ) : (
@@ -582,13 +703,13 @@ function ExperiencePanel() {
               <span>{experience.taskType}</span>
               <span>{experience.verified ? t('wsIntelVerified') : t('wsIntelUnverified')}</span>
               <span>{experience.replayable ? t('wsIntelReplayable') : t('wsIntelNotReplayable')}</span>
-              <span>{experience.evidenceIds.length} evidence</span>
+              <span>{t('wsIntelEvidenceCount', { count: experience.evidenceIds.length })}</span>
             </p>
             <p className="nova-record__notes">{experience.executionSummary}</p>
             {replayed[experience.id] ? (
               <ul className="mt-1 list-none space-y-0.5 p-0 text-[11px] text-ws-text-2">
-                {replayed[experience.id].map((title) => (
-                  <li key={title}>• {title}</li>
+                {replayed[experience.id].map((title, index) => (
+                  <li key={`${index}-${title}`}>• {title}</li>
                 ))}
               </ul>
             ) : null}
@@ -636,8 +757,8 @@ function VerificationPanel() {
               <span>{t('wsIntelEvidenceCount', { count: record.evidenceIds.length })}</span>
             </p>
             <ul className="mt-1 list-none space-y-0.5 p-0">
-              {record.checks.map((check) => (
-                <li key={check.name} className="flex items-start gap-1.5 text-[11px] text-ws-text-2">
+              {record.checks.map((check, index) => (
+                <li key={`${index}-${check.name}`} className="flex items-start gap-1.5 text-[11px] text-ws-text-2">
                   {check.passed ? (
                     <CheckCircle2 size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
                   ) : (
@@ -855,6 +976,9 @@ function BenchmarksPanel() {
     setError(null);
     try {
       setRun(await lifeApi.runBenchmarks());
+      // The history table is read from the engine, so it must be re-read; otherwise
+      // the run just measured is missing from the list of runs.
+      benchmarks.reload();
     } catch (caught) {
       setError(caught instanceof LifeApiError ? caught : new LifeApiError(String(caught), 'CLIENT_ERROR', 0));
     } finally {
@@ -943,6 +1067,25 @@ function BenchmarksPanel() {
 export default function IntelligenceSurface() {
   const { t } = useTranslation();
   const [tab, setTab] = useState<TabId>('overview');
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  /**
+   * WAI-ARIA tab pattern: only the selected tab is in the tab order, and the arrow
+   * keys (plus Home/End) move between tabs and take focus with them.
+   */
+  const onTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, id: TabId) => {
+    const order = TABS.map((entry) => entry.id);
+    const at = order.indexOf(id);
+    let next: TabId | null = null;
+    if (event.key === 'ArrowRight') next = order[(at + 1) % order.length];
+    else if (event.key === 'ArrowLeft') next = order[(at - 1 + order.length) % order.length];
+    else if (event.key === 'Home') next = order[0];
+    else if (event.key === 'End') next = order[order.length - 1];
+    if (!next) return;
+    event.preventDefault();
+    setTab(next);
+    tabRefs.current[next]?.focus();
+  };
 
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
@@ -962,11 +1105,18 @@ export default function IntelligenceSurface() {
           return (
             <button
               key={entry.id}
+              ref={(node) => {
+                tabRefs.current[entry.id] = node;
+              }}
+              id={`intel-tab-${entry.id}`}
               type="button"
               role="tab"
               aria-selected={active}
+              aria-controls={`intel-panel-${entry.id}`}
+              tabIndex={active ? 0 : -1}
               className={`nova-btn ${active ? 'nova-btn--primary' : 'nova-btn--ghost'}`}
               onClick={() => setTab(entry.id)}
+              onKeyDown={(event) => onTabKeyDown(event, entry.id)}
             >
               <Icon size={13} strokeWidth={2} aria-hidden="true" />
               {t(entry.labelKey)}
@@ -975,7 +1125,13 @@ export default function IntelligenceSurface() {
         })}
       </div>
 
-      <div className="mt-4" role="tabpanel">
+      <div
+        className="mt-4"
+        role="tabpanel"
+        id={`intel-panel-${tab}`}
+        aria-labelledby={`intel-tab-${tab}`}
+        tabIndex={0}
+      >
         {tab === 'overview' ? <OverviewPanel /> : null}
         {tab === 'memory' ? <MemoryPanel /> : null}
         {tab === 'skills' ? <SkillsPanel /> : null}

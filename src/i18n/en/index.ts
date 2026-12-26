@@ -15,6 +15,7 @@ import { spaceShortsEn } from './spaceShorts';
 import { workspaceCopyEn } from './workspaceCopy';
 import { hypothesisForgeEn } from './hypothesisForge';
 import { forgeResearchEn } from './forgeResearch';
+import { realityLabEn } from './realityLab';
 
 export const enTranslation: Record<string, string> = {
   ...baseEn,
@@ -25,4 +26,5 @@ export const enTranslation: Record<string, string> = {
   ...workspaceCopyEn,
   ...hypothesisForgeEn,
   ...forgeResearchEn,
+  ...realityLabEn,
 };

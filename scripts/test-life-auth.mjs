@@ -124,3 +124,39 @@ test('parallel dashboard requests coalesce Auth verification without caching ses
   await authenticate(request('valid-owner-token'));
   assert.equal(calls, 2, 'completed verifications are not cached after an auth change/revocation');
 });
+
+test('local-owner mode is opt-in, single-user and never overrides a configured owner', async () => {
+  const localToken = 'local-access-9f1c2ab7-0f5e-4d33-9a1b-2c3d4e5f6a7b';
+  const authenticate = createLifeAuthenticator({
+    env: { NODE_ENV: 'production', NOVA_LIFE_LOCAL_OWNER: '1' },
+    fetchImpl: async () => { throw new Error('local-owner mode must not contact Supabase'); },
+  });
+  assert.deepEqual(await authenticate(request(localToken)), { id: 'local', local: true });
+
+  // Anything that is not the app's local session is still refused.
+  await assert.rejects(
+    () => authenticate(request('eyJhbGciOiJIUzI1NiJ9.some-hosted-jwt.value')),
+    (error) => error.status === 401 && error.code === 'LIFE_AUTH_INVALID',
+  );
+  await assert.rejects(
+    () => authenticate(request(null)),
+    (error) => error.status === 401 && error.code === 'LIFE_AUTH_REQUIRED',
+  );
+
+  // Without the flag the same token is not enough: the engine stays closed.
+  const closed = createLifeAuthenticator({ env: { NODE_ENV: 'production' } });
+  await assert.rejects(
+    () => closed(request(localToken)),
+    (error) => error.status === 503 && error.code === 'LIFE_AUTH_NOT_CONFIGURED',
+  );
+
+  // A configured hosted owner wins: local tokens are then verified like any other.
+  const hosted = createLifeAuthenticator({
+    env: { ...ENV, NOVA_LIFE_LOCAL_OWNER: '1' },
+    fetchImpl: async () => response(401, {}),
+  });
+  await assert.rejects(
+    () => hosted(request(localToken)),
+    (error) => error.status === 401 && error.code === 'LIFE_AUTH_INVALID',
+  );
+});

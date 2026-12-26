@@ -67,7 +67,8 @@ const NEWS_BODY = {
       title: 'Webb measures a rocky exoplanet atmosphere',
       summary: 'Transmission spectra hint at a thin atmosphere around a nearby super-Earth.',
       url: 'https://example.org/webb-exoplanet',
-      imageUrl: null,
+      imageUrl: 'https://cdn.example.org/webb.jpg',
+      videoUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
       sourceId: 'spaceflight',
       sourceLabel: 'Spaceflight Now',
       publishedAt: '2026-11-07T09:00:00Z',
@@ -79,6 +80,7 @@ const NEWS_BODY = {
       summary: 'Radio interferometry pins the jet base within a few Schwarzschild radii.',
       url: 'https://example.org/black-hole-jet',
       imageUrl: null,
+      videoUrl: null,
       sourceId: 'guardian',
       sourceLabel: 'The Guardian',
       publishedAt: '2026-11-06T12:00:00Z',
@@ -109,11 +111,37 @@ const PAPERS_BODY = {
   ],
 };
 
-function stubFetch({ news = NEWS_BODY, newsStatus = 200, papers = PAPERS_BODY, papersStatus = 200 } = {}) {
+const VIDEO_BODY = {
+  source: 'curated',
+  nextPageToken: null,
+  items: [
+    {
+      id: 'dQw4w9WgXcQ',
+      title: 'Artemis II: Into the Path of Solar Eruptions',
+      description: 'How solar eruptions can affect a lunar mission and its crew.',
+      channelTitle: 'NASA Goddard',
+      publishedAt: '2026-11-05T12:00:00Z',
+      durationSeconds: 754,
+      officialAgency: true,
+    },
+    {
+      id: 'bX0hv0EFKnI',
+      title: 'NASA Simulation’s Plunge Into a Black Hole',
+      description: '',
+      channelTitle: 'NASA Goddard',
+      officialAgency: false,
+    },
+  ],
+};
+
+function stubFetch({ news = NEWS_BODY, newsStatus = 200, papers = PAPERS_BODY, papersStatus = 200, videos = VIDEO_BODY, videosStatus = 200 } = {}) {
   const calls = [];
   globalThis.fetch = async (url) => {
     const target = String(url);
     calls.push(target);
+    if (target.includes('/api/space-videos')) {
+      return { ok: videosStatus >= 200 && videosStatus < 300, status: videosStatus, json: async () => videos };
+    }
     const status = target.includes('/papers') ? papersStatus : newsStatus;
     const body = target.includes('/papers') ? papers : news;
     return {
@@ -215,6 +243,73 @@ test('stories render with their publisher, an outbound link and a grounded Ask N
     assert.match(prompt, /Transmission spectra/);
     assert.equal(window.sessionStorage.getItem('nova_pending_thinking'), 'thinking');
     assert.equal(window.location.pathname, '/chat');
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('every story shows its publisher photo, and a photo-less story shows a labelled frame', async () => {
+  const dom = installDom();
+  try {
+    stubFetch();
+    const app = await mountNews();
+
+    const cards = [...document.querySelectorAll('.nova-news-card')];
+    assert.equal(cards.length, 2);
+
+    // A story with a photo renders it in a lazy, referrer-free <img>.
+    const photo = cards[0].querySelector('img[data-news-photo="spaceflight-1"]');
+    assert.ok(photo, 'the delivered imageUrl is rendered');
+    assert.equal(photo.getAttribute('src'), 'https://cdn.example.org/webb.jpg');
+    assert.equal(photo.getAttribute('loading'), 'lazy');
+    assert.equal(photo.getAttribute('decoding'), 'async');
+    assert.equal(photo.getAttribute('referrerpolicy'), 'no-referrer');
+    assert.equal(photo.getAttribute('alt'), '', 'the adjacent headline carries the text alternative');
+    assert.match(photo.className, /nova-news-card__image/);
+
+    // A story the publisher sent without a picture keeps the same frame and
+    // names the source instead of showing a broken image.
+    assert.equal(cards[1].querySelector('img'), null, 'no image element is invented');
+    const frame = cards[1].querySelector('.nova-news-card__image--fallback');
+    assert.ok(frame, 'the empty photo slot is filled with a labelled frame');
+    assert.match(frame.textContent, /The Guardian/);
+    assert.equal(frame.getAttribute('aria-hidden'), 'true', 'the source name is not announced twice');
+
+    // A URL that stops answering degrades to that frame instead of a broken icon.
+    await app.act(async () => {
+      photo.dispatchEvent(new window.Event('error', { bubbles: false }));
+    });
+    const swapped = cards[0].querySelector('.nova-news-card__image--fallback');
+    assert.ok(swapped, 'a failed load falls back to the labelled frame');
+    assert.match(swapped.textContent, /Spaceflight Now/);
+    assert.equal(cards[0].querySelector('img'), null);
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('the ticker shows the active story photo and swaps it with the headline', async () => {
+  const dom = installDom();
+  try {
+    stubFetch();
+    const app = await mountNews();
+    const ticker = document.querySelector('.nova-news-ticker');
+    assert.ok(ticker);
+
+    const first = ticker.querySelector('img.nova-news-ticker__photo');
+    assert.ok(first, 'the featured headline carries its photo');
+    assert.equal(first.getAttribute('src'), 'https://cdn.example.org/webb.jpg');
+    assert.equal(first.getAttribute('referrerpolicy'), 'no-referrer');
+
+    const next = ticker.querySelector('[aria-label="Next headline"]');
+    await app.act(async () => next.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    assert.match(ticker.textContent, /Black hole jet traced to its launch point/);
+    assert.equal(ticker.querySelector('img.nova-news-ticker__photo'), null, 'the second story has no photo');
+    const frame = ticker.querySelector('.nova-news-ticker__photo--fallback');
+    assert.ok(frame, 'the photo slot is kept for a story without one');
+    assert.equal(frame.getAttribute('aria-hidden'), 'true');
     await app.unmount();
   } finally {
     dom.window.close();
@@ -353,6 +448,137 @@ test('NASA Images archive and sky events have dedicated news collections', async
   }
 });
 
+test('a story that published a video plays it in place; a story without one does not', async () => {
+  const dom = installDom();
+  try {
+    stubFetch();
+    const app = await mountNews();
+
+    const [withVideo, withoutVideo] = [...document.querySelectorAll('.nova-news-card')];
+    assert.match(withVideo.querySelector('.nova-news-card__meta').textContent, /Video/, 'the card says it has a video');
+    const play = withVideo.querySelector('button.nova-news-card__play');
+    assert.ok(play, 'the play button exists only because the source sent a video');
+    assert.equal(play.getAttribute('aria-label'), 'Play video');
+
+    assert.equal(withoutVideo.querySelector('button.nova-news-card__play'), null, 'no play button where there is no video');
+    assert.equal(/Video/.test(withoutVideo.querySelector('.nova-news-card__meta').textContent), false);
+
+    await app.act(async () => play.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    const frame = withVideo.querySelector('.nova-news-card__video iframe');
+    assert.ok(frame, 'playback starts in the card');
+    assert.equal(frame.getAttribute('src'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0');
+    assert.equal(frame.getAttribute('title'), 'Webb measures a rocky exoplanet atmosphere', 'the frame is named by the headline');
+    assert.match(frame.getAttribute('allow') || '', /autoplay/);
+    assert.ok(frame.hasAttribute('allowfullscreen'));
+    assert.equal(withVideo.querySelector('img[data-news-photo]'), null, 'the photo is replaced, not stacked under the player');
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('the ticker marks a headline that carries a video', async () => {
+  const dom = installDom();
+  try {
+    stubFetch();
+    const app = await mountNews();
+    const ticker = document.querySelector('.nova-news-ticker');
+    assert.match(ticker.querySelector('.nova-news-ticker__meta').textContent, /Video/);
+
+    const next = ticker.querySelector('[aria-label="Next headline"]');
+    await app.act(async () => next.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    assert.match(ticker.textContent, /Black hole jet traced to its launch point/);
+    assert.equal(/Video/.test(ticker.querySelector('.nova-news-ticker__meta').textContent), false);
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('the video collection lists space videos, plays them inline and cites what it received', async () => {
+  const dom = installDom();
+  try {
+    const calls = stubFetch();
+    window.sessionStorage.clear();
+    const app = await mountNews();
+
+    const videosTab = [...document.querySelectorAll('button')].find((node) => /Videos/.test(node.textContent || ''));
+    assert.ok(videosTab, 'the hub offers a video collection');
+    await app.act(async () => videosTab.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    await settle(app.act, 120);
+
+    assert.ok(calls.some((url) => url.startsWith('/api/space-videos?mode=videos')), 'the collection reuses the CosmoVision endpoint');
+    const panel = document.querySelector('#nova-news-panel-videos');
+    assert.ok(panel, 'the video collection has its own panel');
+
+    const cards = [...panel.querySelectorAll('[data-news-video]')];
+    assert.equal(cards.length, 2, 'only entries with a valid 11-character id are rendered');
+    assert.match(cards[0].textContent, /Artemis II: Into the Path of Solar Eruptions/);
+    assert.match(cards[0].textContent, /NASA Goddard/);
+    assert.match(cards[0].textContent, /agency/, 'a verified agency channel is labelled');
+
+    // The thumbnail is rebuilt from the validated id, never taken from the payload.
+    const thumb = cards[0].querySelector('img[data-news-video-thumb]');
+    assert.equal(thumb.getAttribute('src'), 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+    assert.equal(thumb.getAttribute('loading'), 'lazy');
+    assert.equal(thumb.getAttribute('referrerpolicy'), 'no-referrer');
+    assert.match(cards[0].querySelector('.nova-video-card__duration').textContent, /12:34/);
+    assert.equal(cards[1].querySelector('.nova-video-card__duration'), null, 'an unknown duration renders nothing');
+
+    // A curated answer says so; it never pretends YouTube answered.
+    assert.match(panel.textContent, /curated list/);
+
+    const ask = [...cards[0].querySelectorAll('button')].find((node) => /Ask NOVA/.test(node.textContent || ''));
+    assert.ok(ask);
+    await app.act(async () => ask.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    await settle(app.act, 40);
+    const prompt = window.sessionStorage.getItem('nova_pending_prompt') || '';
+    assert.match(prompt, /Artemis II: Into the Path of Solar Eruptions/);
+    assert.match(prompt, /NASA Goddard/);
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('a video plays inside its card and a failed video feed offers a retry', async () => {
+  const dom = installDom();
+  try {
+    stubFetch();
+    const app = await mountNews();
+    const videosTab = [...document.querySelectorAll('button')].find((node) => /Videos/.test(node.textContent || ''));
+    await app.act(async () => videosTab.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    await settle(app.act, 120);
+
+    const panel = document.querySelector('#nova-news-panel-videos');
+    const trigger = panel.querySelector('[data-news-video="dQw4w9WgXcQ"] .nova-video-card__trigger');
+    assert.ok(trigger, 'the thumbnail is the play control');
+    assert.equal(trigger.getAttribute('aria-label'), 'Play video');
+    await app.act(async () => trigger.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    const frame = panel.querySelector('[data-news-video="dQw4w9WgXcQ"] iframe');
+    assert.equal(frame.getAttribute('src'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0');
+    await app.unmount();
+  } finally {
+    dom.window.close();
+  }
+
+  const failureDom = installDom();
+  try {
+    stubFetch({ videos: { error: 'upstream' }, videosStatus: 502 });
+    const app = await mountNews();
+    const videosTab = [...document.querySelectorAll('button')].find((node) => /Videos/.test(node.textContent || ''));
+    await app.act(async () => videosTab.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+    await settle(app.act, 120);
+    const panel = document.querySelector('#nova-news-panel-videos');
+    assert.match(panel.textContent, /video collection could not be reached/, 'a failure says so');
+    assert.equal(panel.querySelectorAll('[data-news-video]').length, 0, 'nothing is invented to fill the grid');
+    assert.ok([...panel.querySelectorAll('button')].some((node) => /Retry/.test(node.textContent || '')));
+    await app.unmount();
+  } finally {
+    failureDom.window.close();
+  }
+});
+
 test('arXiv papers render in their own collection with authors and an Ask NOVA prompt', async () => {
   const dom = installDom();
   try {
@@ -394,7 +620,7 @@ test('arXiv papers render in their own collection with authors and an Ask NOVA p
 test('the news copy exists in Sinhala and Tamil too', async () => {
   const { workspaceCopy } = await import('../src/i18n/workspaceCopy.ts');
   for (const lang of ['si', 'ta']) {
-    for (const key of ['wsMenuNews', 'wsNewsTitle', 'wsNewsEmptyBody', 'wsNewsAskPrompt', 'wsNewsPaperPrompt', 'wsNewsTickerEyebrow', 'wsNewsTickerLatest', 'wsNewsTickerPause', 'wsNewsTickerPlay', 'wsNewsTickerPrevious', 'wsNewsTickerNext', 'wsNewsTickerPosition', 'wsNewsCollections', 'wsNewsTabHeadlines', 'wsNewsTabNasa', 'wsNewsNasaLoading', 'wsNewsTabArchive', 'wsNewsTabPapers', 'wsNewsTabEvents', 'wsAreaNewsDesc']) {
+    for (const key of ['wsMenuNews', 'wsNewsTitle', 'wsNewsEmptyBody', 'wsNewsAskPrompt', 'wsNewsPaperPrompt', 'wsNewsTickerEyebrow', 'wsNewsTickerLatest', 'wsNewsTickerPause', 'wsNewsTickerPlay', 'wsNewsTickerPrevious', 'wsNewsTickerNext', 'wsNewsTickerPosition', 'wsNewsCollections', 'wsNewsTabHeadlines', 'wsNewsTabNasa', 'wsNewsNasaLoading', 'wsNewsTabArchive', 'wsNewsTabPapers', 'wsNewsTabEvents', 'wsNewsTabVideos', 'wsNewsVideosTitle', 'wsNewsVideosSubtitle', 'wsNewsVideosLoading', 'wsNewsVideosError', 'wsNewsVideosEmpty', 'wsNewsVideosCurated', 'wsNewsVideosOpen', 'wsNewsVideoBadge', 'wsNewsVideoAgency', 'wsNewsPlayVideo', 'wsNewsVideoPrompt', 'wsAreaNewsDesc']) {
       assert.ok(workspaceCopy[lang][key] && workspaceCopy[lang][key].trim(), `${lang}.${key}`);
       assert.notEqual(workspaceCopy[lang][key], workspaceCopy.en[key], `${lang}.${key} is translated`);
     }

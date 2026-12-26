@@ -105,6 +105,19 @@ export default defineConfig(({ mode }) => {
             // Safari requests its installation icon online. Keep room for NOVA's
             // trilingual topic model without dropping route or language files.
             'apple-touch-icon.png',
+            // Installation artwork is fetched by the OS from the manifest, never by
+            // the shell. Two 512px PNGs are 280 KB of the install budget for no
+            // offline capability, and the shell opening without them is identical.
+            'brand/icon-512.png',
+            'pwa-maskable-512x512.png',
+            // Inter ships Cyrillic, Greek and Vietnamese subsets that this app can
+            // never render: its only languages are English, Sinhala and Tamil, and
+            // those scripts use Noto. They stay online-on-demand (the @font-face
+            // unicode-range keeps them off the wire for our copy), so dropping them
+            // from the precache costs no glyph the UI can display.
+            'assets/inter-cyrillic*.woff2',
+            'assets/inter-greek*.woff2',
+            'assets/inter-vietnamese*.woff2',
             // Duplicate root icon copies already satisfied by brand/icon-192.png & brand/icon-512.png in manifest.json
             'logo.png',
             'pwa-512x512.png',

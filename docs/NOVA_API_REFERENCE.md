@@ -6,7 +6,11 @@ Hosted deployments require `Authorization: Bearer <Supabase access token>` and
 `NOVA_LIFE_OWNER_ID`; each token is verified with Supabase Auth and only the
 configured owner is accepted. An offline local install may explicitly set
 `NOVA_LIFE_ALLOW_UNAUTHENTICATED_LOCAL=1` in non-production, without Supabase
-settings, for loopback requests only.
+settings, for loopback requests only. A single-user self-hosted deployment whose
+UI runs in the app's local mode may instead set `NOVA_LIFE_LOCAL_OWNER=1`, which
+accepts that browser's own `local-access-…` session as the owner while
+`NOVA_LIFE_OWNER_ID` is unset; it is ignored as soon as a hosted owner is
+configured, and it must not be set on a URL other people can reach.
 
 Every error is `{ error, code, details? }`; see `NOVA_LIFE_TECHNICAL_SPEC.md` §3
 for the code list. A permission refusal is 403, an approval refusal is 403 with

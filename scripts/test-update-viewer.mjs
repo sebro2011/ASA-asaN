@@ -60,7 +60,71 @@ test('navigation keeps query strings and fragment anchors without duplicate hist
   }
 });
 
-test('Update Viewer shows this release fixes in en/si/ta and uses same-tab feature links', async () => {
+test('release notes are ordered by posting date and retire after 10 days', async () => {
+  const {
+    RELEASE_NOTE_TTL_DAYS,
+    RELEASE_NOTE_TTL_MS,
+    isReleaseNoteVisible,
+    msUntilNextExpiry,
+    recentReleaseNotes,
+    releaseNotes,
+    sortByPostedAt,
+  } = await import('../src/lib/releaseNotes.ts');
+
+  assert.equal(RELEASE_NOTE_TTL_DAYS, 10);
+  assert.equal(RELEASE_NOTE_TTL_MS, 10 * 86_400_000);
+
+  // Every shipped note is a real calendar day with stable, unique ids and
+  // complete trilingual copy — nothing here may silently render blank.
+  const ids = new Set();
+  for (const note of releaseNotes) {
+    assert.match(note.postedAt, /^\d{4}-\d{2}-\d{2}$/, `${note.id} needs a YYYY-MM-DD posting date`);
+    assert.ok(Number.isFinite(Date.parse(`${note.postedAt}T00:00:00Z`)), `${note.id} has an unparseable date`);
+    assert.ok(!ids.has(note.id), `duplicate release note id: ${note.id}`);
+    ids.add(note.id);
+    assert.ok(note.kind === 'fix' || note.kind === 'feature');
+    for (const lang of ['en', 'si', 'ta']) {
+      assert.ok(note.title[lang]?.trim(), `${note.id} is missing a ${lang} title`);
+      assert.ok(note.description[lang]?.trim(), `${note.id} is missing a ${lang} description`);
+    }
+    if (note.kind === 'fix') assert.equal(note.href, undefined, 'a fix note does not link anywhere');
+  }
+
+  // Order comes from the date, not from the order of the array…
+  const unsorted = [
+    { id: 'old', postedAt: '2026-12-01' },
+    { id: 'new', postedAt: '2026-12-20' },
+    { id: 'mid', postedAt: '2026-12-10' },
+  ];
+  assert.deepEqual(sortByPostedAt(unsorted).map((note) => note.id), ['new', 'mid', 'old']);
+  // …and same-day notes keep the order they were written in.
+  assert.deepEqual(
+    sortByPostedAt([{ id: 'b', postedAt: '2026-12-20' }, { id: 'a', postedAt: '2026-12-20' }]).map((note) => note.id),
+    ['b', 'a'],
+  );
+
+  // The window is inclusive up to, but not including, the tenth day.
+  const probe = { id: 'probe', postedAt: '2026-12-10' };
+  const postedAt = Date.parse('2026-12-10T00:00:00Z');
+  assert.equal(isReleaseNoteVisible(probe, postedAt + RELEASE_NOTE_TTL_MS - 1), true);
+  assert.equal(isReleaseNoteVisible(probe, postedAt + RELEASE_NOTE_TTL_MS), false);
+  // A typo in the date hides the note instead of pinning it to the panel.
+  assert.equal(isReleaseNoteVisible({ id: 'typo', postedAt: '10/12/2026' }, postedAt), false);
+
+  const now = Date.parse('2026-12-26T09:00:00Z');
+  const visible = recentReleaseNotes(releaseNotes, now);
+  assert.ok(visible.length > 0, 'the shipped notes should be visible on their own posting days');
+  const dates = visible.map((note) => note.postedAt);
+  assert.deepEqual(dates, [...dates].sort().reverse(), 'the panel is ordered newest first');
+  for (const note of visible) assert.ok(now - Date.parse(`${note.postedAt}T00:00:00Z`) < RELEASE_NOTE_TTL_MS);
+
+  // The dialog schedules a re-render on the next retirement boundary.
+  const wait = msUntilNextExpiry(releaseNotes, now);
+  assert.ok(Number.isFinite(wait) && wait > 0 && wait <= RELEASE_NOTE_TTL_MS);
+  assert.equal(msUntilNextExpiry(releaseNotes, now + 365 * 86_400_000), null, 'nothing is left to expire');
+});
+
+test('Update Viewer lists notes newest first with posting dates and drops them after 10 days', async () => {
   const dom = installDom();
   try {
     const React = (await import('react')).default;
@@ -70,28 +134,54 @@ test('Update Viewer shows this release fixes in en/si/ta and uses same-tab featu
     const i18n = (await import('../src/i18n.ts')).default;
     await i18n.changeLanguage('en');
     const { default: UpdateViewer, updateDialogId } = await import('../src/ui/UpdateViewer.tsx');
+    const { RELEASE_NOTE_TTL_MS, releaseNotes } = await import('../src/lib/releaseNotes.ts');
     const { resetPwaLifecycleForTests } = await import('../src/lib/pwaUpdate.ts');
     resetPwaLifecycleForTests();
 
+    // A fixed clock (the newest note's posting day) keeps this test honest
+    // forever: no wall-clock drift, no assertion that changes with the date.
+    const now = Date.parse('2026-12-26T09:00:00Z');
+    const expectedIds = releaseNotes
+      .filter((note) => now - Date.parse(`${note.postedAt}T00:00:00Z`) < RELEASE_NOTE_TTL_MS)
+      .sort((a, b) => Date.parse(`${b.postedAt}T00:00:00Z`) - Date.parse(`${a.postedAt}T00:00:00Z`))
+      .map((note) => note.id);
+
     const root = createRoot(document.getElementById('root'));
     let closeCalls = 0;
-    const render = (lang) => React.createElement(
+    const render = (lang, clock = now) => React.createElement(
       I18nextProvider,
       { i18n },
-      React.createElement(UpdateViewer, { lang, close() { closeCalls += 1; } }),
+      React.createElement(UpdateViewer, { lang, now: clock, close() { closeCalls += 1; } }),
     );
     await act(async () => { root.render(render('en')); });
 
     const dialog = document.getElementById(updateDialogId);
     assert.ok(dialog, 'the update dialog has a stable id for its trigger');
     assert.equal(dialog.getAttribute('role'), 'dialog');
-    assert.match(dialog.textContent, /Fixed in this update/);
-    assert.deepEqual(
-      [...dialog.querySelectorAll('[data-update-fix]')].map((node) => node.getAttribute('data-update-fix')),
-      ['update-checks', 'deep-links', 'dialog-controls'],
-    );
+
+    // Newest first, and every row carries the day it was posted.
+    const rows = [...dialog.querySelectorAll('[data-update-note]')];
+    assert.deepEqual(rows.map((node) => node.getAttribute('data-update-note')), expectedIds);
+    assert.equal(rows[0].getAttribute('data-update-note'), 'cosmora-ai-v3', 'the newest note leads the list');
+    for (const row of rows) {
+      const note = releaseNotes.find((entry) => entry.id === row.getAttribute('data-update-note'));
+      const time = row.querySelector('time');
+      assert.ok(time, `${note.id} must show its posting date`);
+      assert.equal(time.getAttribute('datetime'), note.postedAt);
+      assert.ok(time.textContent.trim().length > 0, `${note.id} must render a readable date`);
+    }
+    const dates = rows.map((row) => row.querySelector('time').getAttribute('datetime'));
+    assert.deepEqual(dates, [...dates].sort().reverse(), 'rows run newest to oldest');
+
+    // Fixed notes are interleaved by date and labelled, not hidden in a section.
+    const fixRow = dialog.querySelector('[data-update-note="update-checks"]');
+    assert.equal(fixRow.getAttribute('data-update-kind'), 'fix');
+    assert.equal(fixRow.querySelector('[data-update-badge="fix"]').textContent.trim(), 'Fix');
+    assert.match(dialog.textContent, /Notes are kept for 10 days/);
+
+    // Feature notes keep their same-tab deep links.
     const links = [...dialog.querySelectorAll('a[href]')];
-    assert.equal(links.length, 5);
+    assert.equal(links.length, expectedIds.filter((id) => releaseNotes.find((note) => note.id === id).href).length);
     assert.ok(links.every((link) => !link.hasAttribute('target')), 'feature links must not force a new tab');
     assert.equal(links[1].getAttribute('href'), '/explore/labs#gravity');
     await act(async () => {
@@ -102,14 +192,35 @@ test('Update Viewer shows this release fixes in en/si/ta and uses same-tab featu
     assert.equal(closeCalls, 1, 'a normal feature click closes the dialog');
 
     await act(async () => { root.render(render('si')); });
-    assert.match(dialog.textContent, /මෙම යාවත්කාලීනයේ නිවැරදි කිරීම්/);
-    assert.match(dialog.querySelector('[data-update-fix="update-checks"]').textContent, /විශ්වාසනීය/);
-    assert.match(dialog.querySelector('[data-update-fix="deep-links"]').textContent, /සබැඳි/);
+    assert.match(dialog.textContent, /මෑත යාවත්කාලීන/);
+    assert.match(dialog.querySelector('[data-update-note="update-checks"]').textContent, /විශ්වාසනීය/);
+    assert.match(dialog.querySelector('[data-update-note="deep-links"]').textContent, /සබැඳි/);
+    assert.match(dialog.textContent, /දින 10ක් රඳවා/);
 
     await act(async () => { root.render(render('ta')); });
-    assert.match(dialog.textContent, /இந்தப் புதுப்பிப்பின் திருத்தங்கள்/);
-    assert.match(dialog.querySelector('[data-update-fix="update-checks"]').textContent, /நம்பகமான/);
-    assert.match(dialog.querySelector('[data-update-fix="deep-links"]').textContent, /இணைப்புகள்/);
+    assert.match(dialog.textContent, /சமீபத்திய புதுப்பிப்புகள்/);
+    assert.match(dialog.querySelector('[data-update-note="update-checks"]').textContent, /நம்பகமான/);
+    assert.match(dialog.querySelector('[data-update-note="deep-links"]').textContent, /இணைப்புகள்/);
+    assert.match(dialog.textContent, /10 நாட்கள்/);
+
+    // Ten days after posting, a note is gone from the panel — no stale entry
+    // survives because a build shipped without anyone editing the file.
+    await act(async () => { root.render(render('en', Date.parse('2026-12-29T00:00:00Z'))); });
+    const afterExpiry = [...dialog.querySelectorAll('[data-update-note]')].map((node) => node.getAttribute('data-update-note'));
+    assert.ok(!afterExpiry.includes('community-bookmarks'), 'a note posted on 19 Dec retires on 29 Dec');
+    assert.ok(afterExpiry.includes('science-labs'), 'a note posted on 24 Dec is still inside its window');
+    assert.deepEqual(afterExpiry, [...afterExpiry].slice().sort((a, b) => {
+      const at = (id) => Date.parse(`${releaseNotes.find((note) => note.id === id).postedAt}T00:00:00Z`);
+      return at(b) - at(a);
+    }), 'the surviving rows are still newest first');
+
+    await act(async () => { root.render(render('en', Date.parse('2027-01-06T00:00:00Z'))); });
+    assert.equal(dialog.querySelectorAll('[data-update-note]').length, 0, 'every note has retired');
+    const empty = dialog.querySelector('[data-update-empty]');
+    assert.ok(empty, 'an empty panel explains itself');
+    assert.match(empty.textContent, /No recent updates/);
+    assert.match(empty.textContent, /10 days/);
+    assert.equal(dialog.querySelectorAll('a[href]').length, 0, 'no feature link survives its note');
 
     await act(async () => { root.unmount(); });
   } finally {

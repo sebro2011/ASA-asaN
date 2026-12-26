@@ -59,6 +59,15 @@ if (existsSync(swPath)) {
   // Low floor catches "precache became empty" without pinning exact count.
   expected(precacheEntries >= 90, `dist/sw.js precaches only ${precacheEntries} entries — the glob override may have broken workbox`);
   expected(precacheWoffCount === 0, `dist/sw.js precaches ${precacheWoffCount} legacy .woff file(s) — only .woff2 should be precached`);
+  // English, Sinhala and Tamil are the only languages this app renders (Sinhala and
+  // Tamil use Noto), so Inter's Cyrillic/Greek/Vietnamese subsets are dead weight in
+  // the install budget. vite.config.ts excludes them; assert it stayed excluded.
+  const deadSubsets = precacheUrls.filter((url) => /inter-(cyrillic|greek|vietnamese)/.test(url));
+  expected(deadSubsets.length === 0, `dist/sw.js precaches ${deadSubsets.length} Inter subset(s) the UI cannot render: ${deadSubsets.join(', ')}`);
+  // Installation artwork comes from the manifest at install time; precaching it
+  // buys nothing offline and crowds out shell chunks.
+  const iconPrecache = precacheUrls.filter((url) => /(^|\/)(brand\/icon-512|pwa-maskable-512x512)\.png$/.test(url));
+  expected(iconPrecache.length === 0, `dist/sw.js precaches installation artwork: ${iconPrecache.join(', ')}`);
   expected(precacheBytes <= 4.5 * 1024 * 1024, `dist/sw.js precache is ${(precacheBytes / (1024 * 1024)).toFixed(2)} MiB (budget <= 4.50 MiB)`);
   // The denylist itself is asserted from vite.config.ts by
   // scripts/test-security-performance.mjs; here we only care that a real

@@ -12,9 +12,15 @@ import type { ScenarioTree, ResolvedScenario } from './scenario';
 import type { Vec3 } from './baseline';
 import { distance3, norm3 } from './baseline';
 
-/** Run one resolved scenario through the integrator. */
+/**
+ * Run one resolved scenario through the integrator.
+ *
+ * The scenario's `gravityScale` (1 unless a gravity modification is on the
+ * branch) is handed to the integrator, so a fork's gravity is part of its
+ * recorded input rather than a display-only number.
+ */
 export function runResolved(resolved: ResolvedScenario): RunResult {
-  const result = integrate(resolved.bodies, resolved.settings);
+  const result = integrate(resolved.bodies, resolved.settings, { gravityScale: resolved.gravityScale ?? 1 });
   return { ...result, engineVersion: REALITY_FORK_ENGINE_VERSION };
 }
 

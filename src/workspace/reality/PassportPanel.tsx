@@ -7,11 +7,17 @@
  * which recomputes the run from the file's inputs. Each stage (file, inputs,
  * engine version, outputs) is reported separately. Nothing here trusts a value
  * stored in the file; every displayed result is recomputed.
+ *
+ * Copy: the panel's own chrome is translated (`rl*` keys). The reproduction
+ * note and the engine's error text stay in English because they are generated
+ * by the engine and quoted as evidence, not written by this page.
  */
 import { useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Download, Upload, ShieldCheck, ShieldAlert } from 'lucide-react';
 import {
   buildPassport,
+  gravityScaleOf,
   MAX_PASSPORT_BYTES,
   parsePassportText,
   reproducePassport,
@@ -23,15 +29,16 @@ import type { BaselineUniverse } from '../../lib/realityFork/baseline';
 import type { ScenarioTree } from '../../lib/realityFork/scenario';
 import type { RunOutcome } from '../../lib/realityFork/lab';
 
-const STATUS_TEXT: Record<ReproductionReport['status'], string> = {
-  reproduced: 'Reproduced: inputs, trajectory checksum, stored summary and final state match.',
-  'schema-mismatch': 'Not a COSMORA experiment passport of this schema.',
-  'input-checksum-mismatch': 'The inputs in this file have been changed since the passport was made.',
-  'engine-version-mismatch': 'Made with a different engine version. Outputs are not expected to match.',
-  'output-mismatch': 'The inputs match, but the recomputed outputs differ from the recorded output checksum.',
-  'output-payload-mismatch': 'The output checksum matches, but the stored summary or final state was edited.',
-  'comparison-mismatch': 'Inputs and outputs match, but the stored comparison differs from the one recomputed from the inputs.',
-  'inconsistent-inputs': 'The passport is missing data needed to recompute its comparison, or the data is malformed.',
+/** Reproduction status → translation key. The engine decides the status; the page only words it. */
+const STATUS_KEYS: Record<ReproductionReport['status'], string> = {
+  reproduced: 'rlReproduced',
+  'schema-mismatch': 'rlSchemaMismatch',
+  'input-checksum-mismatch': 'rlInputChecksumMismatch',
+  'engine-version-mismatch': 'rlEngineVersionMismatch',
+  'output-mismatch': 'rlOutputMismatch',
+  'output-payload-mismatch': 'rlOutputPayloadMismatch',
+  'comparison-mismatch': 'rlComparisonMismatch',
+  'inconsistent-inputs': 'rlInconsistentInputs',
 };
 
 export default function PassportPanel({
@@ -48,6 +55,7 @@ export default function PassportPanel({
   /** Comparison for this exact outcome, or null. Stored in the passport only when it belongs to the exported run. */
   comparison?: ComparisonResult | null;
 }) {
+  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [imported, setImported] = useState<{ name: string; passport: ExperimentPassport; report: ReproductionReport } | null>(null);
@@ -82,7 +90,7 @@ export default function PassportPanel({
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 0);
     } catch (error) {
-      setExportError(error instanceof Error ? error.message : 'The passport could not be built.');
+      setExportError(error instanceof Error ? error.message : t('rlPassportBuildError'));
     } finally {
       setBusy(false);
     }
@@ -93,7 +101,7 @@ export default function PassportPanel({
     setImported(null);
     if (!file) return;
     if (file.size > MAX_PASSPORT_BYTES) {
-      setImportError('This file is larger than the 5 MB passport limit.');
+      setImportError(t('rlPassportTooLarge'));
       return;
     }
     setBusy(true);
@@ -102,7 +110,7 @@ export default function PassportPanel({
       const report = await reproducePassport(passport);
       setImported({ name: file.name, passport, report });
     } catch (error) {
-      setImportError(error instanceof Error ? error.message : 'The passport could not be read.');
+      setImportError(error instanceof Error ? error.message : t('rlPassportReadError'));
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -110,20 +118,20 @@ export default function PassportPanel({
   };
 
   const reproduced = imported?.report.status === 'reproduced';
+  // A gravity passport names its multiplier; an ordinary one has nothing to add.
+  const importedGravity = imported ? gravityScaleOf(imported.passport.inputs) : 1;
 
   return (
     <section className="nova-card p-4" aria-labelledby="lab-passport-title">
-      <h2 id="lab-passport-title" className="text-[13px] font-semibold text-ws-text">Experiment passport</h2>
-      <p className="mt-1 text-[12px] leading-relaxed text-ws-text-3">
-        A passport records the full inputs, the engine version and a checksum of the outputs. Importing one recomputes the run; it is not trusted as stored.
-      </p>
+      <h2 id="lab-passport-title" className="text-[13px] font-semibold text-ws-text">{t('rlPassportTitle')}</h2>
+      <p className="mt-1 text-[12px] leading-relaxed text-ws-text-3">{t('rlPassportIntro')}</p>
 
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="nova-btn nova-btn--primary" onClick={exportPassport} disabled={!outcome || busy}>
-          <Download size={13} strokeWidth={2} aria-hidden="true" /> Export passport (JSON)
+          <Download size={13} strokeWidth={2} aria-hidden="true" /> {t('rlPassportExport')}
         </button>
         <label className="nova-btn nova-btn--secondary cursor-pointer">
-          <Upload size={13} strokeWidth={2} aria-hidden="true" /> Import and check passport
+          <Upload size={13} strokeWidth={2} aria-hidden="true" /> {t('rlPassportImport')}
           <input
             ref={fileRef}
             type="file"
@@ -134,7 +142,7 @@ export default function PassportPanel({
           />
         </label>
       </div>
-      {!outcome ? <p className="mt-2 text-[11px] text-ws-text-3">Compute a run first, then export its passport.</p> : null}
+      {!outcome ? <p className="mt-2 text-[11px] text-ws-text-3">{t('rlPassportComputeFirst')}</p> : null}
       {exportError ? <p className="nova-error mt-2" role="alert">{exportError}</p> : null}
       {importError ? <p className="nova-error mt-2" role="alert">{importError}</p> : null}
 
@@ -142,37 +150,45 @@ export default function PassportPanel({
         <div className="mt-4 grid gap-2 text-[12px]" aria-live="polite">
           <p className="flex items-center gap-2 font-medium text-ws-text">
             {reproduced ? <ShieldCheck size={14} aria-hidden="true" /> : <ShieldAlert size={14} aria-hidden="true" />}
-            {STATUS_TEXT[imported.report.status]}
+            {t(STATUS_KEYS[imported.report.status])}
           </p>
           <p className="text-ws-text-3">{imported.report.note}</p>
           <dl className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
             <div className="flex justify-between gap-2 border-b border-ws-text-3/15 py-1">
-              <dt className="text-ws-text-3">File</dt>
+              <dt className="text-ws-text-3">{t('rlPassportFile')}</dt>
               <dd className="truncate text-ws-text-2">{imported.name}</dd>
             </div>
             <div className="flex justify-between gap-2 border-b border-ws-text-3/15 py-1">
-              <dt className="text-ws-text-3">Scenario</dt>
+              <dt className="text-ws-text-3">{t('rlPassportScenario')}</dt>
               <dd className="truncate text-ws-text-2">{imported.passport.experiment?.name ?? '—'}</dd>
             </div>
             <div className="flex justify-between gap-2 border-b border-ws-text-3/15 py-1">
-              <dt className="text-ws-text-3">Engine</dt>
+              <dt className="text-ws-text-3">{t('rlPassportEngine')}</dt>
               <dd className="text-ws-text-2">{imported.passport.engineVersion ?? '—'}</dd>
             </div>
             <div className="flex justify-between gap-2 border-b border-ws-text-3/15 py-1">
-              <dt className="text-ws-text-3">Bodies</dt>
+              <dt className="text-ws-text-3">{t('rlPassportBodies')}</dt>
               <dd className="text-ws-text-2">{imported.passport.inputs?.bodies?.map((b) => b.name).join(', ') ?? '—'}</dd>
             </div>
+            {importedGravity !== 1 ? (
+              <div className="flex justify-between gap-2 border-b border-ws-text-3/15 py-1">
+                <dt className="text-ws-text-3">{t('rlDiagGravity')}</dt>
+                <dd className="text-ws-text-2">{importedGravity}</dd>
+              </div>
+            ) : null}
             <div className="flex justify-between gap-2 border-b border-ws-text-3/15 py-1">
-              <dt className="text-ws-text-3">Input checksum matches</dt>
+              <dt className="text-ws-text-3">{t('rlPassportInputMatch')}</dt>
               <dd className="text-ws-text-2">{String(imported.report.inputChecksumMatches)}</dd>
             </div>
             <div className="flex justify-between gap-2 border-b border-ws-text-3/15 py-1">
-              <dt className="text-ws-text-3">Output checksum matches</dt>
+              <dt className="text-ws-text-3">{t('rlPassportOutputMatch')}</dt>
               <dd className="text-ws-text-2">{String(imported.report.outputChecksumMatches)}</dd>
             </div>
           </dl>
           {imported.report.recomputedOutputChecksum ? (
-            <p className="break-all font-mono text-[10px] text-ws-text-3">Recomputed output checksum: {imported.report.recomputedOutputChecksum}</p>
+            <p className="break-all font-mono text-[10px] text-ws-text-3">
+              {t('rlPassportRecomputed', { checksum: imported.report.recomputedOutputChecksum })}
+            </p>
           ) : null}
         </div>
       ) : null}

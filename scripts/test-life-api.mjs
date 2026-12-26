@@ -312,3 +312,43 @@ test('provider health reports an unreachable local model honestly', async () => 
   assert.ok(cloud.every((provider) => provider.status === 'blocked' || provider.status === 'unconfigured'));
   assert.equal(health.body.localAvailable, false);
 });
+
+test('a skill approval must name the version, and the skill endpoint is the way to do it', async () => {
+  const created = await call('/skills', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: 'Versioned approval',
+      description: 'Proves which subject an approval has to name.',
+      instructions: 'Nothing.',
+      permissions: ['tools.read'],
+      inputSchema: { type: 'object' },
+      outputSchema: { type: 'object', required: ['summary'], properties: { summary: { type: 'string' } } },
+      testCases: [{ name: 'basic', input: {}, expect: { summary: 'ok' } }],
+    }),
+  });
+  const id = created.body.skill.id;
+  await call(`/skills/${id}/submit`, { method: 'POST' });
+  await call(`/skills/${id}/test`, { method: 'POST' });
+  await call(`/skills/${id}/request-approval`, { method: 'POST' });
+
+  // An approval decided against the bare skill id is not an approval of version 1,
+  // so activation still refuses. This is the bug the surface used to walk into.
+  const wrongSubject = await call('/security/approvals', {
+    method: 'POST',
+    body: JSON.stringify({ subjectType: 'skill', subjectId: id, decision: 'approved', note: 'approved in NOVA Intelligence' }),
+  });
+  assert.equal(wrongSubject.status, 200);
+  const stillBlocked = await call(`/skills/${id}/activate`, { method: 'POST' });
+  assert.equal(stillBlocked.status, 403);
+  assert.equal(stillBlocked.body.code, 'APPROVAL_REQUIRED');
+
+  // The engine's own endpoint records the version-scoped approval.
+  const approved = await call(`/skills/${id}/approve`, {
+    method: 'POST',
+    body: JSON.stringify({ decision: 'approved', note: 'approved in NOVA Intelligence' }),
+  });
+  assert.equal(approved.status, 200);
+  const activated = await call(`/skills/${id}/activate`, { method: 'POST' });
+  assert.equal(activated.status, 200, JSON.stringify(activated.body));
+  assert.equal(activated.body.skill.status, 'active');
+});

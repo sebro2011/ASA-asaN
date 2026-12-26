@@ -369,3 +369,118 @@ test('I. Sinhala momentum uses ගම්‍යතාව, not the traffic word, a
   assert.ok(close.includes('ළං වීම'), 'SI close approach uses ළං වීම');
   assert.ok(ta.split('\n').find((l) => l.trimStart().startsWith('nxBaselineOnly:')).includes('கிளை'), 'TA fork uses the branch term கிளை');
 });
+
+/* ------------------------------------------------------------ 11.7 gravity fork */
+test('Z. a gravity fork is resolved, integrated and explained, and stays separable from a mass change', async () => {
+  const { tree } = createLab({ presetId: 'earth-mars', durationDays: 200, timeStepDays: 1 });
+  const root = tree.resolve(ROOT_ID);
+  assert.equal(root.gravityScale, 1, 'the untouched baseline runs with the catalogued G');
+
+  const fork = cloneScenario(tree, ROOT_ID, 'Gravity × 1.25', [{ kind: 'gravity', factor: 1.25 }]);
+  const resolved = tree.resolve(fork.id);
+  assert.equal(resolved.gravityScale, 1.25);
+  assert.equal(resolved.modifications.length, 1);
+  // A run-level change must not be smuggled into a body's mass.
+  for (const body of resolved.bodies) {
+    const before = root.bodies.find((b) => b.id === body.id);
+    assert.deepEqual(body.mass_kg, before.mass_kg, `${body.id} mass must be unchanged`);
+  }
+  assert.match(resolved.explanations.join(' '), /Gravity set to 1\.25 × G/);
+
+  const { baseline, fork: forked, comparison } = compareWithBaseline(tree, fork.id, 1e-6);
+  // Stronger gravity on the same initial state cannot reproduce the baseline.
+  const check = checkZeroPerturbation(baseline.run, forked.run);
+  assert.equal(check.status, 'fail', 'a changed G must not reproduce the G baseline');
+  assert.ok(comparison.bodies.some((b) => b.divergenceTime_s !== null), 'the comparison reports divergence');
+
+  const explained = explainOutcome(forked, 'Gravity × 1.25');
+  const gravityItem = explained.items.find((i) => i.code === 'gravity-changed');
+  assert.ok(gravityItem, 'the explanation states that gravity changed');
+  assert.equal(gravityItem.values.factor, 1.25);
+  assert.ok(!explainOutcome(runLabScenario(tree, ROOT_ID), 'Baseline').items.some((i) => i.code === 'gravity-changed'));
+});
+
+test('AA. gravity is bounded, absolute on a branch, and described with its factor', () => {
+  assert.equal(describeModification({ kind: 'gravity', factor: 1.05 }), 'gravity = 1.05 × G');
+  for (const factor of [0.005, 0, 11, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert.throws(() => cloneScenario(createLab(DEFAULT_LAB_CONFIG).tree, ROOT_ID, 'bad', [{ kind: 'gravity', factor }]), /gravity factor must be between/);
+  }
+  const { tree } = createLab({ presetId: 'earth-mars', durationDays: 20, timeStepDays: 1 });
+  const first = cloneScenario(tree, ROOT_ID, 'G × 0.5', [{ kind: 'gravity', factor: 0.5 }]);
+  const second = cloneScenario(tree, first.id, 'G × 2', [{ kind: 'gravity', factor: 2 }]);
+  // The last statement on the branch wins: it is not 0.5 × 2 = 1.
+  assert.equal(tree.resolve(second.id).gravityScale, 2);
+  assert.equal(tree.resolve(first.id).gravityScale, 0.5);
+});
+
+test('AB. a gravity passport reproduces exactly, and a tampered factor is caught', async () => {
+  const { tree } = createLab({ presetId: 'earth-mars', durationDays: 60, timeStepDays: 1 });
+  const fork = cloneScenario(tree, ROOT_ID, 'G × 1.1', [{ kind: 'gravity', factor: 1.1 }]);
+  const passport = await passportFor(tree, fork.id, 'G × 1.1');
+  assert.equal(passport.inputs.gravityScale, 1.1);
+  assert.ok(passport.limitations.some((line) => /G × 1\.1/.test(line)), 'the passport declares the changed G');
+  const report = await reproducePassport(parsePassportText(JSON.stringify(passport, null, 2)));
+  assert.equal(report.status, 'reproduced', report.note);
+
+  // Editing the factor breaks the input checksum before anything is recomputed.
+  const tampered = parsePassportText(JSON.stringify(passport));
+  tampered.inputs.gravityScale = 1.2;
+  assert.equal((await reproducePassport(tampered)).status, 'input-checksum-mismatch');
+
+  // A crafted factor that still has a valid checksum is refused as structured data.
+  const crafted = JSON.parse(JSON.stringify(passport));
+  crafted.inputs.gravityScale = 50;
+  crafted.inputChecksumSha256 = await (await import('../src/lib/realityFork/passport.ts')).inputChecksum(crafted.inputs);
+  const craftedReport = await reproducePassport(parsePassportText(JSON.stringify(crafted)));
+  assert.equal(craftedReport.status, 'inconsistent-inputs');
+  assert.match(craftedReport.note, /0\.01–10 × G/);
+
+  // An ordinary fork still writes no field at all, so its hash is unchanged.
+  const plain = await passportFor(tree, ROOT_ID, 'Baseline universe');
+  assert.equal('gravityScale' in plain.inputs, false);
+  assert.equal((await reproducePassport(parsePassportText(JSON.stringify(plain)))).status, 'reproduced');
+});
+
+/* ------------------------------------------- 11.7 trilingual interface coverage */
+test('AC. the Lab interface dictionaries have identical keys, non-empty copy and matching placeholders', async () => {
+  const { realityLabEn } = await import('../src/i18n/en/realityLab.ts');
+  const { realityLabSi } = await import('../src/i18n/si/realityLab.ts');
+  const { realityLabTa } = await import('../src/i18n/ta/realityLab.ts');
+  const keys = Object.keys(realityLabEn).sort();
+  assert.deepEqual(Object.keys(realityLabSi).sort(), keys, 'si key set differs from en');
+  assert.deepEqual(Object.keys(realityLabTa).sort(), keys, 'ta key set differs from en');
+  const placeholders = (text) => [...text.matchAll(/\{\{\s*(\w+)\s*\}\}/g)].map((m) => m[1]).sort().join(',');
+  for (const key of keys) {
+    for (const [lang, copy] of [['en', realityLabEn], ['si', realityLabSi], ['ta', realityLabTa]]) {
+      assert.ok(copy[key].trim().length > 0, `${lang} ${key} is empty`);
+      assert.equal(placeholders(copy[key]), placeholders(realityLabEn[key]), `${lang} ${key} placeholders differ`);
+      if (lang !== 'en') {
+        assert.notEqual(copy[key], realityLabEn[key], `${lang} ${key} is still English`);
+      }
+    }
+  }
+  // Units, symbols and identifiers are read off the engine and stay in Latin script.
+  for (const symbol of ['AU', 'G', 'JSON']) {
+    assert.ok(Object.values(realityLabSi).some((v) => v.includes(symbol)), `si copy should still use ${symbol}`);
+  }
+});
+
+test('AD. every rl* key the Lab uses exists, and no key is left unused', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { realityLabEn } = await import('../src/i18n/en/realityLab.ts');
+  const sources = ['RealityLabSurface.tsx', 'PassportPanel.tsx', 'RealityScene3D.tsx', 'bodyNames.ts']
+    .map((file) => readFileSync(`src/workspace/reality/${file}`, 'utf8'))
+    .join('\n');
+  const used = new Set([...sources.matchAll(/'(rl[A-Za-z0-9]+)'/g)].map((m) => m[1]));
+  for (const key of used) {
+    assert.ok(key in realityLabEn, `the interface uses ${key}, which no dictionary defines`);
+  }
+  const unused = Object.keys(realityLabEn).filter((key) => !used.has(key));
+  assert.deepEqual(unused, [], 'these keys are defined but never rendered');
+  // The gravity sentence is part of the explanation key set.
+  const { workspaceCopySi } = await import('../src/i18n/si/workspaceCopy.ts');
+  const { workspaceCopyTa } = await import('../src/i18n/ta/workspaceCopy.ts');
+  assert.ok(workspaceCopyEn.nxGravityChanged.includes('{{factor}}'));
+  assert.ok(workspaceCopySi.nxGravityChanged.includes('{{factor}}'));
+  assert.ok(workspaceCopyTa.nxGravityChanged.includes('{{factor}}'));
+});

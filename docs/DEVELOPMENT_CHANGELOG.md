@@ -3,6 +3,301 @@
 Newest first. Every entry states what changed, which files, and how it was verified.
 Nothing here is a plan; if it was not executed it is not listed.
 
+## 2026-12-26 — A stale `bun.lock` was failing CI on `main`
+
+### What changed
+
+- **`test:hygiene` fails on `main` and on every branch cut from it.** `5365f29`
+  ("chore: update lockfile and clean up artifact files") re-added a tracked
+  `bun.lock` that audit m7 had removed in November; `scripts/test-hygiene.mjs`
+  exists precisely to refuse a second dependency graph, so `npm test` stops there
+  and the `Verify` workflow ends red (run 51939772226 on `main`).
+- The file was not just redundant, it was stale boilerplate: its root package is
+  **`react-example`** — the identity audit m8 removed — and its ranges
+  (`@google/genai ^2.4.0`) disagree with the installed graph. Nothing installs
+  from it.
+- `bun.lock` is deleted rather than kept, `bun.lock`/`bun.lockb` are now in
+  `.gitignore` so a local `bun install` cannot commit one back, and
+  `docs/space-shorts.md` no longer claims a checked-in `bun.lock` supports a
+  frozen Bun install.
+
+### Verified
+
+Full `npm test` after the removal: every suite green, `api/index.js` still in
+sync, `npm run build` (with `check:pwa`) exit 0.
+
+## 2026-12-26 — Production builds were failing on the PWA precache budget
+
+### What changed
+
+- **`npm run build` failed, so no deployment could go live.** `check:pwa` measured
+  `dist/sw.js`'s precache at **4.55 MiB** against the 4.50 MiB budget and exited 1.
+  The Vercel builds for the two preceding commits ended `ERROR` with
+  `[BUILD_UTILS_SPAWN_1] Command "vite build" exited with 1` — the app itself was
+  fine; the install budget was 51 KB over.
+- Real weight came out instead of raising the budget:
+  - Inter's **Cyrillic, Greek and Vietnamese** subsets are no longer precached
+    (83 KB). The app renders English, Sinhala and Tamil; Sinhala and Tamil use
+    Noto, so those glyphs can never appear. `@font-face` unicode-ranges already
+    kept them off the wire, and the runtime cache still stores them if a page ever
+    needs them.
+  - **Installation artwork** (`brand/icon-512.png`, `pwa-maskable-512x512.png`,
+    280 KB) is fetched by the OS from `manifest.json` at install time and is never
+    read by the shell, so it no longer competes with shell chunks for the budget.
+- `scripts/check-pwa-output.mjs` now asserts both decisions, next to the existing
+  legacy-`.woff` guard: a precached `inter-(cyrillic|greek|vietnamese)` file or
+  precached installation artwork fails the build with the offending URLs named.
+
+### Verified
+
+`npm run build` → exit 0, `check:pwa — ok: 144 precached entries (4.19 MiB, 0
+.woff), no inline scripts, service worker 11.5 kB` (was 151 entries / 4.55 MiB).
+`test:phase8b` 6/6, `test:security-performance` 8/8, `test:brand` 4/4,
+`test:workspace` 11 + 5.
+
+### Deployed
+
+- Vercel `cosmora.` now builds: `dpl_Doq4uF5xzky9pqsu5JHG1BQMdyb7` (commit
+  `374940d`) went `READY` after the previous three commits had all ended
+  `ERROR` with `BUILD_UTILS_SPAWN_1`.
+- `NOVA_LIFE_LOCAL_OWNER=1` was added to the project's production, preview and
+  development environments and both environments were redeployed
+  (`dpl_DTrbWFukTvGXEoyGbJhk95fbWqwy` production, `dpl_5Y2JwhtL6SZjVCG6vrwnH1PXic7`
+  preview). Until this branch
+  reaches `main`, the production alias still runs `main`'s auth code, where the
+  variable is inert and `/api/nova/life/*` still answers 503
+  `LIFE_AUTH_NOT_CONFIGURED`.
+
+## 2026-12-26 — NOVA Intelligence: approvals that land, honest auth copy, real tabs
+
+### What changed
+
+- **Skill approval was recorded against the wrong subject.** `approveAndActivate`
+  approved with `subjectId = skill.id`, but the engine scopes an approval to
+  `<skillId>:v<version>`, so the call 403'd with `APPROVAL_REQUIRED` and the
+  recorded note went to the bare id. The panel now posts `POST /skills/:id/approve`
+  (`{ decision, note }`) and calls `activate` only when the returned skill is not
+  already `active`. `scripts/test-life-api.mjs` proves both halves over a real
+  Express app: the old call leaves `activate` at 403, the new one activates.
+- **Auth failures state what is actually wrong.** `authGuidanceKey()` maps
+  `LIFE_AUTH_NOT_CONFIGURED` / `LIFE_OWNER_ONLY` / 401s to their own sentences
+  (the not-configured one names `NOVA_LIFE_OWNER_ID`, `SUPABASE_URL`,
+  `SUPABASE_PUBLISHABLE_KEY` and `NOVA_LIFE_LOCAL_OWNER`), a plain 403 no longer
+  gets sign-in copy, and `ErrorState` lists `error.details.missing` permissions.
+- **A third, opt-in auth mode for single-user self-hosting.** `server/life/auth.js`
+  accepts the app's own `local-access-…` session as the owner when
+  `NOVA_LIFE_LOCAL_OWNER=1` and no `NOVA_LIFE_OWNER_ID` is set; a hosted JWT is
+  still refused in that mode, a configured owner always wins, and the flag-off
+  deployment still answers `LIFE_AUTH_NOT_CONFIGURED`. Documented with its risk
+  in `docs/NOVA_API_REFERENCE.md` and `docs/NOVA_INSTALLATION_GUIDE.md`.
+- **Task approvals can be completed from the UI.** The Overview form has an
+  opt-in "Allow the tests.run tool" checkbox; when the engine pauses for approval
+  the card renders the capability and tool, and "Approve and continue" records the
+  decision then re-runs with `toolApprovals: { [tool]: approvalId }`. The last
+  run's plan and per-step status are shown, so a skipped tool is visible instead
+  of the run just looking empty.
+- **The tab strip is a real tablist.** `role="tab"` items carry `id`,
+  `aria-controls`, a roving `tabIndex`; the panel is labelled by its tab; Arrow /
+  Home / End move selection and focus (tested in jsdom).
+- **Robustness and honesty polish.** `useAsync` has an `alive` ref (no state after
+  unmount, one retry in flight at a time); unknown memory categories render
+  verbatim instead of being relabelled "semantic"; benchmark history reloads after
+  a measured run; check and replay lists use index-qualified keys.
+- Eight new `wsIntel*` keys per language (en/si/ta stay at 114 each) and
+  `wsIntelTaskPaused` reworded to name both the capability and the tool.
+
+### Verified
+
+`npm run -s lint`; `test:life` (5 + 12 + 13 + 17 + 11 + 5); `test:workspace-intelligence`
+11/11; `test:life-api` 11/11 — the 12 above is the auth file; `test:design` 9/9,
+`test:a11y` 7/7 + 5/5, `test:contrast` 9/9, `test:workspace-dom` 6/6, `test:phase8c`
+7/7; `vite build` and `npm run -s build:api` regenerate `api/index.js`.
+
+## 2026-12-26 — Reality Lab: a gravity fork, and a trilingual Lab interface
+
+### What changed
+
+- **Gravity is now a fork modification.** `MODIFICATION_KINDS` gained `gravity`,
+  parsed as `{ kind: 'gravity', factor }` and bounded to
+  `GRAVITY_FACTOR_LIMITS` (0.01–10 × G, the same range the integrator already
+  enforced). `resolve()` applies it to the run instead of the body list, so
+  masses stay catalogued (a changed G is not a hidden mass change), the last
+  gravity statement on a branch wins (a child fork is never silently multiplied
+  by its parent's factor), and `ResolvedScenario` carries `gravityScale`.
+- `runResolved()` passes `gravityScale` to `integrate()`, so every run really
+  integrates with the factor it displays. `explain.ts` gained a
+  `gravity-changed` code with the factor, worded by a new `nxGravityChanged`
+  key in all three languages.
+- `passport.ts` records the factor in `inputs.gravityScale` only when it is not
+  1 (so existing passports hash exactly as before), includes it in the input
+  checksum, recomputes with `gravityScaleOf()`, refuses an out-of-range factor
+  as `inconsistent-inputs`, and adds a limitation line naming the multiplier.
+- **The Lab interface is now trilingual.** New `src/i18n/{en,si,ta}/realityLab.ts`
+  dictionaries (~140 keys) cover the setup card, scenario tree, fork form,
+  playback, plot, comparison table, diagnostics, announcements, the 3D controls
+  and the passport panel; catalogue body names are localised too. Engine text —
+  validation errors, check descriptions, comparison limitations, passport notes
+  — stays in English and is quoted as evidence. Diagnostics now always state the
+  run's gravity (`Gravity (× G)`), not only for forks.
+- `scripts/test-reality-lab.mjs` gained engine coverage (resolve/integrate/
+  explain, bounds, branch absoluteness, passport round trip and tampering) plus
+  dictionary key/placeholder parity and a used-vs-defined key audit; new
+  `scripts/test-reality-lab-ui.mjs` mounts the surface in jsdom and tests the
+  form, the gravity factor on screen, the language switch and the passport card.
+  Both are now part of `npm test`.
+
+### Files
+
+- `src/lib/realityFork/{nbody,scenario,experiment,lab,explain,passport,index}.ts`
+- `src/workspace/reality/{RealityLabSurface,RealityScene3D,PassportPanel}.tsx`,
+  `src/workspace/reality/bodyNames.ts`
+- `src/i18n/{en,si,ta}/realityLab.ts`, `src/i18n/{en,si,ta}/{index,workspaceCopy}.ts`
+- `scripts/test-reality-lab.mjs`, `scripts/test-reality-lab-ui.mjs`, `package.json`
+- `docs/v4/AUDIT.md` (the “changed G not representable” limitation)
+
+### Verification
+
+- `npm run lint` clean; `npx vite build` OK.
+- `test:reality-fork` 62/62, `test:reality-lab` 31/31 (5 new),
+  `test:reality-lab-ui` 4/4, `test:phase8c` 7/7.
+- The dev preview serves the Lab route (HTTP 200). No real-browser automation
+  was available, so the rendered copy, the gravity form and the language switch
+  were verified by jsdom render only; the 3D controls are covered the same way.
+
+## 2026-12-26 — Videos in the news hub: per-story playback and a space video collection
+
+### What changed
+
+- `server/spaceNews.ts` gained `rssItemVideo` and `youTubeWatchUrl`. A story now
+  carries `videoUrl` when its source published one: a `<media:content>` or
+  `<enclosure>` declared `video/*`, a YouTube link inside the story body
+  (`watch`, `youtu.be`, `embed`, `shorts`, `live` all normalise to
+  `https://www.youtube.com/watch?v=<id>`), or a plainly video-shaped enclosure.
+  Spaceflight News’ optional `video_url` is passed through; the JSON providers
+  that publish no per-article video report `null` rather than guessing one.
+- `src/workspace/news/NewsSurface.tsx`: a headline whose source sent a video
+  gets a play button on its photo and a `Video` chip in its meta. Pressing play
+  swaps the photo for an inline player — a `youtube-nocookie.com` iframe (the
+  existing CSP already allows that host) or a `<video>` element for a direct
+  file — and the ticker marks video headlines the same way. `describeNewsVideo`
+  returns `null` for anything unplayable, so the button only exists where
+  playback can work.
+- New `src/workspace/news/NewsVideos.tsx` and a **Videos** collection in the hub.
+  It reads `/api/space-videos?mode=videos` — the endpoint CosmoVision already
+  uses — revalidates every 11-character id, rebuilds the thumbnail from that id
+  instead of trusting a payload URL, and plays in place. A curated answer says
+  it is curated, a failure says so with a retry, and an empty answer says it is
+  empty. The header Refresh button now covers this collection too.
+- `src/workspace/news/newsFormat.ts` holds `fillTemplate`/`formatDate`, which
+  both collections need; `NewsSurface` re-exports them so its public shape is
+  unchanged and the lazy component does not import the surface back.
+- Trilingual copy (`wsNewsTabVideos`, `wsNewsVideos*`, `wsNewsVideoBadge`,
+  `wsNewsVideoAgency`, `wsNewsPlayVideo`, `wsNewsVideoPrompt`) added to en/si/ta;
+  `src/styles/workspace.css` gained the media slot, play button, 16:9 player
+  frame, `Video` chip and duration badge, all on existing tokens.
+
+### Verification
+
+- `npm run test:space-news` — 23 tests pass, including a new one for the six
+  YouTube link shapes, video enclosures, Media RSS video, audio/relative/data:
+  rejection, "no video means null" and the Spaceflight `video_url` passthrough.
+- `npm run test:workspace-news` — 16 tests pass, including new coverage that the
+  play button and `Video` chip appear only for video stories, that playback
+  starts in the card with a named `youtube-nocookie` frame, that the Videos
+  collection lists validated ids with rebuilt thumbnails, durations, the curated
+  note, the Ask NOVA prompt, and the failed-feed retry.
+- `npm run lint`, `test:phase8c` (en/si/ta key parity), `test:design`,
+  `test:contrast`, `test:a11y`, `test:space-videos`, `test:security-headers`,
+  `test:api-routes` — passed.
+- `npm run build` — passed; `api/index.js` regenerated for Vercel.
+- The running app was checked against the live curated catalogue
+  (`/api/space-videos` returns valid ids), but YouTube playback itself is
+  unreachable from this sandbox, so actual video rendering is unverified in a
+  browser and still owes a real-browser pass.
+
+## 2026-12-26 — News hub shows the publisher's photo on every headline
+
+### What changed
+
+- `server/spaceNews.ts` gained `rssItemImage`: agency RSS feeds used to reach the
+  hub with an empty picture slot because only `<enclosure url>` was read. It now
+  also reads `<media:content>` (image-declared first), `<media:thumbnail>` and
+  the first `<img src>` inside `<content:encoded>`/`<description>` — the shape
+  WordPress-based NASA feeds actually publish. `httpUrl` still filters, so a
+  `data:` payload, a relative path or a `javascript:` URL is dropped instead of
+  being pointed at an `<img>`.
+- `src/workspace/news/NewsSurface.tsx` renders photos through one `NewsPhoto`
+  component used by both the headline cards and the featured ticker. It keeps
+  `loading="lazy"`, adds `decoding="async"`, keeps `referrerPolicy="no-referrer"`
+  (hotlink-protected CDNs answer 403 otherwise) and `alt=""` because the
+  headline beside it is the text alternative.
+- The featured ticker now shows the active story's photo, and swaps it with the
+  headline when the reader moves through the ticker.
+- A story with no photo, or one whose URL stops answering, now keeps the same
+  frame with the publisher's name and a newspaper glyph instead of leaving a
+  gap or a broken-image icon. The frame is `aria-hidden` — the source is
+  already named in the card meta line, so nothing is announced twice.
+- `src/styles/workspace.css`: the card photo moved from a fixed `8rem` strip to
+  a `16 / 9` frame, and the ticker gained a square photo (3.25rem under 640px),
+  with shared styles for the labelled fallback frame. No new colour tokens.
+
+### Verification
+
+- `npm run test:space-news` — 22 tests pass, including a new one for the four
+  photo shapes, image-over-audio preference, rejected `data:`/relative/script
+  URLs and "no photo means null".
+- `npm run test:workspace-news` — 12 tests pass, including new coverage that a
+  delivered `imageUrl` renders with lazy/async/no-referrer/empty-alt, that a
+  photo-less story shows the labelled frame, that a load error swaps to it, and
+  that the ticker photo follows the active headline.
+- `npm run lint`, `npm run test:design`, `npm run test:contrast`,
+  `npm run test:a11y` — passed.
+- Photos were verified through jsdom rendering and the Vite dev-server
+  transform; no live publisher fetch was possible from this environment, so
+  the upstream image coverage of NASA/ESA is reasoned from feed formats rather
+  than observed from the real feeds. A real-browser visual pass is still owed.
+
+## 2026-12-26 — Update Viewer orders notes by posting date and retires them after 10 days
+
+### What changed
+
+- New `src/lib/releaseNotes.ts` owns the “What’s new” notes, their posting
+  dates, the trilingual copy and the retention rule. `RELEASE_NOTE_TTL_DAYS` is
+  10; posting dates are calendar days (`YYYY-MM-DD`) read as UTC midnight, so a
+  note posted on the 20th is visible through the 29th and gone on the 30th for
+  every timezone.
+- Order comes from `postedAt`, never from the order of the array:
+  `sortByPostedAt` puts the newest note first and keeps declaration order for
+  notes posted on the same day. `recentReleaseNotes` filters out expired notes
+  and sorts in one call, so expiry has exactly one implementation.
+- The panel is now a single date-ordered list instead of a separate “Fixed in
+  this update” section above the features: a fix posted today would otherwise
+  sit below a feature posted yesterday. Fix notes carry a `Fix` badge and still
+  do not link anywhere; feature notes keep their same-tab deep links.
+- Every row shows its posting day in a `<time dateTime>` element, and a footer
+  line states the ordering and retention rule in en/si/ta. When nothing is left
+  inside the window the panel explains itself instead of rendering blank.
+- `src/ui/UpdateViewer.tsx` gained an optional `now` clock. Production omits it
+  and the open dialog schedules a re-render on the next retirement boundary
+  (`msUntilNextExpiry`), so a panel left open cannot show an expired note.
+- `scripts/test-update-viewer.mjs` now pins that clock: it asserts newest-first
+  order, the rendered posting dates, the exact 10-day boundary (visible at
+  TTL − 1 ms, gone at TTL), that a malformed date hides a note instead of
+  pinning it, and the empty state once every note has retired.
+
+### Verification
+
+- `npm run test:update-viewer` — passed, 4 tests including the new date/expiry
+  coverage.
+- `npm run lint` and `npm run build` — passed; PWA output unchanged at 149
+  precached entries.
+- `npm run test:any-budget`, `test:a11y`, `test:contrast`, `test:design` and
+  `test:phase8c` — passed.
+- `npm run test:hygiene` still fails on `bun.lock`, which is tracked at the
+  branch point and unrelated to this change; it was left untouched.
+- No real-browser visual pass was made: the dialog was verified through jsdom
+  rendering plus a Vite dev-server compile of the changed modules.
+
 ## 2026-12-25 — Update Viewer release fixes and deep-link navigation
 
 ### What changed
