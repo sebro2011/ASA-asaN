@@ -3,6 +3,35 @@
 Newest first. Every entry states what changed, which files, and how it was verified.
 Nothing here is a plan; if it was not executed it is not listed.
 
+## 2026-12-26 — Production builds were failing on the PWA precache budget
+
+### What changed
+
+- **`npm run build` failed, so no deployment could go live.** `check:pwa` measured
+  `dist/sw.js`'s precache at **4.55 MiB** against the 4.50 MiB budget and exited 1.
+  The Vercel builds for the two preceding commits ended `ERROR` with
+  `[BUILD_UTILS_SPAWN_1] Command "vite build" exited with 1` — the app itself was
+  fine; the install budget was 51 KB over.
+- Real weight came out instead of raising the budget:
+  - Inter's **Cyrillic, Greek and Vietnamese** subsets are no longer precached
+    (83 KB). The app renders English, Sinhala and Tamil; Sinhala and Tamil use
+    Noto, so those glyphs can never appear. `@font-face` unicode-ranges already
+    kept them off the wire, and the runtime cache still stores them if a page ever
+    needs them.
+  - **Installation artwork** (`brand/icon-512.png`, `pwa-maskable-512x512.png`,
+    280 KB) is fetched by the OS from `manifest.json` at install time and is never
+    read by the shell, so it no longer competes with shell chunks for the budget.
+- `scripts/check-pwa-output.mjs` now asserts both decisions, next to the existing
+  legacy-`.woff` guard: a precached `inter-(cyrillic|greek|vietnamese)` file or
+  precached installation artwork fails the build with the offending URLs named.
+
+### Verified
+
+`npm run build` → exit 0, `check:pwa — ok: 144 precached entries (4.19 MiB, 0
+.woff), no inline scripts, service worker 11.5 kB` (was 151 entries / 4.55 MiB).
+`test:phase8b` 6/6, `test:security-performance` 8/8, `test:brand` 4/4,
+`test:workspace` 11 + 5.
+
 ## 2026-12-26 — NOVA Intelligence: approvals that land, honest auth copy, real tabs
 
 ### What changed
