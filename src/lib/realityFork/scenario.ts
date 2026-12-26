@@ -11,6 +11,7 @@
 
 import {
   AU_M,
+  G_SI,
   LENGTH_UNITS_M,
   RealityForkError,
   SPEED_UNITS_MPS,
@@ -25,15 +26,23 @@ import {
 import { validateBaseline, type BaselineUniverse, type BodyState } from './baseline';
 import {
   DEFAULT_SIMULATION,
+  GRAVITY_SCALE_LIMITS,
   validateSimulation,
   type BodyInput,
   type SimulationSettings,
 } from './nbody';
 
-export const MODIFICATION_KINDS = ['position', 'velocity', 'mass', 'duration', 'timeStep'] as const;
+export const MODIFICATION_KINDS = ['position', 'velocity', 'mass', 'duration', 'timeStep', 'gravity'] as const;
 export type ModificationKind = (typeof MODIFICATION_KINDS)[number];
 
+/** Mass factor bounds, mirrored by `parseModification`. */
 export const MASS_FACTOR_LIMITS = { min: 1e-3, max: 1e3 } as const;
+
+/**
+ * Gravity-factor bounds for a gravity modification. The same range the
+ * integrator enforces when it is handed `gravityScale`.
+ */
+export const GRAVITY_FACTOR_LIMITS = GRAVITY_SCALE_LIMITS;
 
 export type Axis = 'x' | 'y' | 'z';
 const AXES: readonly Axis[] = ['x', 'y', 'z'];
@@ -43,7 +52,13 @@ export type Modification =
   | { kind: 'velocity'; bodyId: string; axis: Axis; delta: number; unit: SpeedUnit }
   | { kind: 'mass'; bodyId: string; factor: number }
   | { kind: 'duration'; value: number; unit: TimeUnit }
-  | { kind: 'timeStep'; value: number; unit: TimeUnit };
+  | { kind: 'timeStep'; value: number; unit: TimeUnit }
+  /**
+   * Run-level change: integrate with G × factor. Masses stay as catalogued, so
+   * this is the "what if gravity were stronger/weaker" experiment rather than a
+   * mass change — the two are physically different and the Lab keeps them apart.
+   */
+  | { kind: 'gravity'; factor: number };
 
 /** Physical models the user may ask for but the engine does not implement. Named so the refusal is explicit. */
 const KNOWN_UNSUPPORTED_MODELS = [
@@ -64,6 +79,7 @@ const ALLOWED_KEYS: Record<ModificationKind, readonly string[]> = {
   mass: ['kind', 'bodyId', 'factor'],
   duration: ['kind', 'value', 'unit'],
   timeStep: ['kind', 'value', 'unit'],
+  gravity: ['kind', 'factor'],
 };
 
 /**
@@ -122,6 +138,17 @@ export function parseModification(raw: unknown): Modification {
       }
       return { kind: 'mass', bodyId: obj.bodyId, factor: f };
     }
+    case 'gravity': {
+      const f = obj.factor;
+      if (typeof f !== 'number' || !Number.isFinite(f)
+        || f < GRAVITY_FACTOR_LIMITS.min || f > GRAVITY_FACTOR_LIMITS.max) {
+        throw new RealityForkError(
+          'INVALID_INPUT',
+          `gravity factor must be between ${GRAVITY_FACTOR_LIMITS.min} and ${GRAVITY_FACTOR_LIMITS.max} (× G).`,
+        );
+      }
+      return { kind: 'gravity', factor: f };
+    }
     case 'duration':
     case 'timeStep': {
       if (!Object.prototype.hasOwnProperty.call(TIME_UNITS_S, String(obj.unit))) {
@@ -175,6 +202,14 @@ export function applyModification(
       settings.duration_s = seconds;
       return { explanation: `Simulated duration set to ${mod.value} ${mod.unit} (= ${seconds} s).` };
     }
+    case 'gravity':
+      // Run-level, not body-level: `resolve()` turns it into the run's gravity
+      // scale instead of folding it into a body's mass. Reaching this switch
+      // means a caller tried to apply it to the body list.
+      throw new RealityForkError(
+        'UNSUPPORTED_MODIFICATION',
+        'gravity applies to the whole run, not to a body; resolve it on the branch instead.',
+      );
     case 'timeStep': {
       const seconds = toSeconds(mod.value, mod.unit, 'time step');
       settings.timeStep_s = seconds;
@@ -212,6 +247,8 @@ export interface ResolvedScenario {
   lineage: string[];
   bodies: BodyInput[];
   settings: SimulationSettings;
+  /** G multiplier for this run: 1 for the untouched baseline. */
+  gravityScale: number;
   modifications: Modification[];
   explanations: string[];
 }
@@ -315,8 +352,20 @@ export class ScenarioTree {
     const settings: SimulationSettings = { ...this.rootSettings };
     const explanations: string[] = [];
     const applied: Modification[] = [];
+    let gravityScale = 1;
     for (const node of chain.slice(1)) {
       for (const mod of node.modifications) {
+        if (mod.kind === 'gravity') {
+          // Absolute, not multiplicative: the last gravity statement on the
+          // branch decides the run, so a child fork never silently inherits a
+          // product of factors it never chose.
+          gravityScale = mod.factor;
+          explanations.push(
+            `Gravity set to ${mod.factor} × G (${(G_SI * mod.factor).toExponential(5)} m³ kg⁻¹ s⁻²); masses stay as catalogued.`,
+          );
+          applied.push(mod);
+          continue;
+        }
         explanations.push(applyModification(bodies, settings, mod).explanation);
         applied.push(mod);
       }
@@ -338,6 +387,7 @@ export class ScenarioTree {
       lineage: chain.map((n) => n.id),
       bodies: cloneBodies(bodies),
       settings: validateSimulation(settings),
+      gravityScale,
       modifications: applied,
       explanations,
     };

@@ -15,6 +15,7 @@ import { spaceShortsTa } from './spaceShorts';
 import { workspaceCopyTa } from './workspaceCopy';
 import { hypothesisForgeTa } from './hypothesisForge';
 import { forgeResearchTa } from './forgeResearch';
+import { realityLabTa } from './realityLab';
 
 export const taTranslation: Record<string, string> = {
   ...baseTa,
@@ -25,4 +26,5 @@ export const taTranslation: Record<string, string> = {
   ...workspaceCopyTa,
   ...hypothesisForgeTa,
   ...forgeResearchTa,
+  ...realityLabTa,
 };

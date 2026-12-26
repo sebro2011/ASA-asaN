@@ -785,6 +785,7 @@ export const workspaceCopySi: Copy = {
   nxDivergence: '{{body}} දින {{day}} දී බේස්ලයින් සිට සීමාවට වඩා ඈත් වේ (උපරිම වෙන්වීම {{maxAU}} AU).',
   nxComparableWindow: 'සැසඳීම පොදු නියැදි {{samples}} ක් භාවිතා කරයි, දින {{days}} පුරා. නියැදි අතර අන්තර්වේශනය නොකරයි.',
   nxCircularLimitation: 'පිහිටීම් මධ්\u200dයන්\u200dය අර්ධ-ප්\u200dරධාන අක්ෂවලින් ලබාගත් වෘත්තාකාර, එකතල ආසන්න අගයන් ය; JPL ephemeris නොවේ. සැබෑ දිනයක් සඳහා අනාවැකි ලෙස භාවිත නොකරන්න.',
+  nxGravityChanged: 'මෙම ශාඛාව නාමාවලිගත G වෙනුවට G × {{factor}} සමඟ අනුකලනය කරයි; ස්කන්ධ වෙනස් නොවන බැවින් ගමන් පථය මූලික විශ්වයට වඩා වෙනස් වීම අපේක්ෂිතය.',
   navSecHome: 'මුල්පිටුව',
   navSecExplore: 'ගවේෂණය',
   navSecLab: 'Reality Lab',

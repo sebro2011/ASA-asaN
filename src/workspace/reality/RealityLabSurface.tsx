@@ -19,6 +19,7 @@ import {
   AU_M,
   BASELINE_PRESETS,
   DEFAULT_LAB_CONFIG,
+  GRAVITY_FACTOR_LIMITS,
   ROOT_ID,
   advancePlayback,
   cloneScenario,
@@ -41,20 +42,32 @@ import {
 import type { BaselineUniverse } from '../../lib/realityFork/baseline';
 import { explainComparison, explainOutcome, type Explanation } from '../../lib/realityFork/explain';
 import PassportPanel from './PassportPanel';
+import { bodyNameKey } from './bodyNames';
 import { ScenarioTree, type ScenarioNode } from '../../lib/realityFork/scenario';
 import { BODY_CATALOG } from '../../lib/realityFork/baseline';
 
-type ModKind = 'position' | 'velocity' | 'mass';
+type ModKind = 'position' | 'velocity' | 'mass' | 'gravity';
+/** Preset labels come from the engine in English; the ids are translated here. */
+const PRESET_LABEL_KEYS: Record<string, string> = {
+  full: 'rlPresetFull',
+  inner: 'rlPresetInner',
+  'earth-mars': 'rlPresetEarthMars',
+  'earth-jupiter': 'rlPresetEarthJupiter',
+};
 const ZOOM_OPTIONS = [
-  { id: 'inner', label: 'Inner orbits (1.6 AU)', halfWidthAU: 1.6 },
-  { id: 'mid', label: 'Mid system (6 AU)', halfWidthAU: 6 },
-  { id: 'full', label: 'Full catalogue (6 AU, Jupiter)', halfWidthAU: 6.5 },
+  { id: 'inner', labelKey: 'rlZoomInner', halfWidthAU: 1.6 },
+  { id: 'mid', labelKey: 'rlZoomMid', halfWidthAU: 6 },
+  { id: 'full', labelKey: 'rlZoomFull', halfWidthAU: 6.5 },
 ] as const;
 const SPEED_OPTIONS = [
-  { id: 'slow', label: 'Slow', samplesPerSecond: 8 },
-  { id: 'normal', label: 'Normal', samplesPerSecond: 30 },
-  { id: 'fast', label: 'Fast', samplesPerSecond: 90 },
+  { id: 'slow', labelKey: 'rlSpeedSlow', samplesPerSecond: 8 },
+  { id: 'normal', labelKey: 'rlSpeedNormal', samplesPerSecond: 30 },
+  { id: 'fast', labelKey: 'rlSpeedFast', samplesPerSecond: 90 },
 ] as const;
+/** Short label for the run's G multiplier: 1 shows as "1", a fork as its factor. */
+function gravityLabel(scale: number): string {
+  return Number.isFinite(scale) ? String(Number(scale.toFixed(6))) : '—';
+}
 
 const BODY_COLOURS: Record<string, string> = {
   sun: '#facc15',
@@ -135,7 +148,7 @@ export default function RealityLabSurface() {
       setCompareId(null);
       setRunError(null);
     } catch (error) {
-      setLabError(error instanceof Error ? error.message : 'The setup could not be applied.');
+      setLabError(error instanceof Error ? error.message : t('rlSetupError'));
     }
   };
 
@@ -166,10 +179,10 @@ export default function RealityLabSurface() {
       setOutcome(result);
       setRunError(null);
       setPlayback(createPlayback(result.run.t_s.length));
-      setAnnouncement(`Run complete: ${lab.tree.get(selectedId).name}.`);
+      setAnnouncement(t('rlAnnounceRun', { name: displayName(lab.tree.get(selectedId)) }));
       return result;
     } catch (error) {
-      setRunError(error instanceof Error ? error.message : 'The simulation could not run.');
+      setRunError(error instanceof Error ? error.message : t('rlRunError'));
       return null;
     }
   };
@@ -187,7 +200,9 @@ export default function RealityLabSurface() {
     const name = forkName.trim();
     let mod: unknown;
     try {
-      if (modKind === 'mass') {
+      if (modKind === 'gravity') {
+        mod = { kind: 'gravity', factor: Number(modFactor) };
+      } else if (modKind === 'mass') {
         mod = { kind: 'mass', bodyId: modBody, factor: Number(modFactor) };
       } else if (modKind === 'position') {
         mod = { kind: 'position', bodyId: modBody, axis: modAxis, delta: Number(modDelta), unit: modUnit };
@@ -201,9 +216,9 @@ export default function RealityLabSurface() {
       setPlayback(createPlayback(1));
       setForkName('');
       setComparison(null);
-      setAnnouncement(`Fork created: ${node.name}.`);
+      setAnnouncement(t('rlAnnounceFork', { name: node.name }));
     } catch (error) {
-      setForkError(error instanceof Error ? error.message : 'The fork could not be created.');
+      setForkError(error instanceof Error ? error.message : t('rlForkError'));
     }
   };
 
@@ -214,10 +229,10 @@ export default function RealityLabSurface() {
       const { fork, comparison: result } = compareWithBaseline(lab.tree, compareId);
       setComparison({ result, fork, name: lab.tree.get(compareId).name });
       const diverged = result.bodies.filter((b) => b.divergenceTime_s !== null).length;
-      setAnnouncement(`Comparison complete: ${diverged} of ${result.bodies.length} bodies diverged beyond the threshold.`);
+      setAnnouncement(t('rlAnnounceCompare', { diverged, total: result.bodies.length }));
     } catch (error) {
       setComparison(null);
-      setCompareError(error instanceof Error ? error.message : 'The comparison could not run.');
+      setCompareError(error instanceof Error ? error.message : t('rlCompareError'));
     }
   };
 
@@ -225,9 +240,18 @@ export default function RealityLabSurface() {
   const cursor = playback.cursor;
   const zoom = ZOOM_OPTIONS.find((z) => z.id === zoomId) ?? ZOOM_OPTIONS[1];
   const selectedNode = lab?.tree.get(selectedId) ?? null;
+  /**
+   * The root scenario's name comes from the engine in English; the Lab shows it
+   * in the reader's language. Fork names are the reader's own words and are
+   * never translated.
+   */
+  const displayName = (node: ScenarioNode | null) =>
+    node && node.id !== ROOT_ID ? node.name : t('rlBaselineName');
   const stale = outcome !== null && outcome.scenarioId !== selectedId;
   const forkNodes = nodes.filter((n) => n.id !== ROOT_ID);
   const modUnitOptions = modKind === 'velocity' ? ['m/s', 'km/s'] : ['m', 'km', 'AU'];
+  const bodyLabel = (id: string) =>
+    (bodyNameKey(id) ? t(bodyNameKey(id)!) : BODY_CATALOG.find((b) => b.id === id)?.name ?? id);
 
   return (
     <div className="mx-auto w-full max-w-[1180px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
@@ -235,13 +259,12 @@ export default function RealityLabSurface() {
         {announcement}
       </p>
       <header className="min-w-0">
-        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ws-text-3">Reality Lab</p>
+        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ws-text-3">{t('rlEyebrow')}</p>
         <h1 className="mt-1.5 text-[26px] font-semibold leading-tight tracking-[-0.02em] text-ws-text">
-          Fork a baseline universe and compare
+          {t('rlTitle')}
         </h1>
         <p className="mt-2 max-w-[46rem] text-[13px] leading-relaxed text-ws-text-2">
-          Choose a baseline, clone it into a scenario with one change, run both through the N-body engine, and read the
-          diagnostics. The 2D plot and timeline show engine output only.
+          {t('rlIntro')}
         </p>
       </header>
 
@@ -249,10 +272,10 @@ export default function RealityLabSurface() {
         {/* Left column: setup, scenario tree, fork form */}
         <div className="grid content-start gap-4">
           <section className="nova-card p-4" aria-labelledby="lab-setup-title">
-            <h2 id="lab-setup-title" className="text-[13px] font-semibold text-ws-text">Baseline universe</h2>
+            <h2 id="lab-setup-title" className="text-[13px] font-semibold text-ws-text">{t('rlSetupTitle')}</h2>
             <div className="mt-3 grid gap-3">
               <label className="nova-field">
-                <span className="nova-field__label">Bodies</span>
+                <span className="nova-field__label">{t('rlBodiesLabel')}</span>
                 <select
                   className="nova-field__input"
                   value={form.presetId}
@@ -260,13 +283,13 @@ export default function RealityLabSurface() {
                 >
                   {BASELINE_PRESETS.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.label}
+                      {PRESET_LABEL_KEYS[p.id] ? t(PRESET_LABEL_KEYS[p.id]) : p.label}
                     </option>
                   ))}
                 </select>
               </label>
               <label className="nova-field">
-                <span className="nova-field__label">Duration (days)</span>
+                <span className="nova-field__label">{t('rlDurationLabel')}</span>
                 <input
                   className="nova-field__input"
                   type="number"
@@ -278,7 +301,7 @@ export default function RealityLabSurface() {
                 />
               </label>
               <label className="nova-field">
-                <span className="nova-field__label">Time step (days)</span>
+                <span className="nova-field__label">{t('rlTimeStepLabel')}</span>
                 <input
                   className="nova-field__input"
                   type="number"
@@ -290,10 +313,10 @@ export default function RealityLabSurface() {
                 />
               </label>
               <button type="button" className="nova-btn nova-btn--secondary" onClick={applySetup}>
-                Build lab
+                {t('rlBuildLab')}
               </button>
               <p className="text-[11px] leading-relaxed text-ws-text-3">
-                Building a lab starts a new baseline and discards its forks. The baseline itself is never changed by a fork.
+                {t('rlBuildNote')}
               </p>
               {labError ? (
                 <p className="nova-error" role="alert">{labError}</p>
@@ -302,8 +325,8 @@ export default function RealityLabSurface() {
           </section>
 
           <section className="nova-card p-4" aria-labelledby="lab-tree-title">
-            <h2 id="lab-tree-title" className="text-[13px] font-semibold text-ws-text">Scenario tree</h2>
-            <ul className="mt-3 grid gap-1.5" aria-label="Scenarios">
+            <h2 id="lab-tree-title" className="text-[13px] font-semibold text-ws-text">{t('rlTreeTitle')}</h2>
+            <ul className="mt-3 grid gap-1.5" aria-label={t('rlScenariosAria')}>
               {nodes.map((node) => {
                 const depthPad = Math.min(node.depth, 4) * 12;
                 const active = node.id === selectedId;
@@ -315,7 +338,7 @@ export default function RealityLabSurface() {
                       aria-pressed={active}
                       onClick={() => setSelectedId(node.id)}
                     >
-                      <span className="truncate">{node.name}</span>
+                      <span className="truncate">{displayName(node)}</span>
                     </button>
                   </li>
                 );
@@ -323,56 +346,72 @@ export default function RealityLabSurface() {
             </ul>
             {selectedNode && selectedNode.modifications.length > 0 ? (
               <p className="mt-2 text-[11px] leading-relaxed text-ws-text-3">
-                Changes: {selectedNode.modifications.length} (see the diagnostics panel for the full run)
+                {t('rlChangesCount', { count: selectedNode.modifications.length })}
               </p>
             ) : null}
           </section>
 
           <section className="nova-card p-4" aria-labelledby="lab-fork-title">
             <h2 id="lab-fork-title" className="flex items-center gap-2 text-[13px] font-semibold text-ws-text">
-              <GitFork size={14} strokeWidth={2} aria-hidden="true" /> Clone the selected scenario
+              <GitFork size={14} strokeWidth={2} aria-hidden="true" /> {t('rlForkTitle')}
             </h2>
             <div className="mt-3 grid gap-3">
               <label className="nova-field">
-                <span className="nova-field__label">Name</span>
+                <span className="nova-field__label">{t('rlNameLabel')}</span>
                 <input
                   className="nova-field__input"
                   type="text"
                   maxLength={80}
-                  placeholder="e.g. Earth pushed 5 km/s"
+                  placeholder={t('rlNamePlaceholder')}
                   value={forkName}
                   onChange={(e) => setForkName(e.target.value)}
                 />
               </label>
               <label className="nova-field">
-                <span className="nova-field__label">Change</span>
+                <span className="nova-field__label">{t('rlChangeLabel')}</span>
                 <select className="nova-field__input" value={modKind} onChange={(e) => {
                   const kind = e.target.value as ModKind;
                   setModKind(kind);
                   setModUnit(kind === 'velocity' ? 'km/s' : 'km');
                 }}>
-                  <option value="velocity">Velocity component</option>
-                  <option value="position">Position component</option>
-                  <option value="mass">Mass (multiply by factor)</option>
+                  <option value="velocity">{t('rlChangeVelocity')}</option>
+                  <option value="position">{t('rlChangePosition')}</option>
+                  <option value="mass">{t('rlChangeMass')}</option>
+                  <option value="gravity">{t('rlChangeGravity')}</option>
                 </select>
               </label>
-              <label className="nova-field">
-                <span className="nova-field__label">Body</span>
+              <label className="nova-field" hidden={modKind === 'gravity'}>
+                <span className="nova-field__label">{t('rlBodyLabel')}</span>
                 <select className="nova-field__input" value={modBody} onChange={(e) => setModBody(e.target.value)}>
                   {bodyOptions.map((id) => (
-                    <option key={id} value={id}>{BODY_CATALOG.find((b) => b.id === id)?.name ?? id}</option>
+                    <option key={id} value={id}>{bodyLabel(id)}</option>
                   ))}
                 </select>
               </label>
-              {modKind === 'mass' ? (
+              {modKind === 'mass' || modKind === 'gravity' ? (
                 <label className="nova-field">
-                  <span className="nova-field__label">Mass factor (0.001 – 1000)</span>
-                  <input className="nova-field__input" type="number" step="any" value={modFactor} onChange={(e) => setModFactor(e.target.value)} />
+                  <span className="nova-field__label">
+                    {modKind === 'gravity'
+                      ? t('rlGravityFactorLabel', { min: GRAVITY_FACTOR_LIMITS.min, max: GRAVITY_FACTOR_LIMITS.max })
+                      : t('rlMassFactorLabel')}
+                  </span>
+                  <input
+                    className="nova-field__input"
+                    type="number"
+                    min={modKind === 'gravity' ? GRAVITY_FACTOR_LIMITS.min : undefined}
+                    max={modKind === 'gravity' ? GRAVITY_FACTOR_LIMITS.max : undefined}
+                    step="any"
+                    value={modFactor}
+                    onChange={(e) => setModFactor(e.target.value)}
+                  />
+                  {modKind === 'gravity' ? (
+                    <span className="mt-1 block text-[11px] leading-relaxed text-ws-text-3">{t('rlGravityNote')}</span>
+                  ) : null}
                 </label>
               ) : (
                 <div className="grid grid-cols-3 gap-2">
                   <label className="nova-field">
-                    <span className="nova-field__label">Axis</span>
+                    <span className="nova-field__label">{t('rlAxisLabel')}</span>
                     <select className="nova-field__input" value={modAxis} onChange={(e) => setModAxis(e.target.value as 'x' | 'y' | 'z')}>
                       <option value="x">x</option>
                       <option value="y">y</option>
@@ -380,11 +419,11 @@ export default function RealityLabSurface() {
                     </select>
                   </label>
                   <label className="nova-field col-span-1">
-                    <span className="nova-field__label">Amount</span>
+                    <span className="nova-field__label">{t('rlAmountLabel')}</span>
                     <input className="nova-field__input" type="number" step="any" value={modDelta} onChange={(e) => setModDelta(e.target.value)} />
                   </label>
                   <label className="nova-field">
-                    <span className="nova-field__label">Unit</span>
+                    <span className="nova-field__label">{t('rlUnitLabel')}</span>
                     <select className="nova-field__input" value={modUnit} onChange={(e) => setModUnit(e.target.value)}>
                       {modUnitOptions.map((u) => <option key={u} value={u}>{u}</option>)}
                     </select>
@@ -392,7 +431,8 @@ export default function RealityLabSurface() {
                 </div>
               )}
               <button type="button" className="nova-btn nova-btn--primary" onClick={onCreateFork} disabled={!lab}>
-                <GitFork size={13} strokeWidth={2} aria-hidden="true" /> Create fork from {selectedNode?.name ?? 'baseline'}
+                <GitFork size={13} strokeWidth={2} aria-hidden="true" />{' '}
+                {t('rlCreateFork', { name: displayName(selectedNode) })}
               </button>
               {forkError ? <p className="nova-error" role="alert">{forkError}</p> : null}
             </div>
@@ -404,80 +444,93 @@ export default function RealityLabSurface() {
           <section className="nova-card p-4" aria-labelledby="lab-sim-title">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="lab-sim-title" className="text-[13px] font-semibold text-ws-text">
-                Simulation — {selectedNode?.name ?? 'Baseline universe'}
+                {t('rlSimTitle', { name: displayName(selectedNode) })}
               </h2>
               <span className="nova-chip" aria-live="polite">
-                {playback.status === 'idle' ? 'Not started' : playback.status === 'playing' ? 'Running' : playback.status === 'paused' ? 'Paused' : 'Finished'}
+                {playback.status === 'idle' ? t('rlStatusIdle') : playback.status === 'playing' ? t('rlStatusPlaying') : playback.status === 'paused' ? t('rlStatusPaused') : t('rlStatusFinished')}
               </span>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" className="nova-btn nova-btn--primary" onClick={onStart} disabled={!lab || playback.status === 'playing'}>
-                <Play size={13} strokeWidth={2} aria-hidden="true" /> {playback.status === 'finished' ? 'Start again' : 'Start'}
+                <Play size={13} strokeWidth={2} aria-hidden="true" />{' '}
+                {playback.status === 'finished' ? t('rlStartAgain') : t('rlStart')}
               </button>
               <button type="button" className="nova-btn nova-btn--secondary" onClick={() => setPlayback((p) => pausePlayback(p))} disabled={playback.status !== 'playing'}>
-                <Pause size={13} strokeWidth={2} aria-hidden="true" /> Pause
+                <Pause size={13} strokeWidth={2} aria-hidden="true" /> {t('rlPause')}
               </button>
               <button type="button" className="nova-btn nova-btn--secondary" onClick={() => setPlayback((p) => resumePlayback(p))} disabled={playback.status !== 'paused'}>
-                <Play size={13} strokeWidth={2} aria-hidden="true" /> Resume
+                <Play size={13} strokeWidth={2} aria-hidden="true" /> {t('rlResume')}
               </button>
               <button type="button" className="nova-btn nova-btn--ghost" onClick={() => { setPlayback((p) => resetPlayback(p)); }} disabled={!run}>
-                <RotateCcw size={13} strokeWidth={2} aria-hidden="true" /> Reset
+                <RotateCcw size={13} strokeWidth={2} aria-hidden="true" /> {t('rlReset')}
               </button>
               <button type="button" className="nova-btn nova-btn--ghost" onClick={() => runSelected()} disabled={!lab}>
-                <Gauge size={13} strokeWidth={2} aria-hidden="true" /> Compute run
+                <Gauge size={13} strokeWidth={2} aria-hidden="true" /> {t('rlComputeRun')}
               </button>
             </div>
             {stale ? (
-              <p className="mt-2 text-[11px] text-ws-text-3">The selected scenario differs from the computed run. Press Start or Compute run to update it.</p>
+              <p className="mt-2 text-[11px] text-ws-text-3">{t('rlStaleNote')}</p>
             ) : null}
             {runError ? <p className="nova-error mt-2" role="alert">{runError}</p> : null}
 
             <div className="mt-4 grid gap-2">
               <label className="nova-field">
-                <span className="nova-field__label">Timeline</span>
+                <span className="nova-field__label">{t('rlTimeline')}</span>
                 <input
                   type="range"
                   min={0}
                   max={run ? run.t_s.length - 1 : 0}
                   value={cursor}
                   disabled={!run}
-                  aria-valuetext={run ? `Day ${fmt(run.t_s[cursor] / 86400, 4)} of ${fmt(run.t_s[run.t_s.length - 1] / 86400, 4)}` : 'No run'}
+                  aria-valuetext={
+                    run
+                      ? t('rlDayOf', {
+                          day: fmt(run.t_s[cursor] / 86400, 4),
+                          total: fmt(run.t_s[run.t_s.length - 1] / 86400, 4),
+                        })
+                      : t('rlNoRunShort')
+                  }
                   onChange={(e) => setPlayback((p) => seekPlayback(p, Number(e.target.value)))}
                 />
               </label>
               <p className="text-[12px] text-ws-text-2">
                 {run
-                  ? `Day ${fmt(run.t_s[cursor] / 86400, 4)} of ${fmt(run.t_s[run.t_s.length - 1] / 86400, 4)} · ${Math.round(progressOf(playback) * 100)}% · sample ${cursor + 1} of ${run.t_s.length}`
-                  : 'Press Start to compute the run and play it back.'}
+                  ? t('rlProgress', {
+                      day: fmt(run.t_s[cursor] / 86400, 4),
+                      total: fmt(run.t_s[run.t_s.length - 1] / 86400, 4),
+                      percent: Math.round(progressOf(playback) * 100),
+                      sample: cursor + 1,
+                      samples: run.t_s.length,
+                    })
+                  : t('rlPressStart')}
               </p>
               <label className="flex flex-wrap items-center gap-2 text-[12px] text-ws-text-2">
-                Playback speed
+                {t('rlPlaybackSpeed')}
                 <select className="nova-field__input w-auto" value={speedId} onChange={(e) => setSpeedId(e.target.value as (typeof SPEED_OPTIONS)[number]['id'])}>
-                  {SPEED_OPTIONS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                  {SPEED_OPTIONS.map((s) => <option key={s.id} value={s.id}>{t(s.labelKey)}</option>)}
                 </select>
               </label>
               <p className="text-[11px] leading-relaxed text-ws-text-3">
-                The integrator computes the full run in one pass. Pause, resume and reset move through the computed samples; they do not
-                pause the physics mid-step. Animation is discrete, so reduced-motion preferences need no extra handling.
+                {t('rlPlaybackNote')}
               </p>
             </div>
           </section>
 
           <section className="nova-card p-4" aria-labelledby="lab-plot-title">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="lab-plot-title" className="text-[13px] font-semibold text-ws-text">Top-down positions (x–y plane)</h2>
+              <h2 id="lab-plot-title" className="text-[13px] font-semibold text-ws-text">{t('rlPlotTitle')}</h2>
               <label className="flex items-center gap-2 text-[12px] text-ws-text-2">
-                Zoom
+                {t('rlZoomLabel')}
                 <select className="nova-field__input w-auto" value={zoomId} onChange={(e) => setZoomId(e.target.value as (typeof ZOOM_OPTIONS)[number]['id'])}>
-                  {ZOOM_OPTIONS.map((z) => <option key={z.id} value={z.id}>{z.label}</option>)}
+                  {ZOOM_OPTIONS.map((z) => <option key={z.id} value={z.id}>{t(z.labelKey)}</option>)}
                 </select>
               </label>
             </div>
             {run ? (
               <>
-                <div className="mt-3 flex gap-2" role="group" aria-label="Plot view">
-                  <button type="button" className={`nova-btn ${viewMode === '2d' ? 'nova-btn--primary' : 'nova-btn--secondary'}`} aria-pressed={viewMode === '2d'} aria-label="2D plot" onClick={() => setViewMode('2d')}>2D</button>
-                  <button type="button" className={`nova-btn ${viewMode === '3d' ? 'nova-btn--primary' : 'nova-btn--secondary'}`} aria-pressed={viewMode === '3d'} aria-label="3D view" onClick={() => setViewMode('3d')}>3D</button>
+                <div className="mt-3 flex gap-2" role="group" aria-label={t('rlPlotViewAria')}>
+                  <button type="button" className={`nova-btn ${viewMode === '2d' ? 'nova-btn--primary' : 'nova-btn--secondary'}`} aria-pressed={viewMode === '2d'} aria-label={t('rlPlot2DAria')} onClick={() => setViewMode('2d')}>2D</button>
+                  <button type="button" className={`nova-btn ${viewMode === '3d' ? 'nova-btn--primary' : 'nova-btn--secondary'}`} aria-pressed={viewMode === '3d'} aria-label={t('rlPlot3DAria')} onClick={() => setViewMode('3d')}>3D</button>
                 </div>
                 {viewMode === '2d' ? (
                   <OrbitPlot run={run} cursor={cursor} halfWidthAU={zoom.halfWidthAU} overlay={comparison?.fork.run ?? null} />
@@ -493,14 +546,14 @@ export default function RealityLabSurface() {
                               {t('retry')}
                             </button>
                           ) : null}
-                          <button type="button" className="nova-btn nova-btn--secondary" aria-label="2D plot" onClick={() => setViewMode('2d')}>
+                          <button type="button" className="nova-btn nova-btn--secondary" aria-label={t('rlPlot2DAria')} onClick={() => setViewMode('2d')}>
                             2D
                           </button>
                         </div>
                       </div>
                     )}
                   >
-                    <Suspense fallback={<p className="mt-4 text-[12px] text-ws-text-3">Loading 3D view…</p>}>
+                    <Suspense fallback={<p className="mt-4 text-[12px] text-ws-text-3">{t('rlLoading3D')}</p>}>
                       <RealityScene3D run={run} cursor={cursor} />
                     </Suspense>
                   </ErrorBoundary>
@@ -508,29 +561,29 @@ export default function RealityLabSurface() {
               </>
             ) : (
               <p className="mt-4 rounded-md border border-dashed border-ws-text-3/30 p-6 text-center text-[12px] text-ws-text-3">
-                No run yet. Press Start to compute the selected scenario.
+                {t('rlNoRunYet')}
               </p>
             )}
             {comparison ? (
-              <p className="mt-2 text-[11px] text-ws-text-3">Hollow markers: fork “{comparison.name}”. Solid: baseline.</p>
+              <p className="mt-2 text-[11px] text-ws-text-3">{t('rlOverlayNote', { name: comparison.name })}</p>
             ) : null}
           </section>
 
           <section className="nova-card p-4" aria-labelledby="lab-cmp-title">
-            <h2 id="lab-cmp-title" className="text-[13px] font-semibold text-ws-text">Compare a fork with the baseline</h2>
+            <h2 id="lab-cmp-title" className="text-[13px] font-semibold text-ws-text">{t('rlCompareTitle')}</h2>
             {forkNodes.length === 0 ? (
-              <p className="mt-2 text-[12px] text-ws-text-3">Create a fork first; then compare it here.</p>
+              <p className="mt-2 text-[12px] text-ws-text-3">{t('rlCompareEmpty')}</p>
             ) : (
               <div className="mt-3 flex flex-wrap items-end gap-2">
                 <label className="nova-field min-w-[12rem] flex-1">
-                  <span className="nova-field__label">Fork</span>
+                  <span className="nova-field__label">{t('rlForkLabel')}</span>
                   <select className="nova-field__input" value={compareId ?? ''} onChange={(e) => setCompareId(e.target.value || null)}>
-                    <option value="">Choose a fork</option>
+                    <option value="">{t('rlChooseFork')}</option>
                     {forkNodes.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
                   </select>
                 </label>
                 <button type="button" className="nova-btn nova-btn--secondary" onClick={onCompare} disabled={!compareId}>
-                  Compare
+                  {t('rlCompare')}
                 </button>
               </div>
             )}
@@ -539,11 +592,11 @@ export default function RealityLabSurface() {
           </section>
 
           <section className="nova-card p-4" aria-labelledby="lab-diag-title">
-            <h2 id="lab-diag-title" className="text-[13px] font-semibold text-ws-text">Scientific diagnostics</h2>
+            <h2 id="lab-diag-title" className="text-[13px] font-semibold text-ws-text">{t('rlDiagTitle')}</h2>
             {outcome && !stale ? (
               <DiagnosticsView outcome={outcome} />
             ) : (
-              <p className="mt-2 text-[12px] text-ws-text-3">Diagnostics appear after the selected scenario has been computed.</p>
+              <p className="mt-2 text-[12px] text-ws-text-3">{t('rlDiagEmpty')}</p>
             )}
           </section>
 
@@ -551,7 +604,7 @@ export default function RealityLabSurface() {
             <NovaExplanationPanel
               key={outcome.scenarioId}
               outcome={outcome}
-              scenarioName={selectedNode?.name ?? 'Baseline universe'}
+              scenarioName={displayName(selectedNode)}
               comparison={comparison && comparison.fork.scenarioId === selectedId ? comparison.result : null}
               isBaseline={selectedId === ROOT_ID}
               language={i18n.language}
@@ -563,7 +616,7 @@ export default function RealityLabSurface() {
               outcome={outcome && !stale ? outcome : null}
               baseline={lab.baseline}
               tree={lab.tree}
-              scenarioName={selectedNode?.name ?? 'Baseline universe'}
+              scenarioName={displayName(selectedNode)}
               comparison={
                 comparison && outcome && !stale && comparison.fork.scenarioId === outcome.scenarioId ? comparison.result : null
               }
@@ -586,6 +639,9 @@ function OrbitPlot({
   halfWidthAU: number;
   overlay: RunOutcome['run'] | null;
 }) {
+  const { t } = useTranslation();
+  const bodyLabel = (id: string) =>
+    (bodyNameKey(id) ? t(bodyNameKey(id)!) : BODY_CATALOG.find((b) => b.id === id)?.name ?? id);
   const size = 360;
   const half = size / 2;
   const scale = half / halfWidthAU;
@@ -605,7 +661,7 @@ function OrbitPlot({
         viewBox={`0 0 ${size} ${size}`}
         className="mx-auto h-auto w-full max-w-[360px]"
         role="img"
-        aria-label={`Positions of ${run.bodyIds.join(', ')} at day ${fmt(run.t_s[at] / 86400, 4)}`}
+        aria-label={t('rlPlotAria', { bodies: run.bodyIds.map(bodyLabel).join(', '), day: fmt(run.t_s[at] / 86400, 4) })}
       >
         <rect x="0" y="0" width={size} height={size} fill="none" />
         {orbitRings.map((ring) => (
@@ -616,7 +672,7 @@ function OrbitPlot({
           const colour = BODY_COLOURS[id] ?? '#e5e7eb';
           const x = toX(p[0]);
           const y = toY(p[1]);
-          const label = BODY_CATALOG.find((b) => b.id === id)?.name ?? id;
+          const label = bodyLabel(id);
           const r = id === 'sun' ? 7 : 3.5;
           return (
             <g key={id}>
@@ -634,40 +690,46 @@ function OrbitPlot({
           : null}
       </svg>
       <figcaption className="mt-1 text-center text-[11px] text-ws-text-3">
-        Scale: 1 AU ≈ {fmt(scale, 3)} px · the ring around the Sun is each planet's initial distance.
+        {t('rlPlotCaption', { px: fmt(scale, 3) })}
       </figcaption>
     </figure>
   );
 }
 
 function ComparisonTable({ result }: { result: ComparisonResult }) {
+  const { t } = useTranslation();
+  const bodyLabel = (id: string) =>
+    (bodyNameKey(id) ? t(bodyNameKey(id)!) : BODY_CATALOG.find((c) => c.id === id)?.name ?? id);
   return (
     <div className="mt-3 grid gap-3">
       <div className="overflow-x-auto">
         <table className="w-full text-left text-[12px]">
-          <caption className="sr-only">Per-body divergence between fork and baseline</caption>
+          <caption className="sr-only">{t('rlTableCaption')}</caption>
           <thead className="text-ws-text-3">
             <tr>
-              <th scope="col" className="py-1 pr-3 font-medium">Body</th>
-              <th scope="col" className="py-1 pr-3 font-medium">Max diff (AU)</th>
-              <th scope="col" className="py-1 pr-3 font-medium">Final diff (AU)</th>
-              <th scope="col" className="py-1 font-medium">Diverges at (day)</th>
+              <th scope="col" className="py-1 pr-3 font-medium">{t('rlTableBody')}</th>
+              <th scope="col" className="py-1 pr-3 font-medium">{t('rlTableMax')}</th>
+              <th scope="col" className="py-1 pr-3 font-medium">{t('rlTableFinal')}</th>
+              <th scope="col" className="py-1 font-medium">{t('rlTableDiverges')}</th>
             </tr>
           </thead>
           <tbody className="text-ws-text-2">
             {result.bodies.map((b) => (
               <tr key={b.id} className="border-t border-ws-text-3/20">
-                <td className="py-1 pr-3">{BODY_CATALOG.find((c) => c.id === b.id)?.name ?? b.id}</td>
+                <td className="py-1 pr-3">{bodyLabel(b.id)}</td>
                 <td className="py-1 pr-3 tabular-nums">{fmt(b.maxPositionDiff_m / AU_M, 3)}</td>
                 <td className="py-1 pr-3 tabular-nums">{fmt(b.finalPositionDiff_AU, 3)}</td>
-                <td className="py-1 tabular-nums">{b.divergenceTime_s === null ? 'not within threshold' : fmt(b.divergenceTime_s / 86400, 4)}</td>
+                <td className="py-1 tabular-nums">{b.divergenceTime_s === null ? t('rlNotWithinThreshold') : fmt(b.divergenceTime_s / 86400, 4)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <p className="text-[11px] leading-relaxed text-ws-text-3">
-        Divergence threshold: {fmt(result.divergenceThreshold_m / AU_M, 3)} AU. Comparable samples: {result.comparableSamples}.
+        {t('rlThresholdNote', {
+          threshold: fmt(result.divergenceThreshold_m / AU_M, 3),
+          samples: result.comparableSamples,
+        })}
       </p>
       <ul className="list-disc pl-5 text-[11px] leading-relaxed text-ws-text-3">
         {result.limitations.map((l) => <li key={l}>{l}</li>)}
@@ -677,17 +739,22 @@ function ComparisonTable({ result }: { result: ComparisonResult }) {
 }
 
 function DiagnosticsView({ outcome }: { outcome: RunOutcome }) {
+  const { t } = useTranslation();
+  const bodyLabel = (id: string) =>
+    (bodyNameKey(id) ? t(bodyNameKey(id)!) : BODY_CATALOG.find((b) => b.id === id)?.name ?? id);
   const d = outcome.diagnostics;
   const rows: Array<[string, string]> = [
-    ['Samples', String(d.samples)],
-    ['Simulated span (days)', fmt(d.durationDays, 4)],
-    ['Max energy relative drift', fmt(d.energyRelativeDrift, 3)],
-    ['Max angular-momentum relative drift', fmt(d.angularMomentumRelativeDrift, 3)],
-    ['Momentum change from start (relative)', fmt(d.linearMomentumDriftRatio, 3)],
-    ['Net momentum of scenario (relative)', fmt(d.netLinearMomentumRatio, 3)],
-    ['Closest pair separation (AU)', fmt(d.minPairSeparationAU, 4)],
-    ['Closest pair', d.minPair ? `${d.minPair[0]} – ${d.minPair[1]}` : '—'],
-    ['Collision events', String(d.collisions)],
+    [t('rlDiagSamples'), String(d.samples)],
+    [t('rlDiagSpan'), fmt(d.durationDays, 4)],
+    // Stated for every run, not only forks: a reader must never have to assume G.
+    [t('rlDiagGravity'), gravityLabel(outcome.resolved.gravityScale ?? 1)],
+    [t('rlDiagEnergy'), fmt(d.energyRelativeDrift, 3)],
+    [t('rlDiagAngular'), fmt(d.angularMomentumRelativeDrift, 3)],
+    [t('rlDiagMomentum'), fmt(d.linearMomentumDriftRatio, 3)],
+    [t('rlDiagNetMomentum'), fmt(d.netLinearMomentumRatio, 3)],
+    [t('rlDiagClosest'), fmt(d.minPairSeparationAU, 4)],
+    [t('rlDiagClosestPair'), d.minPair ? `${bodyLabel(d.minPair[0])} – ${bodyLabel(d.minPair[1])}` : '—'],
+    [t('rlDiagCollisions'), String(d.collisions)],
   ];
   return (
     <div className="mt-3 grid gap-3">
@@ -700,12 +767,16 @@ function DiagnosticsView({ outcome }: { outcome: RunOutcome }) {
         ))}
       </dl>
       <div>
-        <p className="text-[12px] font-medium text-ws-text">Conservation checks: {d.status}</p>
+        <p className="text-[12px] font-medium text-ws-text">
+          {t('rlChecksHeader', { status: t(CHECK_STATUS_KEYS[d.status] ?? 'rlCheckNotRun') })}
+        </p>
         <ul className="mt-1 grid gap-1 text-[11px] text-ws-text-3">
           {d.checks.map((c) => (
             <li key={c.id}>
-              <span className="text-ws-text-2">{c.status}</span> — {c.description}
-              {c.measured !== null && c.tolerance !== null ? ` (measured ${fmt(c.measured, 3)}, tolerance ${fmt(c.tolerance, 3)})` : ''}
+              <span className="text-ws-text-2">{t(CHECK_STATUS_KEYS[c.status] ?? 'rlCheckNotRun')}</span> — {c.description}
+              {c.measured !== null && c.tolerance !== null
+                ? ` ${t('rlChecksMeasured', { measured: fmt(c.measured, 3), tolerance: fmt(c.tolerance, 3) })}`
+                : ''}
             </li>
           ))}
         </ul>
@@ -713,6 +784,12 @@ function DiagnosticsView({ outcome }: { outcome: RunOutcome }) {
     </div>
   );
 }
+
+const CHECK_STATUS_KEYS: Record<string, string> = {
+  pass: 'rlCheckPass',
+  fail: 'rlCheckFail',
+  'not-run': 'rlCheckNotRun',
+};
 
 /* ------------------------------------------------------------ NOVA explanation */
 
@@ -769,7 +846,8 @@ function NovaExplanationPanel({
     for (const [k, v] of Object.entries(values)) {
       if (typeof v === 'string') {
         // Body ids become catalogue names, so the sentence reads "Earth", not "earth".
-        fmtValues[k] = BODY_CATALOG.find((body) => body.id === v)?.name ?? v;
+        const key = bodyNameKey(v);
+        fmtValues[k] = key ? fixed(key) : BODY_CATALOG.find((body) => body.id === v)?.name ?? v;
       } else if (typeof v !== 'number') {
         fmtValues[k] = v;
       } else if (Number.isInteger(v)) {
@@ -785,7 +863,7 @@ function NovaExplanationPanel({
     'angular-ok': 'AngularOk', 'angular-drift': 'AngularDrift', 'net-momentum-added': 'NetMomentumAdded',
     'close-approach': 'CloseApproach', collision: 'Collision', 'baseline-only': 'BaselineOnly',
     'no-divergence': 'NoDivergence', divergence: 'Divergence', 'comparable-window': 'ComparableWindow',
-    'circular-limitation': 'CircularLimitation',
+    'circular-limitation': 'CircularLimitation', 'gravity-changed': 'GravityChanged',
   };
 
   return (

@@ -18,7 +18,7 @@ export {
 export type { BaselineUniverse, BodyState, DataProvenance, Vec3 } from './baseline';
 export { integrate, validateSimulation, validateBodies, energyOf, momentaOf, DEFAULT_SIMULATION, UNSUPPORTED_EFFECTS, MAX_STEPS, MAX_BODIES } from './nbody';
 export type { BodyInput, RunResult, SimulationSettings, PairEvent } from './nbody';
-export { ScenarioTree, ROOT_ID, parseModification, applyModification, MASS_FACTOR_LIMITS, MODIFICATION_KINDS } from './scenario';
+export { ScenarioTree, ROOT_ID, parseModification, applyModification, MASS_FACTOR_LIMITS, GRAVITY_FACTOR_LIMITS, MODIFICATION_KINDS } from './scenario';
 export type { Modification, ScenarioNode, ResolvedScenario, Axis } from './scenario';
 export { runResolved, runScenario, compareRuns } from './experiment';
 export type { ComparisonResult, BodyDivergence } from './experiment';

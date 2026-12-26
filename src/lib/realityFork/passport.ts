@@ -19,6 +19,7 @@
 import { REALITY_FORK_ENGINE_VERSION, RealityForkError } from './units';
 import {
   UNSUPPORTED_EFFECTS,
+  GRAVITY_SCALE_LIMITS,
   integrate,
   type BodyInput,
   type RunResult,
@@ -91,6 +92,14 @@ export interface PassportInputs {
   explanations: string[];
   bodies: BodyInput[];
   settings: SimulationSettings;
+  /**
+   * G multiplier this run used, when it is not 1. Absent means 1 — every
+   * passport written before gravity forks existed, and every ordinary fork,
+   * hashes exactly as it did before. It is part of `inputs`, so the input
+   * checksum covers it: a build that ignored the field would recompute a
+   * different trajectory and report an output mismatch, never a false pass.
+   */
+  gravityScale?: number;
   /** Schema v2 only: settings of the untouched baseline. The fork's `settings` may differ after a duration or time-step change. */
   rootSettings?: SimulationSettings;
   /** Schema v2 only: divergence threshold, m, of the stored comparison; null when there is no comparison. */
@@ -157,6 +166,22 @@ const MODEL_LIMITATIONS = [
   ...UNSUPPORTED_EFFECTS,
 ];
 
+/**
+ * The G multiplier recorded in a passport's inputs, or `1`.
+ *
+ * A value outside the integrator's bounded range is not clamped silently: it
+ * throws, which `reproducePassport` reports as `inconsistent-inputs`, because a
+ * file that asks for 1000 × G is not the run it claims to be.
+ */
+export function gravityScaleOf(inputs: Pick<PassportInputs, 'gravityScale'>): number {
+  const value = inputs.gravityScale;
+  if (value === undefined) return 1;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < GRAVITY_SCALE_LIMITS.min || value > GRAVITY_SCALE_LIMITS.max) {
+    throw new RealityForkError('INVALID_INPUT', 'The gravity scale recorded in this passport is out of range.');
+  }
+  return value;
+}
+
 /** Reconstruction-critical output fingerprint: the complete trajectory and diagnostics. */
 export async function outputChecksum(run: RunResult): Promise<string> {
   return sha256Hex(
@@ -200,6 +225,7 @@ export async function buildPassport(args: {
     explanations: [...args.resolved.explanations],
     bodies: args.resolved.bodies.map((b) => ({ ...b, position_m: [...b.position_m] as BodyInput['position_m'], velocity_mps: [...b.velocity_mps] as BodyInput['velocity_mps'] })),
     settings: { ...args.resolved.settings },
+    ...(args.resolved.gravityScale !== 1 ? { gravityScale: args.resolved.gravityScale } : {}),
     rootSettings: { ...args.rootSettings },
     comparisonDivergenceThreshold_m: args.comparison ? args.comparison.divergenceThreshold_m : null,
   };
@@ -257,7 +283,15 @@ export async function buildPassport(args: {
       status: 'not-evaluated',
       note: 'No input uncertainties are attached to the synthetic baseline, so no Monte Carlo or confidence statement is made.',
     },
-    limitations: [...MODEL_LIMITATIONS, ...args.baseline.knownUncertainties],
+    limitations: [
+      ...MODEL_LIMITATIONS,
+      ...(args.resolved.gravityScale !== 1
+        ? [
+            `This run integrates with G × ${args.resolved.gravityScale} instead of the catalogued G. Masses are the catalogued values; the multiplier is recorded in inputs.gravityScale and is part of the input checksum, so a build that ignores it fails verification rather than passing quietly.`,
+          ]
+        : []),
+      ...args.baseline.knownUncertainties,
+    ],
     engineVersion: REALITY_FORK_ENGINE_VERSION,
     disclaimer:
       'This is a model prediction produced by a documented engine. A valid checksum shows the file was not altered; it does not show the physics is correct.',
@@ -304,6 +338,13 @@ export async function reproducePassport(passport: ExperimentPassport): Promise<R
   if (inputHash !== passport.inputChecksumSha256) {
     return fail('input-checksum-mismatch', false, false, null, 'The inputs in this file do not match their recorded checksum.');
   }
+  // A doctored factor is rejected as structured data before any integration, so a
+  // crafted file cannot reach the integrator's guard and escape as a thrown error.
+  try {
+    gravityScaleOf(passport.inputs);
+  } catch {
+    return fail('inconsistent-inputs', true, false, null, 'The gravity scale recorded in this passport is outside the supported range (0.01–10 × G).');
+  }
   if (isV2 && !v2InputsWellFormed(passport.inputs)) {
     return fail('inconsistent-inputs', true, false, null, 'The v2 passport is missing its root settings or comparison threshold, or they are malformed.');
   }
@@ -316,7 +357,9 @@ export async function reproducePassport(passport: ExperimentPassport): Promise<R
       `Passport was produced by ${passport.engineVersion}; this engine is ${REALITY_FORK_ENGINE_VERSION}. Outputs are not expected to match.`,
     );
   }
-  const run = integrate(passport.inputs.bodies, passport.inputs.settings);
+  const run = integrate(passport.inputs.bodies, passport.inputs.settings, {
+    gravityScale: gravityScaleOf(passport.inputs),
+  });
   const recomputed = await outputChecksum({ ...run, engineVersion: REALITY_FORK_ENGINE_VERSION });
   if (recomputed !== passport.outputs.outputChecksumSha256) {
     return fail('output-mismatch', true, false, recomputed, 'Inputs match, but recomputed outputs differ from the recorded output checksum.');

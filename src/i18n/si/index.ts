@@ -15,6 +15,7 @@ import { spaceShortsSi } from './spaceShorts';
 import { workspaceCopySi } from './workspaceCopy';
 import { hypothesisForgeSi } from './hypothesisForge';
 import { forgeResearchSi } from './forgeResearch';
+import { realityLabSi } from './realityLab';
 
 export const siTranslation: Record<string, string> = {
   ...baseSi,
@@ -25,4 +26,5 @@ export const siTranslation: Record<string, string> = {
   ...workspaceCopySi,
   ...hypothesisForgeSi,
   ...forgeResearchSi,
+  ...realityLabSi,
 };

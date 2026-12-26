@@ -785,6 +785,7 @@ export const workspaceCopyEn: Copy = {
   nxDivergence: '{{body}} departs from the baseline by more than the threshold at day {{day}} (largest separation {{maxAU}} AU).',
   nxComparableWindow: 'The comparison uses {{samples}} shared samples over {{days}} days. It does not interpolate between samples.',
   nxCircularLimitation: 'Positions are circular, coplanar approximations from mean semi-major axes, not a JPL ephemeris. Do not use them as predictions for a real date.',
+  nxGravityChanged: 'This fork integrates with G × {{factor}} instead of the catalogued G; masses are unchanged, so the trajectory is expected to differ from the baseline.',
   navSecHome: 'Home',
   navSecExplore: 'Explore',
   navSecLab: 'Reality Lab',

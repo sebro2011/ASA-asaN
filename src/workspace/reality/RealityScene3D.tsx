@@ -18,6 +18,8 @@ import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, Sp
   SRGBColorSpace, TextureLoader, Vector3, type Texture } from 'three';
 import { ImprovedNoise } from 'three/examples/jsm/math/ImprovedNoise.js';
 import { useReducedMotion } from 'framer-motion';
+import { useTranslation } from 'react-i18next';
+import { bodyNameKey } from './bodyNames';
 import { useDevicePerformance } from '../../hooks/useDevicePerformance';
 import ErrorBoundary from '../../ui/ErrorBoundary';
 import { sceneFrame, type SceneFrame } from '../../lib/realityFork/scene';
@@ -190,25 +192,29 @@ function Scene({
   );
 }
 
-const ROTATE_BUTTONS: Array<{ label: string; dTheta: number; dPhi: number }> = [
-  { label: 'Rotate left', dTheta: -ROTATE_STEP, dPhi: 0 },
-  { label: 'Rotate right', dTheta: ROTATE_STEP, dPhi: 0 },
-  { label: 'Rotate up', dTheta: 0, dPhi: -ROTATE_STEP },
-  { label: 'Rotate down', dTheta: 0, dPhi: ROTATE_STEP },
+const ROTATE_BUTTONS: Array<{ labelKey: string; dTheta: number; dPhi: number }> = [
+  { labelKey: 'rl3DRotateLeft', dTheta: -ROTATE_STEP, dPhi: 0 },
+  { labelKey: 'rl3DRotateRight', dTheta: ROTATE_STEP, dPhi: 0 },
+  { labelKey: 'rl3DRotateUp', dTheta: 0, dPhi: -ROTATE_STEP },
+  { labelKey: 'rl3DRotateDown', dTheta: 0, dPhi: ROTATE_STEP },
 ];
 
 /** Same positions as the canvas, as text. Available with or without WebGL. */
 function PositionTable({ frame }: { frame: SceneFrame }) {
+  const { t } = useTranslation();
+  const bodyLabel = (id: string) =>
+    (bodyNameKey(id) ? t(bodyNameKey(id)!) : id.charAt(0).toUpperCase() + id.slice(1));
+  const day = frame.time_days.toFixed(2);
   return (
     <details className="mt-2 text-[12px] text-ws-text-2">
       <summary className="cursor-pointer select-none text-ws-text-2 underline-offset-2 hover:underline">
-        Body positions as text (AU, day {frame.time_days.toFixed(2)})
+        {t('rl3DTableSummary', { day })}
       </summary>
       <table className="mt-2 w-full border-collapse text-left font-mono text-[11.5px]">
-        <caption className="sr-only">Body positions at day {frame.time_days.toFixed(2)}, in astronomical units</caption>
+        <caption className="sr-only">{t('rl3DTableCaption', { day })}</caption>
         <thead>
           <tr className="border-b border-ws-line">
-            <th scope="col" className="py-1 pr-3 font-medium">Body</th>
+            <th scope="col" className="py-1 pr-3 font-medium">{t('rlTableBody')}</th>
             <th scope="col" className="py-1 pr-3 font-medium">x (AU)</th>
             <th scope="col" className="py-1 pr-3 font-medium">y (AU)</th>
             <th scope="col" className="py-1 font-medium">z (AU)</th>
@@ -217,7 +223,7 @@ function PositionTable({ frame }: { frame: SceneFrame }) {
         <tbody>
           {frame.bodies.map((b) => (
             <tr key={b.id} className="border-b border-ws-line/50">
-              <th scope="row" className="py-1 pr-3 font-normal capitalize">{b.id}</th>
+              <th scope="row" className="py-1 pr-3 font-normal">{bodyLabel(b.id)}</th>
               <td className="py-1 pr-3">{b.position_AU[0].toFixed(4)}</td>
               <td className="py-1 pr-3">{b.position_AU[1].toFixed(4)}</td>
               <td className="py-1">{b.position_AU[2].toFixed(4)}</td>
@@ -230,6 +236,7 @@ function PositionTable({ frame }: { frame: SceneFrame }) {
 }
 
 export default function RealityScene3D({ run, cursor }: { run: RunResult; cursor: number }) {
+  const { t } = useTranslation();
   const { supportsWebGL } = useDevicePerformance();
   const reducedMotion = useReducedMotion() ?? false;
   const frame = useMemo(() => sceneFrame(run, Math.min(Math.max(0, cursor), run.positions_m.length - 1)), [run, cursor]);
@@ -239,7 +246,7 @@ export default function RealityScene3D({ run, cursor }: { run: RunResult; cursor
     return (
       <div className="mt-4">
         <p role="status" className="rounded-md border border-dashed border-ws-text-3/30 p-4 text-center text-[12px] text-ws-text-3">
-          3D view needs WebGL, which this browser does not provide. The 2D plot shows the same engine data.
+          {t('rl3DNeedsWebGL')}
         </p>
         <PositionTable frame={frame} />
       </div>
@@ -248,28 +255,28 @@ export default function RealityScene3D({ run, cursor }: { run: RunResult; cursor
 
   return (
     <figure className="mt-3">
-      <div role="group" aria-label="3D view controls" className="mb-2 flex flex-wrap gap-2">
+      <div role="group" aria-label={t('rl3DControlsAria')} className="mb-2 flex flex-wrap gap-2">
         {ROTATE_BUTTONS.map((b) => (
           <button
-            key={b.label}
+            key={b.labelKey}
             type="button"
             className="nova-btn nova-btn--ghost text-[12px]"
             onClick={() => bridge.current?.rotate(b.dTheta, b.dPhi)}
           >
-            {b.label}
+            {t(b.labelKey)}
           </button>
         ))}
         <button type="button" className="nova-btn nova-btn--ghost text-[12px]" onClick={() => bridge.current?.reset()}>
-          Reset view
+          {t('rl3DResetView')}
         </button>
       </div>
       <div className="h-[360px] w-full overflow-hidden rounded-md border border-ws-text-3/20 bg-black/40">
-        <Suspense fallback={<p className="p-4 text-[12px] text-ws-text-3">Loading 3D view…</p>}>
+        <Suspense fallback={<p className="p-4 text-[12px] text-ws-text-3">{t('rlLoading3D')}</p>}>
           <ErrorBoundary
             name="RealityScene3DCanvas"
             fallback={
               <p role="status" className="flex h-full items-center justify-center p-4 text-center text-[12px] text-ws-text-3">
-                The 3D scene could not start on this device. The 2D plot shows the same engine data.
+                {t('rl3DSceneFailed')}
               </p>
             }
           >
@@ -277,7 +284,7 @@ export default function RealityScene3D({ run, cursor }: { run: RunResult; cursor
             camera={{ position: [0, -7, 5], fov: 45, near: 0.01, far: 200 }}
             dpr={[1, 1.5]}
             frameloop={reducedMotion ? 'demand' : 'always'}
-            aria-label={`3D positions at day ${frame.time_days.toFixed(2)}`}
+            aria-label={t('rl3DAria', { day: frame.time_days.toFixed(2) })}
             role="img"
           >
             <Scene frame={frame} reducedMotion={reducedMotion} bridge={bridge} />
@@ -286,8 +293,8 @@ export default function RealityScene3D({ run, cursor }: { run: RunResult; cursor
         </Suspense>
       </div>
       <figcaption className="mt-1 text-center text-[11px] leading-relaxed text-ws-text-3">
-        Positions are engine samples at day {frame.time_days.toFixed(2)} (sample {frame.sampleIndex + 1}). Sphere sizes are symbolic, not to scale.
-        Drag to orbit, or use the rotate buttons above.{reducedMotion ? ' Auto-rotation is off because reduced motion is on.' : ''}
+        {t('rl3DCaption', { day: frame.time_days.toFixed(2), sample: frame.sampleIndex + 1 })}
+        {reducedMotion ? ` ${t('rl3DReducedMotion')}` : ''}
       </figcaption>
       <PositionTable frame={frame} />
     </figure>

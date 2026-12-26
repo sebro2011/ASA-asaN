@@ -3,6 +3,57 @@
 Newest first. Every entry states what changed, which files, and how it was verified.
 Nothing here is a plan; if it was not executed it is not listed.
 
+## 2026-12-26 — Reality Lab: a gravity fork, and a trilingual Lab interface
+
+### What changed
+
+- **Gravity is now a fork modification.** `MODIFICATION_KINDS` gained `gravity`,
+  parsed as `{ kind: 'gravity', factor }` and bounded to
+  `GRAVITY_FACTOR_LIMITS` (0.01–10 × G, the same range the integrator already
+  enforced). `resolve()` applies it to the run instead of the body list, so
+  masses stay catalogued (a changed G is not a hidden mass change), the last
+  gravity statement on a branch wins (a child fork is never silently multiplied
+  by its parent's factor), and `ResolvedScenario` carries `gravityScale`.
+- `runResolved()` passes `gravityScale` to `integrate()`, so every run really
+  integrates with the factor it displays. `explain.ts` gained a
+  `gravity-changed` code with the factor, worded by a new `nxGravityChanged`
+  key in all three languages.
+- `passport.ts` records the factor in `inputs.gravityScale` only when it is not
+  1 (so existing passports hash exactly as before), includes it in the input
+  checksum, recomputes with `gravityScaleOf()`, refuses an out-of-range factor
+  as `inconsistent-inputs`, and adds a limitation line naming the multiplier.
+- **The Lab interface is now trilingual.** New `src/i18n/{en,si,ta}/realityLab.ts`
+  dictionaries (~140 keys) cover the setup card, scenario tree, fork form,
+  playback, plot, comparison table, diagnostics, announcements, the 3D controls
+  and the passport panel; catalogue body names are localised too. Engine text —
+  validation errors, check descriptions, comparison limitations, passport notes
+  — stays in English and is quoted as evidence. Diagnostics now always state the
+  run's gravity (`Gravity (× G)`), not only for forks.
+- `scripts/test-reality-lab.mjs` gained engine coverage (resolve/integrate/
+  explain, bounds, branch absoluteness, passport round trip and tampering) plus
+  dictionary key/placeholder parity and a used-vs-defined key audit; new
+  `scripts/test-reality-lab-ui.mjs` mounts the surface in jsdom and tests the
+  form, the gravity factor on screen, the language switch and the passport card.
+  Both are now part of `npm test`.
+
+### Files
+
+- `src/lib/realityFork/{nbody,scenario,experiment,lab,explain,passport,index}.ts`
+- `src/workspace/reality/{RealityLabSurface,RealityScene3D,PassportPanel}.tsx`,
+  `src/workspace/reality/bodyNames.ts`
+- `src/i18n/{en,si,ta}/realityLab.ts`, `src/i18n/{en,si,ta}/{index,workspaceCopy}.ts`
+- `scripts/test-reality-lab.mjs`, `scripts/test-reality-lab-ui.mjs`, `package.json`
+- `docs/v4/AUDIT.md` (the “changed G not representable” limitation)
+
+### Verification
+
+- `npm run lint` clean; `npx vite build` OK.
+- `test:reality-fork` 62/62, `test:reality-lab` 31/31 (5 new),
+  `test:reality-lab-ui` 4/4, `test:phase8c` 7/7.
+- The dev preview serves the Lab route (HTTP 200). No real-browser automation
+  was available, so the rendered copy, the gravity form and the language switch
+  were verified by jsdom render only; the 3D controls are covered the same way.
+
 ## 2026-12-26 — Videos in the news hub: per-story playback and a space video collection
 
 ### What changed

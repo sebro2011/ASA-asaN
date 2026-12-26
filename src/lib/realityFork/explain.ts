@@ -20,6 +20,7 @@ export type ExplanationCode =
   | 'angular-ok'
   | 'angular-drift'
   | 'net-momentum-added'
+  | 'gravity-changed'
   | 'close-approach'
   | 'collision'
   | 'baseline-only'
@@ -72,6 +73,12 @@ export function explainOutcome(outcome: RunOutcome, scenarioName: string): Expla
       severity: angularCheck.status === 'pass' ? 'ok' : 'fail',
       values: { measured: angularCheck.measured ?? 0, tolerance: angularCheck.tolerance ?? 0 },
     });
+  }
+  // A fork that changed gravity says so once, with the factor, so the reader
+  // never has to reverse-engineer why the trajectory moved.
+  const gravityScale = outcome.resolved?.gravityScale ?? 1;
+  if (Number.isFinite(gravityScale) && gravityScale !== 1) {
+    items.push({ code: 'gravity-changed', severity: 'info', values: { factor: gravityScale } });
   }
   // A deliberate change that adds net momentum is expected, not an error. Say so.
   if (d.netLinearMomentumRatio > 1e-9) {
