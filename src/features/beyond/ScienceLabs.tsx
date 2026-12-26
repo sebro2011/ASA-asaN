@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   ArrowUpRight,
   Orbit,
@@ -27,6 +28,7 @@ const Mars = lazyWithRetry(() => import('./Mars'));
 const Community = lazyWithRetry(() => import('./ResearchCommunity'));
 const Weather = lazyWithRetry(() => import('../../components/SolarWeather.jsx'));
 const GravityLab = lazyWithRetry(() => import('./GravityLab'));
+const EclipseLab = lazyWithRetry(() => import('./EclipseLab'));
 const More = lazyWithRetry(() => import('./MoreLabs'));
 
 const labs = [
@@ -35,6 +37,7 @@ const labs = [
   ['telescope', 'Telescope', 'Virtual Telescope · survey atlas', Scope],
   ['nova', 'NOVA Scientist', 'Local analysis & research', BrainCircuit],
   ['mars', 'Mars Colony', 'Colony builder · survival model', Blocks],
+  ['eclipses', 'Lunar eclipses', 'Moon · Earth’s shadow · Sri Lanka'],
   ['gravity', 'Gravity Lab', 'Compare a jump on Earth and another world'],
   ['time', 'Cosmic Time Machine', 'Expansion history'],
   ['galaxy', 'Galaxy Explorer', 'Mass & rotation'],
@@ -52,15 +55,23 @@ function current() {
 }
 
 export default function ScienceLabs({ lang }: { lang: AppLanguage }) {
+  const { t } = useTranslation();
   const [item, select] = useState(current),
     [result, save] = useState<Result>(),
     [base, update] = useState(landing);
   const [id, name, description] = item;
   const [search, setSearch] = useState('');
   const tr = (en: string, si: string, ta: string) => lang === 'si' ? si : lang === 'ta' ? ta : en;
-  const labTitle = (slug: string, title: string) => slug === 'gravity' ? tr(title, 'ගුරුත්ව පරීක්ෂණය', 'ஈர்ப்பு ஆய்வகம்') : title;
+  const labTitle = (slug: string, title: string) => {
+    if (slug === 'eclipses') return t('lunarEclipses');
+    return slug === 'gravity' ? tr(title, 'ගුරුත්ව පරීක්ෂණය', 'ஈர்ப்பு ஆய்வகம்') : title;
+  };
+  const labHint = (slug: string, hint: string) => {
+    if (slug === 'eclipses') return t('lunarEclipsesHint');
+    return slug === 'gravity' ? tr(hint, 'පෘථිවියේ සහ වෙනත් ලෝකයක පිම්මක් සසඳන්න', 'பூமியிலும் மற்றொரு உலகிலும் குதிப்பதை ஒப்பிடுக') : hint;
+  };
   const choices = labs.filter(([slug, title, hint]) =>
-    [title, hint, labTitle(slug, title)].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+    [title, hint, labTitle(slug, title), labHint(slug, hint)].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const { theme: workspaceTheme, setPreference, reducedMotion } = useTheme();
   // Match the dark Explore shell on first visit. Respect explicit workspace choices.
   const [inherit, follow] = useState(() => {
@@ -146,10 +157,10 @@ export default function ScienceLabs({ lang }: { lang: AppLanguage }) {
           <h1 tabIndex={-1} ref={heading}>
             {labTitle(id, name)}
           </h1>
-          <p>{id === 'gravity' ? tr(description, 'පෘථිවියේ සහ වෙනත් ලෝකයක පිම්මක් සසඳන්න', 'பூமியிலும் மற்றொரு உலகிலும் குதிப்பதை ஒப்பிடுக') : description}</p>
+          <p>{labHint(id, description)}</p>
         </div>
       </header>
-      <Suspense fallback={<p role="status">Opening {name}…</p>}>
+      <Suspense fallback={<p role="status">{tr('Opening', 'විවෘත කරමින්', 'திறக்கிறது')} {labTitle(id, name)}…</p>}>
         <div key={id} className={id === 'community' || id === 'weather' ? '' : 'bx'}>
           {id === 'universe' ? (
             <Universe result={result} save={save} />
@@ -167,6 +178,8 @@ export default function ScienceLabs({ lang }: { lang: AppLanguage }) {
               webgl={device.supportsWebGL2}
               dpr={device.qualityProfile.dpr[1]}
             />
+          ) : id === 'eclipses' ? (
+            <EclipseLab />
           ) : id === 'gravity' ? (
             <GravityLab lang={lang} />
           ) : id === 'community' ? (
@@ -187,7 +200,7 @@ export default function ScienceLabs({ lang }: { lang: AppLanguage }) {
       <nav aria-label="Experiment directory" className="bx bx-directory">
         {choices.map(([slug, title, hint]) => (
           <a key={slug} href={'#' + slug} aria-current={id === slug ? 'page' : undefined}>
-            <span>{labTitle(slug, title)}<small className="block">{hint}</small></span> <ArrowUpRight size={15} aria-hidden="true" />
+            <span>{labTitle(slug, title)}<small className="block">{labHint(slug, hint)}</small></span> <ArrowUpRight size={15} aria-hidden="true" />
           </a>
         ))}
       </nav>
