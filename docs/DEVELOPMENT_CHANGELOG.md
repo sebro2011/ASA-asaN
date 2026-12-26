@@ -3,6 +3,51 @@
 Newest first. Every entry states what changed, which files, and how it was verified.
 Nothing here is a plan; if it was not executed it is not listed.
 
+## 2026-12-26 — NOVA Intelligence: approvals that land, honest auth copy, real tabs
+
+### What changed
+
+- **Skill approval was recorded against the wrong subject.** `approveAndActivate`
+  approved with `subjectId = skill.id`, but the engine scopes an approval to
+  `<skillId>:v<version>`, so the call 403'd with `APPROVAL_REQUIRED` and the
+  recorded note went to the bare id. The panel now posts `POST /skills/:id/approve`
+  (`{ decision, note }`) and calls `activate` only when the returned skill is not
+  already `active`. `scripts/test-life-api.mjs` proves both halves over a real
+  Express app: the old call leaves `activate` at 403, the new one activates.
+- **Auth failures state what is actually wrong.** `authGuidanceKey()` maps
+  `LIFE_AUTH_NOT_CONFIGURED` / `LIFE_OWNER_ONLY` / 401s to their own sentences
+  (the not-configured one names `NOVA_LIFE_OWNER_ID`, `SUPABASE_URL`,
+  `SUPABASE_PUBLISHABLE_KEY` and `NOVA_LIFE_LOCAL_OWNER`), a plain 403 no longer
+  gets sign-in copy, and `ErrorState` lists `error.details.missing` permissions.
+- **A third, opt-in auth mode for single-user self-hosting.** `server/life/auth.js`
+  accepts the app's own `local-access-…` session as the owner when
+  `NOVA_LIFE_LOCAL_OWNER=1` and no `NOVA_LIFE_OWNER_ID` is set; a hosted JWT is
+  still refused in that mode, a configured owner always wins, and the flag-off
+  deployment still answers `LIFE_AUTH_NOT_CONFIGURED`. Documented with its risk
+  in `docs/NOVA_API_REFERENCE.md` and `docs/NOVA_INSTALLATION_GUIDE.md`.
+- **Task approvals can be completed from the UI.** The Overview form has an
+  opt-in "Allow the tests.run tool" checkbox; when the engine pauses for approval
+  the card renders the capability and tool, and "Approve and continue" records the
+  decision then re-runs with `toolApprovals: { [tool]: approvalId }`. The last
+  run's plan and per-step status are shown, so a skipped tool is visible instead
+  of the run just looking empty.
+- **The tab strip is a real tablist.** `role="tab"` items carry `id`,
+  `aria-controls`, a roving `tabIndex`; the panel is labelled by its tab; Arrow /
+  Home / End move selection and focus (tested in jsdom).
+- **Robustness and honesty polish.** `useAsync` has an `alive` ref (no state after
+  unmount, one retry in flight at a time); unknown memory categories render
+  verbatim instead of being relabelled "semantic"; benchmark history reloads after
+  a measured run; check and replay lists use index-qualified keys.
+- Eight new `wsIntel*` keys per language (en/si/ta stay at 114 each) and
+  `wsIntelTaskPaused` reworded to name both the capability and the tool.
+
+### Verified
+
+`npm run -s lint`; `test:life` (5 + 12 + 13 + 17 + 11 + 5); `test:workspace-intelligence`
+11/11; `test:life-api` 11/11 — the 12 above is the auth file; `test:design` 9/9,
+`test:a11y` 7/7 + 5/5, `test:contrast` 9/9, `test:workspace-dom` 6/6, `test:phase8c`
+7/7; `vite build` and `npm run -s build:api` regenerate `api/index.js`.
+
 ## 2026-12-26 — Reality Lab: a gravity fork, and a trilingual Lab interface
 
 ### What changed

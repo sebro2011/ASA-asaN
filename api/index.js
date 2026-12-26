@@ -20813,6 +20813,7 @@ function createLifeEngine({
 // server/life/auth.js
 import { createHash as createHash8 } from "node:crypto";
 var AUTH_TIMEOUT_MS = 5e3;
+var LOCAL_DEVICE_TOKEN = /^local-access-[0-9A-Za-z-]{8,}$/;
 var MAX_PENDING_AUTH_CHECKS = 128;
 function lifeAuthError(status, code, message) {
   return Object.assign(new Error(message), { status, code });
@@ -20876,6 +20877,15 @@ function createLifeAuthenticator({ env = process.env, fetchImpl = (...args) => f
     const token = bearerToken(request);
     if (!token) throw lifeAuthError(401, "LIFE_AUTH_REQUIRED", "Sign in to use NOVA Intelligence.");
     const ownerId = String(env.NOVA_LIFE_OWNER_ID || "").trim();
+    const localOwnerMode = String(env.NOVA_LIFE_LOCAL_OWNER || "") === "1";
+    if (localOwnerMode && !ownerId) {
+      if (LOCAL_DEVICE_TOKEN.test(token)) return { id: "local", local: true };
+      throw lifeAuthError(
+        401,
+        "LIFE_AUTH_INVALID",
+        "This NOVA Intelligence instance accepts only the local workspace session of its single user."
+      );
+    }
     if (!ownerId) {
       throw lifeAuthError(503, "LIFE_AUTH_NOT_CONFIGURED", "NOVA Intelligence owner authentication is not configured.");
     }

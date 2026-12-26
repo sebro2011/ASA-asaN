@@ -118,6 +118,25 @@ export interface LifeSkill {
   }>;
 }
 
+/** The engine's pending request for one tool call; it is not stored until the owner decides. */
+export interface LifeApprovalRequest {
+  id: string;
+  subject_type?: string;
+  subject_id?: string;
+  decision?: string;
+  note: string | null;
+  created_at?: string;
+}
+
+/** What `POST /tasks/:id/run` returns: finished, or paused on an approval. */
+export interface LifeRunOutcome {
+  task: LifeTask;
+  verification?: LifeVerification | null;
+  paused: boolean;
+  capability?: string;
+  approval?: LifeApprovalRequest;
+}
+
 export interface LifeTask {
   id: string;
   objective: string;
@@ -188,7 +207,12 @@ export const lifeApi = {
 
   tasks: () => get<{ tasks: LifeTask[] }>('/tasks'),
   createTask: (objective: string, allowedTools?: string[]) => post<LifeTask>('/tasks', { objective, allowedTools }),
-  runTask: (id: string) => post<{ task: LifeTask; verification: LifeVerification | null; paused: boolean; capability?: string }>(`/tasks/${id}/run`, {}),
+  /**
+   * Run a task. `toolApprovals` carries the approval id decided for one tool, so
+   * a paused task can be resumed without re-planning it.
+   */
+  runTask: (id: string, toolApprovals?: Record<string, string>) =>
+    post<LifeRunOutcome>(`/tasks/${id}/run`, toolApprovals ? { toolApprovals } : {}),
   task: (id: string) => get<LifeTask>(`/tasks/${id}`),
 
   skills: () => get<{ skills: LifeSkill[]; states: string[] }>('/skills'),

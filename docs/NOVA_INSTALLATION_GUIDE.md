@@ -77,6 +77,10 @@ NOVA_LIFE_ALLOW_EXECUTE=0
 NOVA_LIFE_ALLOW_UNAUTHENTICATED_LOCAL=1  # local development only; loopback-only and ignored in production
 NOVA_RESOURCE_PROFILE=balanced
 
+# Single-user self-hosting whose UI runs in local mode: trust that browser's own
+# session instead of Supabase. Never set this on a URL other people can reach.
+# NOVA_LIFE_LOCAL_OWNER=1
+
 # For a hosted deployment, leave the local bypass off and configure all three:
 # SUPABASE_URL=https://<project>.supabase.co
 # SUPABASE_PUBLISHABLE_KEY=<publishable key>
@@ -90,6 +94,13 @@ value is returned by any endpoint. Hosted `/api/nova/life` requests carry the
 Supabase session bearer and the server verifies it with Supabase Auth before
 comparing the returned user id with `NOVA_LIFE_OWNER_ID`. The offline bypass is
 for loopback development only and must not be enabled in production.
+
+`NOVA_LIFE_LOCAL_OWNER=1` is the third, deliberately narrow option: the app's
+local-mode session token (`local-access-…`, stored in `nova-auth`) is accepted as
+the single owner while no `NOVA_LIFE_OWNER_ID` is configured. Because that token
+is minted in the browser, anyone who can open the deployment becomes the owner,
+so use it only for a private single-user instance. The engine's own data is served
+under that one identity; per-visitor accounts do not exist server-side.
 
 ## 5. First run checklist
 

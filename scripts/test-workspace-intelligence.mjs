@@ -126,7 +126,12 @@ const BENCH = {
   ],
 };
 
-function stubFetch({ failStatus = false, calls = [] } = {}) {
+/**
+ * `overrides` are checked before the built-in answers, so a test can hand the
+ * surface a different engine state (a paused run, a missing owner) without
+ * copying the whole contract.
+ */
+function stubFetch({ failStatus = false, calls = [], overrides = [] } = {}) {
   window.localStorage.setItem('nova-auth', JSON.stringify({ access_token: 'test-owner-access-token' }));
   globalThis.fetch = async (input, init = {}) => {
     const url = String(input);
@@ -138,6 +143,10 @@ function stubFetch({ failStatus = false, calls = [] } = {}) {
     });
     const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => body, headers: { get: () => 'application/json' } });
 
+    for (const rule of overrides) {
+      const answer = rule(url, init, json);
+      if (answer) return answer;
+    }
     if (url.endsWith('/status')) {
       return failStatus ? json({ error: 'Engine offline', code: 'LIFE_ENGINE_OFFLINE' }, 503) : json(STATUS);
     }
@@ -314,6 +323,268 @@ test('a failing engine shows its code, never a fabricated value', async () => {
     assert.match(app.text(), /The engine did not answer this request\./);
     assert.match(app.text(), /LIFE_ENGINE_OFFLINE/);
     assert.doesNotMatch(app.text(), /Memories/);
+  } finally {
+    await app.unmount();
+  }
+});
+
+/* ------------------------------------------------ regression: the owner session */
+
+test('an unconfigured owner explains itself instead of a bare error', async () => {
+  installDom();
+  const calls = [];
+  stubFetch({
+    calls,
+    overrides: [
+      (url, _init, json) =>
+        url.endsWith('/status')
+          ? json({ error: 'NOVA Intelligence owner authentication is not configured.', code: 'LIFE_AUTH_NOT_CONFIGURED' }, 503)
+          : null,
+    ],
+  });
+  const app = await mount();
+  try {
+    // The engine's own message stays visible, and the page adds what to configure.
+    assert.match(app.text(), /LIFE_AUTH_NOT_CONFIGURED/);
+    assert.match(app.text(), /NOVA_LIFE_OWNER_ID/);
+    assert.match(app.text(), /docs\/NOVA_INSTALLATION_GUIDE\.md/);
+    assert.match(app.text(), /Try again/);
+  } finally {
+    await app.unmount();
+  }
+});
+
+/* ---------------------------------------------------- regression: skill approval */
+
+test('a skill approval is recorded for the version the engine will activate', async () => {
+  installDom();
+  const calls = [];
+  const skill = {
+    id: 'skill-9',
+    name: 'Tree summariser',
+    description: 'Summarise the project tree.',
+    status: 'user_approval',
+    currentVersion: 2,
+    versionCount: 2,
+    permissions: ['tools.read'],
+  };
+  stubFetch({
+    calls,
+    overrides: [
+      (url) => (url.endsWith('/skills') ? { ok: true, status: 200, json: async () => ({ skills: [skill], states: [] }) } : null),
+      (url) =>
+        url.endsWith('/skills/skill-9/approve')
+          ? { ok: true, status: 200, json: async () => ({ skill: { ...skill, status: 'user_approval' }, approval: { id: 'approval-1' } }) }
+          : null,
+      (url) =>
+        url.endsWith('/skills/skill-9/activate')
+          ? { ok: true, status: 200, json: async () => ({ skill: { ...skill, status: 'active', currentVersion: 2 } }) }
+          : null,
+    ],
+  });
+  const app = await mount();
+  try {
+    await clickTab(app, 'Skills');
+    const approve = [...document.querySelectorAll('button')].find((node) => /Approve and activate/.test(node.textContent || ''));
+    assert.ok(approve, 'the approval button is offered for a skill awaiting approval');
+    await app.act(async () => {
+      approve.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    });
+    await app.settle(120);
+
+    const approveCall = calls.find((call) => call.url.endsWith('/skills/skill-9/approve'));
+    assert.ok(approveCall, 'the skill’s own approve endpoint is used');
+    assert.equal(approveCall.body.decision, 'approved');
+    assert.ok(calls.some((call) => call.url.endsWith('/skills/skill-9/activate')), 'activation follows the approval');
+    // The old bug: an approval decided against the bare skill id, which activate can never find.
+    const decidedByHand = calls.find(
+      (call) => call.url.endsWith('/security/approvals') && call.body?.subjectType === 'skill' && call.body?.subjectId === 'skill-9',
+    );
+    assert.equal(decidedByHand, undefined, 'the surface must not invent the approval subject');
+    assert.match(app.text(), /Approval recorded/);
+  } finally {
+    await app.unmount();
+  }
+});
+
+/* ------------------------------------------------------- task approval round trip */
+
+test('a task that pauses on a tool approval can be approved and continued from the same card', async () => {
+  installDom();
+  const calls = [];
+  const steps = [
+    { id: 'step-1', seq: 1, title: 'Understand the objective', status: 'completed', error: null },
+    { id: 'step-2', seq: 2, title: 'Use tests.run', status: 'pending', error: 'approval required: tools.execute' },
+  ];
+  let runs = 0;
+  stubFetch({
+    calls,
+    overrides: [
+      (url, init) =>
+        url.endsWith('/tasks') && (init.method || 'GET') === 'POST'
+          ? { ok: true, status: 200, json: async () => ({ id: 'task-7', objective: 'run the tests', status: 'draft', steps: [] }) }
+          : null,
+      (url, init) => {
+        if (!url.endsWith('/tasks/task-7/run')) return null;
+        const body = init.body ? JSON.parse(init.body) : {};
+        if (body.toolApprovals?.['tests.run'] === 'approval-decided') {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({ task: { id: 'task-7', objective: 'run the tests', status: 'completed', steps }, paused: false }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            task: { id: 'task-7', objective: 'run the tests', status: 'awaiting_approval', steps },
+            paused: true,
+            capability: 'tools.execute',
+            approval: { id: 'approval-pending', note: 'tests.run', subject_type: 'task', subject_id: 'task-7' },
+          }),
+        };
+      },
+      (url, init) =>
+        url.endsWith('/security/approvals') && (init.method || 'GET') === 'POST'
+          ? { ok: true, status: 200, json: async () => ({ id: 'approval-decided', decision: 'approved' }) }
+          : null,
+    ],
+  });
+  const app = await mount();
+  try {
+    // Ask for the execute-level tool explicitly, then run.
+    const allow = [...document.querySelectorAll('input[type="checkbox"]')].find((node) => true);
+    assert.ok(allow, 'the tests.run opt-in exists');
+    await app.act(async () => {
+      allow.click();
+    });
+    const objective = document.querySelector('input[aria-label="Objective"]');
+    assert.ok(objective, 'the objective field is labelled for assistive tech');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    await app.act(async () => {
+      setter.call(objective, 'run the tests');
+      objective.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    const run = [...document.querySelectorAll('button')].find((node) => /Plan and run/.test(node.textContent || ''));
+    await app.act(async () => {
+      run.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    });
+    await app.settle(120);
+
+    const created = calls.find((call) => call.url.endsWith('/tasks') && call.method === 'POST');
+    assert.deepEqual(created.body.allowedTools, ['tests.run'], 'the opt-in is what allows the tool');
+    assert.match(app.text(), /Paused: tools\.execute needs your approval for tests\.run/);
+    assert.match(app.text(), /Use tests\.run/, 'the plan is shown, including the step that stopped');
+
+    const continueButton = [...document.querySelectorAll('button')].find((node) => /Approve and continue/.test(node.textContent || ''));
+    assert.ok(continueButton, 'the paused card can be resolved in place');
+    await app.act(async () => {
+      continueButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    });
+    await app.settle(150);
+
+    const decision = calls.find((call) => call.url.endsWith('/security/approvals'));
+    assert.equal(decision.body.subjectType, 'task');
+    assert.equal(decision.body.subjectId, 'task-7');
+    assert.equal(decision.body.note, 'tests.run');
+    const resumed = calls.filter((call) => call.url.endsWith('/tasks/task-7/run')).pop();
+    assert.deepEqual(resumed.body.toolApprovals, { 'tests.run': 'approval-decided' }, 'the decision is handed back to the run');
+    assert.equal(document.body.textContent.includes('Paused: tools.execute'), false, 'the pause clears once the task continues');
+  } finally {
+    await app.unmount();
+  }
+});
+
+/* --------------------------------------------------- regressions: honest values */
+
+test('an unknown memory category is shown as the engine spelled it, not guessed', async () => {
+  installDom();
+  stubFetch({
+    overrides: [
+      (url, _init, json) =>
+        url.includes('/memory') && !url.includes('/search')
+          ? json({
+              counts: { total: 1, byCategory: { custom: 1 } },
+              categories: ['semantic'],
+              retention: {},
+              memories: [
+                {
+                  id: 'mem-x',
+                  category: 'custom-embedding',
+                  title: 'Imported note',
+                  body: 'Kept with its own category.',
+                  language: 'en',
+                  tags: [],
+                  version: 1,
+                  createdAt: '2026-01-01T00:00:00.000Z',
+                  updatedAt: '2026-01-01T00:00:00.000Z',
+                  expiresAt: null,
+                },
+              ],
+            })
+          : null,
+    ],
+  });
+  const app = await mount();
+  try {
+    await clickTab(app, 'Memory');
+    assert.match(app.text(), /custom-embedding/);
+  } finally {
+    await app.unmount();
+  }
+});
+
+test('a benchmark run re-reads the history so the new run is listed', async () => {
+  installDom();
+  const calls = [];
+  stubFetch({ calls });
+  const app = await mount();
+  try {
+    await clickTab(app, 'Benchmarks');
+    const before = calls.filter((call) => call.url.endsWith('/benchmarks')).length;
+    const runButton = [...document.querySelectorAll('button')].find((node) => /Run benchmarks/.test(node.textContent || ''));
+    await app.act(async () => {
+      runButton.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+    });
+    await app.settle(150);
+    const after = calls.filter((call) => call.url.endsWith('/benchmarks')).length;
+    assert.ok(after > before, 'the history endpoint is read again after a measured run');
+  } finally {
+    await app.unmount();
+  }
+});
+
+/* ------------------------------------------------------------ tabs are real tabs */
+
+test('the tab strip is wired: aria-controls, one tab stop, arrow keys move selection', async () => {
+  installDom();
+  stubFetch();
+  const app = await mount();
+  try {
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    assert.equal(tabs.length, 8);
+    for (const tab of tabs) {
+      const controls = tab.getAttribute('aria-controls');
+      assert.ok(controls, 'every tab declares the panel it controls');
+      assert.equal(tab.hasAttribute('id'), true);
+    }
+    const selected = tabs.filter((tab) => tab.getAttribute('aria-selected') === 'true');
+    assert.equal(selected.length, 1);
+    assert.equal(selected[0].getAttribute('tabindex'), '0');
+    assert.equal(tabs.filter((tab) => tab.getAttribute('tabindex') === '-1').length, 7);
+
+    const panel = document.querySelector('[role="tabpanel"]');
+    assert.equal(panel.id, selected[0].getAttribute('aria-controls'));
+    assert.equal(panel.getAttribute('aria-labelledby'), selected[0].id);
+
+    await app.act(async () => {
+      selected[0].dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
+    await app.settle(80);
+    const next = [...document.querySelectorAll('[role="tab"]')].find((tab) => tab.getAttribute('aria-selected') === 'true');
+    assert.equal(next.textContent.trim(), 'Memory', 'ArrowRight selects the next tab');
+    assert.equal(document.activeElement, next, 'focus follows the selection');
   } finally {
     await app.unmount();
   }

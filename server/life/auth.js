@@ -2,13 +2,25 @@
  * Single-owner authentication for the NOVA L.I.F.E. API.
  *
  * Hosted access tokens are verified by Supabase Auth rather than trusted from
- * client-side JWT claims. The only unauthenticated mode is an explicit,
- * non-production loopback exception for offline development.
+ * client-side JWT claims. Two explicit, opt-in exceptions exist, and neither is
+ * on by default:
+ *
+ *   - `NOVA_LIFE_ALLOW_UNAUTHENTICATED_LOCAL=1`: no session at all, loopback peer,
+ *     non-production. For offline development.
+ *   - `NOVA_LIFE_LOCAL_OWNER=1`: this app's own local workspace session
+ *     (`local-access-…`, which is client-side and therefore unforgeable only in
+ *     the sense of "the owner configured it deliberately") is accepted as the
+ *     owner when NO hosted owner is configured. This is for a self-hosted
+ *     single-user deployment whose UI runs in local mode. On a URL other people
+ *     can reach, anyone who opens the app becomes the owner, so leave it unset
+ *     there. It is ignored whenever `NOVA_LIFE_OWNER_ID` is set.
  */
 import { createHash } from 'node:crypto';
 import { readWorkspaceCloudConfig } from '../workspaceCloudConfig.ts';
 
 const AUTH_TIMEOUT_MS = 5_000;
+/** The token shape the app's local-mode session stores in `nova-auth`. */
+const LOCAL_DEVICE_TOKEN = /^local-access-[0-9A-Za-z-]{8,}$/;
 const MAX_PENDING_AUTH_CHECKS = 128;
 
 function lifeAuthError(status, code, message) {
@@ -88,6 +100,17 @@ export function createLifeAuthenticator({ env = process.env, fetchImpl = (...arg
     if (!token) throw lifeAuthError(401, 'LIFE_AUTH_REQUIRED', 'Sign in to use NOVA Intelligence.');
 
     const ownerId = String(env.NOVA_LIFE_OWNER_ID || '').trim();
+    const localOwnerMode = String(env.NOVA_LIFE_LOCAL_OWNER || '') === '1';
+    if (localOwnerMode && !ownerId) {
+      if (LOCAL_DEVICE_TOKEN.test(token)) return { id: 'local', local: true };
+      // A hosted token with no hosted owner configured is still refused, and the
+      // message names the reason instead of pretending the sign-in was wrong.
+      throw lifeAuthError(
+        401,
+        'LIFE_AUTH_INVALID',
+        'This NOVA Intelligence instance accepts only the local workspace session of its single user.',
+      );
+    }
     if (!ownerId) {
       throw lifeAuthError(503, 'LIFE_AUTH_NOT_CONFIGURED', 'NOVA Intelligence owner authentication is not configured.');
     }
