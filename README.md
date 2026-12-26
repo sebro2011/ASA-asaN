@@ -7,6 +7,13 @@ Explore NASA imagery, the space station, planetary science and missions in Engli
 The Moon calendar estimates phase and illumination at 20:00 local time using a
 mean lunar cycle. It does not predict moonrise, local visibility or eclipses.
 
+Select **Lunar eclipses** on the home page or open `/explore/labs#eclipses`.
+Choose Colombo, Kandy, Jaffna or Galle, then play an eclipse, drag the timeline
+or select a stage. Times use Sri Lanka Standard Time. You can save the part
+of an upcoming eclipse when the Moon is above your horizon to the Observing Plan
+on this device. The [eclipse model](docs/v4/SCIENCE.md#lunar-eclipses) runs offline
+after the app finishes installing its service worker.
+
 **NOVA** runs a built-in science guide in the browser. Ask “Why is Mars red?”,
 then “Compare it with Earth”, or try “What would I weigh on the Moon at 60 kg?”.
 The guide combines topic matching, reference facts and calculations. Chat

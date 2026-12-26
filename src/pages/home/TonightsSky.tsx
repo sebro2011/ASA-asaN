@@ -3,22 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { ArrowUpRight, BookmarkPlus, Check, ChevronDown, ChevronRight, MapPin, MoonStar, Telescope } from 'lucide-react';
 import { Link } from '../../app/router';
 import { compassPoint, skyCities, sriLankaDate, telescopeHref, tonight, type SkyTarget } from '../../features/beyond/tonight';
+import { useSkyCity } from '../../features/beyond/useSkyCity';
 import { useRecords } from '../../workspace/modules/useRecords';
 import './tonightsSky.css';
 
-const cityKey = 'cosmora_sky_city';
 const clock = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Colombo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 });
-
-function initialCity() {
-  try {
-    const name = localStorage.getItem(cityKey);
-    return skyCities.find(city => city.name === name) ?? skyCities[0];
-  } catch {
-    return skyCities[0];
-  }
-}
 
 function AltitudeChart({ target }: { target: SkyTarget }) {
   const { t } = useTranslation();
@@ -68,7 +59,7 @@ function AltitudeChart({ target }: { target: SkyTarget }) {
 
 export default function TonightsSky() {
   const { t, i18n } = useTranslation();
-  const [city, setCity] = useState(initialCity);
+  const [city, chooseCity] = useSkyCity();
   const [now, setNow] = useState(Date.now);
   const [selected, setSelected] = useState<SkyTarget['body']>();
   const { records, save, saved } = useRecords('plan');
@@ -123,12 +114,7 @@ export default function TonightsSky() {
         </dl>
         <label className="tonight-city">
           <MapPin size={16} aria-hidden="true" />
-          <select aria-label={t('skyCity')} value={city.name} onChange={event => {
-            const next = skyCities.find(item => item.name === event.target.value);
-            if (!next) return;
-            setCity(next);
-            try { localStorage.setItem(cityKey, next.name); } catch { /* Keep the in-memory selection. */ }
-          }}>
+          <select aria-label={t('skyCity')} value={city.name} onChange={event => chooseCity(event.target.value)}>
             {skyCities.map(item => <option key={item.name} value={item.name}>{t('sky' + item.name)}</option>)}
           </select>
           <ChevronDown size={15} aria-hidden="true" />

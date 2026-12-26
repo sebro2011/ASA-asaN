@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import { Body, Observer, SearchLunarEclipse } from 'astronomy-engine';
+import { localEvents, lunarEvents, lunarShadow, observingWindow } from '../src/features/beyond/eclipse.ts';
 import { once } from 'node:events';
 import { observatory, catalogRows, catalogUrl, boundedJson } from '../server/observatory.ts';
 import { parseRoute } from '../src/app/router.tsx';
@@ -18,7 +20,7 @@ import {
 } from '../src/features/beyond/universe.ts';
 import { kerr, photon, lensTable } from '../src/features/beyond/relativity.ts';
 import { project, targets, altitude } from '../src/features/beyond/sky.ts';
-import { compassPoint, skyCities, sriLankaDate, telescopeHref, telescopePointing, tonight } from '../src/features/beyond/tonight.ts';
+import { compassPoint, skyCities, skyPosition, sriLankaDate, telescopeHref, telescopePointing, tonight } from '../src/features/beyond/tonight.ts';
 import { advance, build, landing, forecast, objectives } from '../src/features/beyond/colony.ts';
 import { seriesStats, interpret, prediction } from '../src/features/beyond/research.ts';
 import {
@@ -72,6 +74,53 @@ test('Tonight’s Sky points the finder at the selected city, object and instant
     assert.equal(telescopePointing(params.toString()), null);
   }
 });
+test('lunar eclipse contacts, the shadow projection and disc coverage agree across all three kinds', () => {
+  const events = lunarEvents(2026);
+  const september = events.find(e => sriLankaDate(e.peak) === '2025-09-07');
+  near(september.peak, Date.parse('2025-09-07T18:12:00Z'), 120_000);
+  assert.deepEqual(september.contacts.map(c => c.name),
+    ['penumbralStart', 'partialStart', 'totalStart', 'peak', 'totalEnd', 'partialEnd', 'penumbralEnd']);
+  assert.equal(sriLankaDate(september.end), '2025-09-08');
+  assert.deepEqual(new Set(events.map(e => e.kind)), new Set(['total', 'partial', 'penumbral']));
+  for (const event of events) {
+    const info = SearchLunarEclipse(new Date(event.start - 86400000));
+    near(lunarShadow(event.peak).fraction, info.obscuration, 0.0001);
+    assert.equal(event.contacts.length, { penumbral: 3, partial: 5, total: 7 }[event.kind]);
+    for (const { name, time } of event.contacts) {
+      if (name === 'peak') continue;
+      const { x, y, umbra, penumbra } = lunarShadow(time);
+      const edge = name.startsWith('penumbral') ? penumbra + 1 : umbra + (name.startsWith('total') ? -1 : 1);
+      near(Math.hypot(x, y), edge, 0.01);
+    }
+  }
+});
+
+test('Sri Lankan eclipse windows handle moonrise after maximum, moonset, and hidden events', () => {
+  const events = lunarEvents(2026);
+  const on = date => events.find(event => sriLankaDate(event.peak) === date);
+  for (const { latitude, longitude } of skyCities) {
+    const observer = new Observer(latitude, longitude, 0);
+    const at = time => skyPosition(Body.Moon, observer, time).altitude;
+    const march = on('2026-03-03');
+    const rising = observingWindow(march, observer);
+    assert.ok(rising.start > march.phases[2].end && rising.start < march.phases[1].end);
+    near(at(rising.start), 0, 0.01);
+    assert.equal(rising.end, march.end);
+    const february = on('2027-02-21');
+    const setting = observingWindow(february, observer);
+    assert.equal(setting.start, february.start);
+    near(at(setting.end), 0, 0.01);
+    assert.ok(setting.end < february.end);
+    assert.equal(observingWindow(on('2026-08-28'), observer), null);
+    const { preferred, visible, hidden, past } = localEvents(events, observer, Date.parse('2026-12-01T00:00Z'));
+    assert.equal(visible[0], february);
+    assert.equal(preferred, on('2028-12-31'));
+    assert.deepEqual(observingWindow(preferred, observer), { start: preferred.start, end: preferred.end });
+    assert.equal(new Set([...visible, ...hidden, ...past]).size, events.length);
+    assert.equal(localEvents(events, observer, february.peak).preferred, february);
+  }
+});
+
 test('circular two-body orbit converges quadratically after one analytic period', () => {
   const x = solar();
   x.bodies = [x.bodies[0], x.bodies[2]];

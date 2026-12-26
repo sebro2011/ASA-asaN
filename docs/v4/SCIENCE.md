@@ -44,6 +44,14 @@ The finder is a gnomonic projection centered on the target, north up and east le
 - [Aladin Lite](https://aladin.cds.unistra.fr/AladinLite/) and [HiPS2Fits](https://alasky.cds.unistra.fr/hips-image-services/hips2fits) expose DSS2 optical, 2MASS near-IR and AllWISE mid-IR color views. Survey epochs, angular resolution and scaling differ. JPEG brightness is unsuitable for photometry. Acknowledge CDS, ESA/Gaia/DPAC and the original survey teams for data used in research. Check each provider's attribution requirements.
 - Cosmic Time Machine assumes flat pressureless matter plus Λ with ΩΛ = 1−Ωₘ. Age is 2 asinh[√(ΩΛ/Ωₘ)/(1+z)³ᐟ²] / (3 H₀ √ΩΛ). The illustrative default H₀ = 67.4 km/s/Mpc and Ωₘ = 0.315 follow [Planck 2018](https://doi.org/10.1051/0004-6361/201833910). Radiation is neglected. Use only for the displayed range.
 
+### Lunar eclipses
+
+[The eclipse lab](../../src/features/beyond/eclipse.ts) uses [Astronomy Engine](https://github.com/cosinekitty/astronomy/tree/master/source/js) to find lunar eclipses from two years before the current UTC year through eight years after it. Each stage begins and ends one reported half-duration either side of maximum. Times round to the nearest minute in Sri Lanka Standard Time (UTC+05:30). A +1 after a time indicates the day after the eclipse begins.
+
+The simulation projects the Moon onto a plane perpendicular to the Sun–Earth axis. It measures the intersection of the Moon’s disc with the umbra as a fraction of the lunar disc area. The model uses a lunar radius of 1,737.4 km, a solar radius of 695,700 km and an effective Earth radius of 6,459 km including 88 km of atmosphere. During a penumbral eclipse the percentage stays at zero even though the Moon dims. Colour, brightness and orientation are illustrative. [NASA explains the light and shadow](https://science.nasa.gov/moon/eclipses/).
+
+The lab opens on a current local event when possible, then favours the next total eclipse with the Moon above the horizon at maximum. The city changes the observing window and direction. The window uses the apparent altitude of the Moon’s centre above a flat horizon at sea level, including standard atmospheric refraction. The Moon can cross that horizon at most once during an eclipse at the four supported Sri Lankan latitudes. An event can appear in the local list even if only the faint penumbral stage is above the horizon. Clouds, local obstructions, twilight and the observer’s elevation can affect what is visible.
+
 ## Additional models
 
 | Model | Computation and scope |
